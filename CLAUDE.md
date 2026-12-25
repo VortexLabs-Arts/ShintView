@@ -19,7 +19,8 @@ node tools/generate-icons.mjs <dossier lucide-static>
 - `src/ShintView.Core` : modèles, règles, langues, arbre du disque, calcul de la carte. Aucune API Windows.
 - `src/ShintView.App` : interface Avalonia. Compile sous Linux.
 - `tests/ShintView.Tests` : tests et fausses données (`Samples/`). Les fausses données ne vont jamais dans `src/`.
-- À venir à l'étape 2 : `ShintView.Windows`, `ShintView.Scanner`.
+- `src/ShintView.Windows` : mesures, programmes, disque, Corbeille, widget natif. Compile sous Linux, tourne sous Windows seulement.
+- `src/ShintView.Scanner` : lecture administrateur de la `$MFT`, lecture seule.
 
 ## Règles de travail
 
@@ -35,7 +36,7 @@ node tools/generate-icons.mjs <dossier lucide-static>
 
 - Couleurs seulement dans `src/ShintView.App/Theme/Palette.axaml`. Un test échoue si une couleur est écrite ailleurs.
 - Bleu : sélection, focus clavier et liens uniquement.
-- Couleurs d'état : icônes, barres, points et courbes uniquement, toujours avec une icône et un texte. Jamais sur du texte.
+- Couleurs d'état : icônes, barres, points et courbes uniquement, toujours avec une icône et un texte. Jamais sur du texte, sauf les chiffres du widget « Chiffres seuls ».
 - Sans alerte, barres et courbes en gris neutre.
 - Tailles 12, 14, 16, 20, 28. Graisses normale et semi-grasse. Espacements multiples de 4. Arrondi 8 (cartes), 6 (boutons).
 - Un seul bouton principal par écran. Pas de carte dans une carte.

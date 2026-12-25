@@ -188,3 +188,52 @@ Une mesure par seconde, en mémoire seulement, effacée à la fermeture.
 
 - Relecture par un sous-agent neuf à partir de ce document : exigences manquantes, bugs, sécurité de la suppression, design cheap. Corriger, puis relancer toute la CI. Regarder chaque capture finale.
 - Dans la PR : chaque exigence avec sa preuve (test, capture ou mesure), les choix, ce qui ne marche pas, ce qui n'a pas pu être testé. Terminer par ce que l'utilisateur doit essayer lui-même, en 10 points maximum.
+
+## 11. Nouveautés demandées au début de l'étape 2
+
+Le style de l'étape 1 est validé et ne change pas. Les règles précédentes restent valables, sauf les exceptions écrites ici.
+
+### 11.1 Quatrième modèle de widget : « Chiffres seuls »
+
+- Aucun fond, aucun cadre, aucune barre : les noms courts et les chiffres (CPU 23 %, RAM 84 %). Le plus petit possible, en ligne ou en colonne.
+- Les chiffres prennent la couleur de leur état : vert, jaune, orange, rouge. **Seule exception** à la règle « jamais de couleur d'état sur du texte », qui reste testée partout ailleurs. Une alerte affiche aussi son icône.
+- Option « Couleur seulement en cas d'alerte » : sinon les chiffres gardent la couleur de texte choisie.
+- Fin contour contrasté autour des lettres, sans lueur, car le fond est inconnu. Preuve : captures sur fond blanc, noir, gris moyen et image chargée.
+- Présent au premier lancement et à l'écran Widget.
+
+### 11.2 Option « Toujours au premier plan, même en jeu »
+
+- Non cochée au départ. Sans elle, le widget se cache en plein écran.
+- Avec elle, il reste visible au-dessus de toutes les applications et des jeux en fenêtre ou en plein écran sans bordure. Il revient seul après la veille, un changement d'écran ou un redémarrage de l'Explorateur Windows.
+- Ne prend jamais le focus, ne fait jamais sortir d'un jeu. Option « Laisser passer les clics », cochée automatiquement avec celle-ci.
+- Une icône près de l'horloge permet toujours de le déverrouiller, le déplacer, le cacher ou le fermer.
+- Interdit : injecter du code dans un jeu, s'accrocher à DirectX, lire la mémoire d'un jeu, contourner un anti-triche. Seulement une fenêtre Windows normale.
+- Phrase dans l'interface : « Si le widget disparaît, choisis Plein écran sans bordure dans le jeu. »
+
+### 11.3 Couleurs et motifs
+
+- Couleurs proposées conservées, plus un choix libre (palette et code couleur) pour le fond, le texte et les barres.
+- Motif de fond discret : uni, points, lignes fines, grille, avec sa couleur et son intensité.
+- Affichage des valeurs : barre, cercle ou chiffre seul.
+- L'avertissement « difficile à lire » tient compte du motif et de la transparence.
+- Position : les 4 coins ou déplacement libre à la souris.
+- Fond de l'aperçu : clair, sombre, image.
+- Plusieurs styles personnels enregistrés avec un nom.
+- Pas d'atelier avec formes libres.
+
+### 11.4 Correction
+
+Cases cochées en neutre, comme le bouton principal. Le bleu reste réservé à la sélection, au focus et aux liens.
+
+### 11.5 Preuves en plus
+
+- Machine Windows de GitHub, vraie application : le widget reste au-dessus d'une fenêtre de test en plein écran sans bordure, ne prend pas le focus et laisse passer les clics.
+- Processeur et mémoire du widget affiché pendant au moins 30 minutes ; la mémoire ne monte pas sans arrêt.
+- Écrire dans la PR qu'aucun vrai jeu n'a été testé, si c'est le cas.
+- Voir les captures Windows avant de dire que c'est fini.
+- Doublons, Jeux et applications, Ce qui a grossi : vraiment fonctionnels, avec captures.
+- Les fausses données disparaissent de l'application finale.
+
+### 11.6 Surveillance de la PR
+
+Seulement pour réparer les tests qui échouent sur cette branche. Aucun commentaire appliqué sans accord. Ne pas fusionner, ne pas lancer la publication.
