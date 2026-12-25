@@ -15,15 +15,15 @@ public sealed class FolderScan : IDisposable
     private const int BufferLength = 1 << 16;
     private const uint IsNameOfAnotherPlace = 0x2000_0000;
     private const uint ListFolder = 0x0001;
-    private const int MostWorkers = 8;
+    private const int FewestWorkers = 8;
+    private const int MostWorkers = 32;
     private static readonly TimeSpan ReportPace = TimeSpan.FromMilliseconds(100);
 
     private readonly DiskDrive _drive;
     private readonly IProgress<ScanProgress> _progress;
     private readonly DiskTreeBuilder _tree;
     private readonly bool _hasLinks;
-    private readonly Dictionary<long, int> _seen = [];
-    private readonly Dictionary<int, List<int>> _links = [];
+    private readonly SharedFiles _shared = new();
     private readonly BlockingCollection<Folder> _waiting = new(new ConcurrentStack<Folder>());
     private int _pending = 1;
     private int _files;
@@ -35,7 +35,7 @@ public sealed class FolderScan : IDisposable
         _drive = drive;
         _progress = progress;
         _tree = new DiskTreeBuilder(drive.Root);
-        _hasLinks = new DriveInfo(drive.Root).DriveFormat == "NTFS";
+        _hasLinks = drive.IsNtfs;
     }
 
     public static DiskTree Run(DiskDrive drive, IProgress<ScanProgress> progress, CancellationToken cancellation)
@@ -55,7 +55,7 @@ public sealed class FolderScan : IDisposable
         }
 
         Finish();
-        var workers = new Task[Math.Clamp(Environment.ProcessorCount, 2, MostWorkers)];
+        var workers = new Task[Math.Clamp(Environment.ProcessorCount * 4, FewestWorkers, MostWorkers)];
         for (var index = 0; index < workers.Length; index++)
         {
             workers[index] = Task.Factory.StartNew(
@@ -80,11 +80,7 @@ public sealed class FolderScan : IDisposable
             throw new IOException($"{_drive.Root} is gone.");
         }
 
-        foreach (var (first, others) in _links)
-        {
-            _tree.CountOnce([first, .. others]);
-        }
-
+        _shared.CountOnce(_tree);
         return _tree.Build();
     }
 
@@ -233,19 +229,10 @@ public sealed class FolderScan : IDisposable
         var node = _tree.AddFile(
             folder.Node, name, entry.Size, entry.Modified, entry.Category ?? FileCategory.Other, entry.Kinds);
         _files++;
-        if (_hasLinks && !_seen.TryAdd(entry.Id, node))
+        if (!_hasLinks || _shared.IsNew(entry.Id, node))
         {
-            var first = _seen[entry.Id];
-            if (!_links.TryGetValue(first, out var others))
-            {
-                _links[first] = others = [];
-            }
-
-            others.Add(node);
-            return;
+            _bytes += entry.Size;
         }
-
-        _bytes += entry.Size;
     }
 
     private static long? SizeOnDisk(string path)

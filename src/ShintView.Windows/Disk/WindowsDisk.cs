@@ -1,11 +1,14 @@
 using System.Collections.Concurrent;
+using System.Runtime.Versioning;
 using ShintView.Core.Disk;
 using ShintView.Core.Services;
+using ShintView.Windows.Programs;
 using Windows.Win32;
 
 namespace ShintView.Windows.Disk;
 
-public sealed class WindowsDisk(string memoryFolder, TimeProvider? clock = null) : IDiskActions
+[SupportedOSPlatform("windows10.0.17763")]
+public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan, TimeProvider? clock = null) : IDiskActions
 {
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly ConcurrentDictionary<string, PastScan?> _past = new();
@@ -14,8 +17,23 @@ public sealed class WindowsDisk(string memoryFolder, TimeProvider? clock = null)
     [
         .. DriveInfo.GetDrives()
             .Where(drive => drive.DriveType is DriveType.Fixed or DriveType.Removable && drive.IsReady)
-            .Select(drive => new DiskDrive(drive.Name, drive.VolumeLabel, drive.TotalSize - drive.TotalFreeSpace, drive.TotalSize)),
+            .Select(drive => new DiskDrive(drive.Name, drive.VolumeLabel, drive.TotalSize - drive.TotalFreeSpace, drive.TotalSize)
+            {
+                IsNtfs = drive.DriveFormat == "NTFS",
+            }),
     ];
+
+    internal static string DownloadsFolder
+    {
+        get
+        {
+            PInvoke.SHGetKnownFolderPath(PInvoke.FOLDERID_Downloads, 0, null, out var path).ThrowOnFailure();
+            using (path)
+            {
+                return path.DangerousValue.ToString();
+            }
+        }
+    }
 
     private DateTime Now => _clock.GetUtcNow().UtcDateTime;
 
@@ -23,7 +41,7 @@ public sealed class WindowsDisk(string memoryFolder, TimeProvider? clock = null)
         DiskDrive drive, bool readsProtected, IProgress<ScanProgress> progress, CancellationToken cancellation) => Task.Run(
         () =>
         {
-            var tree = readsProtected ? throw new IOException() : FolderScan.Run(drive, progress, cancellation);
+            var tree = readsProtected ? protectedScan.Run(drive, progress, cancellation) : FolderScan.Run(drive, progress, cancellation);
             Remember(tree, $"{drive.Root[0]}-{(readsProtected ? "all" : "normal")}.scan");
             return tree;
         },
@@ -33,7 +51,18 @@ public sealed class WindowsDisk(string memoryFolder, TimeProvider? clock = null)
         DiskTree tree, DiskFilter filter, IProgress<double> progress, CancellationToken cancellation) =>
         Task.Run(() => Find(tree, filter, progress, cancellation), cancellation);
 
-    public Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies) => throw new IOException();
+    public Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies) => Task.Run(async () =>
+    {
+        var answer = RecycleGuard.Check(path, out var realPath);
+        if (answer != RecycleResult.Done)
+        {
+            return answer;
+        }
+
+        return otherCopies.Count > 0 && !otherCopies.Any(copy => IsStillACopy(copy, realPath))
+            ? RecycleResult.LastCopy
+            : await RecycleBin.MoveAsync(realPath);
+    });
 
     public unsafe void ShowInFolder(string path)
     {
@@ -44,14 +73,17 @@ public sealed class WindowsDisk(string memoryFolder, TimeProvider? clock = null)
         }
     }
 
-    public bool Uninstall(string applicationId) => throw new IOException();
+    public bool Uninstall(string applicationId) => InstalledPrograms.Uninstall(applicationId);
 
-    private static string DownloadsFolder()
+    private static bool IsStillACopy(string path, string original)
     {
-        PInvoke.SHGetKnownFolderPath(PInvoke.FOLDERID_Downloads, 0, null, out var path).ThrowOnFailure();
-        using (path)
+        try
         {
-            return path.DangerousValue.ToString();
+            return new FileInfo(path) is { Exists: true } copy && copy.Length == new FileInfo(original).Length;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 
@@ -59,8 +91,9 @@ public sealed class WindowsDisk(string memoryFolder, TimeProvider? clock = null)
     {
         DiskFilter.Largest => new(DiskFinder.Largest(tree)),
         DiskFilter.LargeAndOld => new(DiskFinder.LargeAndOld(tree, Now)),
-        DiskFilter.Downloads => new(DiskFinder.Inside(tree, DownloadsFolder())),
+        DiskFilter.Downloads => new(DiskFinder.Inside(tree, DownloadsFolder)),
         DiskFilter.Duplicates => new(DuplicateFinder.Find(tree, progress, cancellation)),
+        DiskFilter.Applications => new(InstalledPrograms.On(tree)),
         DiskFilter.Grown => FindGrown(tree),
         _ => new([]),
     };

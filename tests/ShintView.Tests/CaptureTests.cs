@@ -107,8 +107,7 @@ public sealed class CaptureTests
         scene.Disk.PendingScan.SetResult(SampleDisk.Tree);
         Scene.Settle();
 
-        disk.Selected = SampleDisk.Find(SampleDisk.Tree, "Users", "Camille", "Videos");
-        disk.ToggleCommand.Execute(disk.Rows!.Single(row => row.Node == disk.Selected));
+        disk.Selected = SampleDisk.Find(SampleDisk.Tree, "Users", "Camille", "Videos", "Vacances Bretagne 2024.mp4");
         Save(scene, "04-disque-3-carte", theme, language);
 
         disk.RecycleCommand.Execute(null);

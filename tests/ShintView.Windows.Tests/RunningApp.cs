@@ -91,6 +91,22 @@ public sealed partial class RunningApp : IDisposable
         Thread.Sleep(300);
     }
 
+    public AutomationElement FindLast(string name, ControlType type) => WaitFor(name, () => Window
+        .FindAllDescendants(condition => condition.ByName(name).And(condition.ByControlType(type)))
+        .LastOrDefault(element => !element.IsOffscreen && element.IsEnabled));
+
+    public void WaitUntilGone(string name) => WaitFor($"the end of {name}", () => Shows(name) ? null : "gone");
+
+    public void AnalyzeDrive(string root)
+    {
+        Click("Disk", ControlType.ListItem);
+        Click("Choose a disk", ControlType.ComboBox);
+        WaitFor("the drive", () => Window.FindAllDescendants(condition => condition.ByControlType(ControlType.ListItem))
+            .FirstOrDefault(item => item.Name.Contains($"({root[..2]})", StringComparison.Ordinal))).Click();
+        Click("Analyze", ControlType.Button);
+        Find("Analyze again", ControlType.Button);
+    }
+
     public void SkipWelcome()
     {
         for (var step = 0; step < 3; step++)

@@ -15,6 +15,9 @@
     <PackageReference Include="Avalonia.Win32" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
   </ItemGroup>
+  <ItemGroup Condition="'$(ScannerFingerprint)' != ''">
+    <AssemblyMetadata Include="ScannerFingerprint" Value="$(ScannerFingerprint)" />
+  </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets/**" />
   </ItemGroup>

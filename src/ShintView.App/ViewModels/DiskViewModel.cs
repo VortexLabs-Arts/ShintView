@@ -39,6 +39,7 @@ public sealed partial class DiskViewModel : PageViewModel
     private CancellationTokenSource? _scan;
     private CancellationTokenSource? _search;
     private double _searchPercent;
+    private bool _isTranslating;
     private long _unread;
 
     public DiskViewModel(IDiskActions actions, Func<DialogViewModel, Task<bool>> ask, TimeProvider? clock = null)
@@ -173,8 +174,10 @@ public sealed partial class DiskViewModel : PageViewModel
         var filter = FilterIndex;
         Drives = DescribeDrives();
         SelectedDrive = Drives.FirstOrDefault(choice => choice.Drive == drive);
+        _isTranslating = true;
         Filters = DescribeFilters();
         FilterIndex = filter;
+        _isTranslating = false;
         RefreshRows();
         RefreshSelection();
         RefreshFound();
@@ -229,7 +232,13 @@ public sealed partial class DiskViewModel : PageViewModel
         }
     }
 
-    partial void OnFilterIndexChanged(int value) => FindCommand.Execute(null);
+    partial void OnFilterIndexChanged(int value)
+    {
+        if (!_isTranslating)
+        {
+            FindCommand.Execute(null);
+        }
+    }
 
     private static string FilterKey(DiskFilter filter) => filter switch
     {
@@ -348,7 +357,7 @@ public sealed partial class DiskViewModel : PageViewModel
         item.Copy is { } copy
             ? Text.Format("disk.copy", ("number", $"{copy.Number}"), ("count", $"{copy.Count}"), ("location", item.Location))
             : item.Location,
-        item.Growth is { } growth ? $"+{Format.Size(growth)}" : Format.Size(item.Size),
+        item.Growth is { } growth ? $"+{Format.Size(growth)}" : item.Size > 0 ? Format.Size(item.Size) : "",
         item.Modified is { } date ? Format.Date(date) : "",
         CanUninstall: item.ApplicationId is not null,
         IsLocked: item.ApplicationId is null && KnownFolders.IsLocked(PathOf(item)));
@@ -395,7 +404,7 @@ public sealed partial class DiskViewModel : PageViewModel
         {
             Tree = await _actions.ScanAsync(choice.Drive, readsProtected, new Progress<ScanProgress>(Report), scan.Token);
             HasReadProtected = readsProtected;
-            _unread = choice.Drive.Used - Tree.Size(DiskTree.Root);
+            _unread = choice.Drive.IsNtfs ? choice.Drive.Used - Tree.Size(DiskTree.Root) : 0;
             RefreshUnread();
             State = PageState.Ready;
             if (Filter != DiskFilter.Everything)
@@ -406,6 +415,12 @@ public sealed partial class DiskViewModel : PageViewModel
         catch (OperationCanceledException)
         {
             State = Tree is null ? PageState.Empty : PageState.Ready;
+        }
+        catch (IOException) when (readsProtected && Tree is not null)
+        {
+            State = PageState.Ready;
+            await _ask(new DialogViewModel(
+                Text["disk.protected.failed.title"], Text["disk.protected.failed.text"], Text["dialog.understood"]));
         }
         catch (IOException)
         {
@@ -585,6 +600,8 @@ public sealed partial class DiskViewModel : PageViewModel
         RecycleResult.NoBinOnThisDrive => "recycle.refused.nobin",
         RecycleResult.InUse => "recycle.refused.inuse",
         RecycleResult.LastCopy => "recycle.refused.lastcopy",
+        RecycleResult.OnlyOnline => "recycle.refused.online",
+        RecycleResult.Link => "recycle.refused.link",
         _ => "recycle.refused.windows",
     };
 

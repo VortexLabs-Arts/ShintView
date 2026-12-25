@@ -25,7 +25,10 @@ public interface IProgramIcons
     IconPixels? Load(string programId);
 }
 
-public sealed record DiskDrive(string Root, string Label, long Used, long Total);
+public sealed record DiskDrive(string Root, string Label, long Used, long Total)
+{
+    public bool IsNtfs { get; init; } = true;
+}
 
 public sealed record ScanProgress(int Files, double Percent);
 
@@ -64,6 +67,8 @@ public enum RecycleResult
     NoBinOnThisDrive,
     InUse,
     LastCopy,
+    OnlyOnline,
+    Link,
     Refused,
 }
 

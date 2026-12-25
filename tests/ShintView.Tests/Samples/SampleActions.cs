@@ -41,6 +41,11 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
         DiskDrive drive, bool readsProtected, IProgress<ScanProgress> progress, CancellationToken cancellation)
     {
         Scans.Add(readsProtected);
+        if (readsProtected && !CanReadProtected)
+        {
+            throw new IOException();
+        }
+
         if (Progress is { } reached)
         {
             progress.Report(reached);
@@ -53,15 +58,20 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
 
     public RecycleResult RecycleResult { get; set; }
 
+    public bool CanReadProtected { get; set; } = true;
+
     public bool Uninstalls { get; set; } = true;
 
     public List<string> Uninstalled { get; } = [];
 
     public List<IReadOnlyList<string>> OtherCopies { get; } = [];
 
+    public List<DiskFilter> Searches { get; } = [];
+
     public async Task<FoundItems> FindAsync(
         DiskTree tree, DiskFilter filter, IProgress<double> progress, CancellationToken cancellation)
     {
+        Searches.Add(filter);
         if (PendingSearch is { } pending)
         {
             await pending.Task.WaitAsync(cancellation);

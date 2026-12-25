@@ -181,9 +181,9 @@ public sealed class InteractionTests
         using var scene = new Scene();
         scene.ScanDisk();
         var disk = scene.Shell.Disk;
-        disk.Selected = SampleDisk.Find(SampleDisk.Tree, "Users", "Camille", "Videos");
+        disk.Selected = SampleDisk.Find(SampleDisk.Tree, "Users", "Camille", "Videos", "Vacances Bretagne 2024.mp4");
         disk.RecycleCommand.Execute(null);
-        Assert.Equal(["Videos", "53.6\u00A0GB", @"C:\Users\Camille"], scene.Shell.Dialog!.Facts.Select(fact => fact.Value));
+        Assert.Equal(["Vacances Bretagne 2024.mp4", "18.4\u00A0GB", @"C:\Users\Camille\Videos"], scene.Shell.Dialog!.Facts.Select(fact => fact.Value));
         Scene.Settle();
         Press(scene, PhysicalKey.Escape);
         Assert.Empty(scene.Disk.Recycled);
@@ -191,10 +191,10 @@ public sealed class InteractionTests
         disk.RecycleCommand.Execute(null);
         scene.Shell.Dialog!.ConfirmCommand.Execute(null);
         Scene.Settle();
-        Assert.Equal([@"C:\Users\Camille\Videos"], scene.Disk.Recycled);
+        Assert.Equal([@"C:\Users\Camille\Videos\Vacances Bretagne 2024.mp4"], scene.Disk.Recycled);
         Assert.Null(disk.Selected);
-        Assert.Null(disk.Tree!.Find(@"C:\Users\Camille\Videos"));
-        Assert.DoesNotContain(Find<DiskMap>(scene, _ => true).Tiles, tile => disk.Tree.Name(tile.Node) == "Videos");
+        Assert.Null(disk.Tree!.Find(@"C:\Users\Camille\Videos\Vacances Bretagne 2024.mp4"));
+        Assert.DoesNotContain(Find<DiskMap>(scene, _ => true).Tiles, tile => disk.Tree.Name(tile.Node) == "Vacances Bretagne 2024.mp4");
     }
 
     [AvaloniaFact]
@@ -203,7 +203,7 @@ public sealed class InteractionTests
         using var scene = new Scene();
         scene.ScanDisk();
         var disk = scene.Shell.Disk;
-        disk.Selected = SampleDisk.Find(SampleDisk.Tree, "Users", "Camille", "Videos");
+        disk.Selected = SampleDisk.Find(SampleDisk.Tree, "Users", "Camille", "Videos", "Vacances Bretagne 2024.mp4");
         scene.Disk.RecycleResult = RecycleResult.TooBigForTheBin;
         disk.RecycleCommand.Execute(null);
         scene.Shell.Dialog!.ConfirmCommand.Execute(null);
@@ -211,7 +211,7 @@ public sealed class InteractionTests
         Assert.StartsWith("This item is too big for the Recycle Bin.", scene.Shell.Dialog!.Text, StringComparison.Ordinal);
         Press(scene, PhysicalKey.Escape);
         Assert.Null(scene.Shell.Dialog);
-        Assert.NotNull(disk.Tree!.Find(@"C:\Users\Camille\Videos"));
+        Assert.NotNull(disk.Tree!.Find(@"C:\Users\Camille\Videos\Vacances Bretagne 2024.mp4"));
     }
 
     [AvaloniaFact]
@@ -228,6 +228,21 @@ public sealed class InteractionTests
         Scene.Settle();
         Assert.Equal([@"C:\Users\Camille\Videos\Mariage Léa et Tom.mov"], Assert.Single(scene.Disk.OtherCopies));
         Assert.Equal(["IMG_001.jpg", "IMG_001 (1).jpg"], disk.Found.Select(row => row.Name));
+    }
+
+    [AvaloniaFact]
+    public void ChangingTheLanguageKeepsTheListWithoutSearchingAgain()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        disk.FilterIndex = (int)DiskFilter.Duplicates;
+        Scene.Settle();
+        ShintView.App.Theme.Texts.Current.Use("fr");
+        Scene.Settle();
+        Assert.Equal([DiskFilter.Duplicates], scene.Disk.Searches);
+        Assert.StartsWith("Copie 1 sur 2", disk.Found[0].Location, StringComparison.Ordinal);
+        Assert.Equal((int)DiskFilter.Duplicates, disk.FilterIndex);
     }
 
     [AvaloniaFact]
@@ -328,6 +343,23 @@ public sealed class InteractionTests
         Scene.Settle();
         Assert.Equal([false, true], scene.Disk.Scans);
         Assert.False(scene.Shell.Disk.CanReadProtected);
+    }
+
+    [AvaloniaFact]
+    public void WithoutTheRightToReadEverythingThePreviousResultStays()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        var tree = disk.Tree;
+        scene.Disk.CanReadProtected = false;
+        disk.ReadProtectedCommand.Execute(null);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal("The protected folders could not be read", scene.Shell.Dialog!.Title);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Assert.True(disk is { IsReady: true, CanReadProtected: true });
+        Assert.Same(tree, disk.Tree);
     }
 
     [AvaloniaFact]

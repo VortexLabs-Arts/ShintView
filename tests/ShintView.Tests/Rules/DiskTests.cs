@@ -216,6 +216,7 @@ public sealed class DiskTests
     [InlineData(@"C:\Users")]
     [InlineData(@"C:\Users\Camille")]
     [InlineData(@"C:\pagefile.sys")]
+    [InlineData(@"C:\Users\Camille\Videos")]
     [InlineData(@"C:\Users\Camille\AppData")]
     [InlineData(@"C:\Users\Camille\AppData\Local")]
     [InlineData(@"C:\Users\Camille\AppData\Local\Microsoft\Edge")]
@@ -226,7 +227,7 @@ public sealed class DiskTests
     public void WindowsAndProgramsAreLocked(string path) => Assert.True(KnownFolders.IsLocked(path));
 
     [Theory]
-    [InlineData(@"C:\Users\Camille\Videos")]
+    [InlineData(@"C:\Users\Camille\Videos\Holidays")]
     [InlineData(@"C:\Windows.old.zip")]
     [InlineData(@"C:\Backup\Windows")]
     [InlineData(@"C:\Users\Camille\AppData\Local\OldTool\cache.bin")]

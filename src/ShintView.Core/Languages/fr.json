@@ -247,6 +247,8 @@
   "recycle.refused.nobin": "Ce disque n'a pas de Corbeille. L'élément serait effacé pour toujours, alors ShintView n'y a pas touché.",
   "recycle.refused.inuse": "Un programme utilise cet élément. Fermez-le, puis réessayez.",
   "recycle.refused.lastcopy": "Aucune autre copie n'a été retrouvée à sa place. Celle-ci est peut-être la dernière.",
+  "recycle.refused.online": "Cet élément est seulement en ligne. Supprimez-le depuis l'application qui le garde, comme OneDrive.",
+  "recycle.refused.link": "Ceci n'est qu'un lien vers un autre endroit. ShintView ne touche pas aux liens.",
   "recycle.refused.windows": "Windows a refusé. Vous n'avez peut-être pas le droit de modifier cet élément.",
   "recycle.title": "Mettre cet élément à la Corbeille ?",
   "recycle.text": "Vous pourrez encore le récupérer dans la Corbeille.",
@@ -405,5 +407,7 @@
   "disk.unread.read": "Tout lire",
   "disk.protected.title": "Lire aussi les dossiers protégés ?",
   "disk.protected.text": "Windows va demander votre accord. ShintView lit seulement les noms et les tailles, puis rend cet accès.",
-  "disk.protected.confirm": "Continuer"
+  "disk.protected.confirm": "Continuer",
+  "disk.protected.failed.title": "Les dossiers protégés n'ont pas pu être lus",
+  "disk.protected.failed.text": "Le résultat précédent reste affiché. Tout le reste marche comme avant."
 }

@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using System.Security.AccessControl;
+using System.Security.Cryptography;
 using System.Security.Principal;
 using FlaUI.Core.Definitions;
 using ShintView.Core.Disk;
@@ -9,6 +11,7 @@ using ShintView.Windows.Disk;
 
 namespace ShintView.Windows.Tests;
 
+[SupportedOSPlatform("windows10.0.17763")]
 public sealed class DiskTests(ITestOutputHelper output) : IDisposable
 {
     private const int Megabyte = 1 << 20;
@@ -18,7 +21,7 @@ public sealed class DiskTests(ITestOutputHelper output) : IDisposable
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private WindowsDisk Disk => field ??= new WindowsDisk(_memory, _clock);
+    private WindowsDisk Disk => field ??= new WindowsDisk(_memory, new ProtectedScan(Places.Scanner, FingerprintOf(Places.Scanner)), _clock);
 
     public void Dispose()
     {
@@ -32,7 +35,7 @@ public sealed class DiskTests(ITestOutputHelper output) : IDisposable
     public async Task EverySizeIsTheRealPlaceTaken()
     {
         using var drive = new TestDrive();
-        var plain = drive.Write(@"Photos\été 日本.jpg", 3 * Megabyte, 1);
+        var plain = drive.Write(@"Photos\a été 日本.jpg", 3 * Megabyte, 1);
         drive.LinkTo(plain, @"Photos\zz same file.jpg");
         drive.Write(@"Photos\one byte more.jpg", (3 * Megabyte) + 1, 2);
         var compressed = drive.Write(@"Work\zeros.bin", new byte[8 * Megabyte]);
@@ -48,7 +51,7 @@ public sealed class DiskTests(ITestOutputHelper output) : IDisposable
 
         var tree = await Scan(drive);
 
-        Assert.Equal(3 * Megabyte, SizeOf(tree, drive, @"Photos\été 日本.jpg"));
+        Assert.Equal(3 * Megabyte, SizeOf(tree, drive, @"Photos\a été 日本.jpg"));
         Assert.Equal(0, SizeOf(tree, drive, @"Photos\zz same file.jpg"));
         Assert.True(tree.Is(tree.Find(drive.Root + @"Photos\zz same file.jpg")!.Value, NodeKinds.Link));
         Assert.Equal((3 * Megabyte) + 4096, SizeOf(tree, drive, @"Photos\one byte more.jpg"));
@@ -110,24 +113,6 @@ public sealed class DiskTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
-    public async Task TheSystemDriveIsReadWithoutAnyRight()
-    {
-        var drive = Disk.Drives.Single(drive => drive.Root == @"C:\");
-        var progress = new List<ScanProgress>();
-        var watch = Stopwatch.StartNew();
-        var tree = await Disk.ScanAsync(drive, readsProtected: false, new Direct(progress.Add), Cancellation);
-        output.WriteLine($"{tree.Count:N0} elements in {watch.Elapsed.TotalSeconds:0.0} s");
-        output.WriteLine($"{drive.Used / 1e9:0.0} GB used for Windows, {tree.Size(DiskTree.Root) / 1e9:0.0} GB seen");
-        foreach (var node in tree.Children(DiskTree.Root).ToArray().Take(12))
-        {
-            output.WriteLine($"  {tree.Size(node) / 1e9,6:0.00} GB {tree.Name(node)} ({tree.Category(node)})");
-        }
-
-        Assert.NotEmpty(progress);
-        Assert.InRange((double)tree.Size(DiskTree.Root) / drive.Used, 0.8, 1.02);
-    }
-
-    [Fact]
     public async Task AnAnalysisStopsAtOnce()
     {
         using var stop = new CancellationTokenSource();
@@ -143,22 +128,104 @@ public sealed class DiskTests(ITestOutputHelper output) : IDisposable
         drive.Reserve(@"Archives\Backup.zip", 700L * Megabyte, DateTime.UtcNow);
         drive.Write(@"Pictures\sea.jpg", 40 * Megabyte, 1);
         drive.Write(@"Downloads\sea (1).jpg", 40 * Megabyte, 1);
+        drive.Reserve(@"Closed\hidden.bin", 1200L * Megabyte, DateTime.UtcNow);
+        Close(drive.Root + "Closed");
         using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, Language = "en" });
-        app.Click("Disk", ControlType.ListItem);
-        app.Click("Choose a disk", ControlType.ComboBox);
-        RunningApp.WaitFor("the drive", () => app.Window.FindAllDescendants(condition => condition.ByControlType(ControlType.ListItem))
-            .FirstOrDefault(item => item.Name.StartsWith($"SHINTTEST ({drive.Root[..2]})", StringComparison.Ordinal))).Click();
-        app.Click("Analyze", ControlType.Button);
-        app.Find("Archives, 700 MB");
+        app.AnalyzeDrive(drive.Root);
+        app.Find("Archives, 700\u00A0MB");
         RunningApp.Capture("11 disque carte");
+        app.Click("Read everything");
+        app.Click("Continue", ControlType.Button);
+        app.Find("Closed, 1.2\u00A0GB");
+        RunningApp.Capture("14 disque tout lire");
         app.Click("Duplicates");
-        app.Find("sea.jpg, 40 MB");
+        app.Find("sea.jpg, 40\u00A0MB");
         RunningApp.Capture("12 disque doublons");
         app.Click("Big and old");
-        app.Find("Holidays.mkv, 1.3 GB");
+        app.Find("Holidays.mkv, 1.3\u00A0GB");
         RunningApp.Capture("13 disque gros et anciens");
         app.Quit();
     }
+
+    [Fact]
+    public async Task ReadingEverythingGivesTheSameSizesAndSeesClosedFolders()
+    {
+        using var drive = new TestDrive();
+        var plain = drive.Write(@"Photos\a été 日本.jpg", 3 * Megabyte, 1);
+        drive.LinkTo(plain, @"Photos\zz same file.jpg");
+        TestDrive.Run("compact.exe", "/c", drive.Write(@"Work\zeros.bin", new byte[8 * Megabyte]));
+        var sparse = drive.Reserve(@"Work\sparse.bin", 0, DateTime.UtcNow);
+        TestDrive.Run("fsutil.exe", "sparse", "setflag", sparse);
+        TestDrive.Run("fsutil.exe", "file", "seteof", sparse, $"{500 * Megabyte}");
+        TestDrive.Run("cmd.exe", "/c", "mklink", "/J", drive.Root + "Junction", drive.Root + "Photos");
+        for (var index = 0; index < 5000; index++)
+        {
+            drive.Write($@"Many\{index % 50}\{index}.txt", 100 + (index * 7), index);
+        }
+
+        for (var index = 0; index < 5000; index += 3)
+        {
+            File.Delete($@"{drive.Root}Many\{index % 50}\{index}.txt");
+        }
+
+        drive.Write(@"Closed\secret.bin", Megabyte, 4);
+        Close(drive.Root + "Closed");
+
+        var normal = await Scan(drive);
+        var whole = await ScanWhole(drive.Drive);
+
+        var differences = 0;
+        for (var node = 1; node < normal.Count; node++)
+        {
+            var path = normal.FullPath(node);
+            var other = whole.Find(path);
+            Assert.True(other is not null, $"{path} is missing");
+            if (!normal.IsFolder(node) && normal.Size(node) != whole.Size(other.Value))
+            {
+                differences++;
+                output.WriteLine($"{path}: {normal.Size(node):N0} then {whole.Size(other.Value):N0}");
+            }
+        }
+
+        Assert.Equal(0, differences);
+        Assert.Equal(0, SizeOf(normal, drive, "Closed"));
+        Assert.Equal(Megabyte, SizeOf(whole, drive, @"Closed\secret.bin"));
+        output.WriteLine($"{drive.Drive.Used:N0} bytes used for Windows, {whole.Size(DiskTree.Root):N0} seen");
+        Assert.InRange((double)whole.Size(DiskTree.Root) / drive.Drive.Used, 0.95, 1.01);
+    }
+
+    [Fact]
+    public async Task AChangedScannerIsNeverStarted()
+    {
+        var copy = Path.Combine(Directory.CreateDirectory(_memory).FullName, "ShintView.Scanner.exe");
+        await File.WriteAllBytesAsync(copy, [.. await File.ReadAllBytesAsync(Places.Scanner, Cancellation), 0], Cancellation);
+        var drive = Disk.Drives.Single(drive => drive.Root == @"C:\");
+        foreach (var fingerprint in new[] { FingerprintOf(Places.Scanner), null })
+        {
+            var scan = new ProtectedScan(copy, fingerprint);
+            Assert.Throws<IOException>(() => scan.Run(drive, new Direct(_ => { }), Cancellation));
+        }
+
+        Assert.Empty(Process.GetProcessesByName("ShintView.Scanner"));
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("C:")]
+    [InlineData("C:", @"..\other")]
+    [InlineData(@"C:\Windows", "ShintView.00000000000000000000000000000000")]
+    [InlineData("PhysicalDrive0", "ShintView.00000000000000000000000000000000")]
+    public void TheScannerRefusesAnythingElse(params string[] arguments)
+    {
+        using var scanner = Process.Start(new ProcessStartInfo(Places.Scanner, arguments) { UseShellExecute = false })!;
+        Assert.True(scanner.WaitForExit(10_000));
+        Assert.Equal(2, scanner.ExitCode);
+    }
+
+    private static string FingerprintOf(string file) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)));
+
+    private Task<DiskTree> ScanWhole(DiskDrive drive) =>
+        Disk.ScanAsync(drive, readsProtected: true, new Progress<ScanProgress>(), Cancellation);
 
     private static void Close(string folder)
     {

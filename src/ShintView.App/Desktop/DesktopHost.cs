@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.Versioning;
 using Avalonia;
 using Avalonia.Controls;
@@ -28,10 +29,17 @@ public sealed class DesktopHost : IDisposable
     private static readonly string Folder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ShintView");
 
+    private static readonly string? ScannerFingerprint = typeof(DesktopHost).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>().SingleOrDefault(data => data.Key == nameof(ScannerFingerprint))?.Value;
+
     private readonly SettingsFile _file = new(Path.Combine(Folder, "settings.json"));
 
     private readonly DispatcherTimer _saving;
     private readonly SystemMeter _meter = new();
+    private readonly WindowsDisk _disk = new(
+        Path.Combine(Folder, "scans"),
+        new ProtectedScan(Path.Combine(AppContext.BaseDirectory, "ShintView.Scanner.exe"), ScannerFingerprint));
+
     private readonly SoundPlayer _sounds = new(LoadSound);
     private readonly Preferences _preferences;
     private readonly ShellViewModel _shell;
@@ -47,7 +55,7 @@ public sealed class DesktopHost : IDisposable
         Texts.Current.Use(loaded.Settings.Language);
         _preferences = new Preferences(loaded.Settings);
         _shell = new ShellViewModel(_preferences, new AppServices(
-            new ProgramCloser(_meter.Programs), new WindowsDisk(Path.Combine(Folder, "scans")), _sounds, new ProgramIcons()));
+            new ProgramCloser(_meter.Programs), _disk, _sounds, new ProgramIcons()));
         _shell.Settings.WasRepaired = loaded.WasRepaired;
 
         _saving = new DispatcherTimer(SaveDelay, DispatcherPriority.Background, (_, _) => Save()) { IsEnabled = false };

@@ -247,6 +247,8 @@
   "recycle.refused.nobin": "This drive has no Recycle Bin. The item would be erased for good, so ShintView left it alone.",
   "recycle.refused.inuse": "A program is using this item. Close it, then try again.",
   "recycle.refused.lastcopy": "No other copy was found where it should be. This one may be the last.",
+  "recycle.refused.online": "This item is only online. Delete it from the app that keeps it, such as OneDrive.",
+  "recycle.refused.link": "This is only a link to another place. ShintView leaves links alone.",
   "recycle.refused.windows": "Windows refused. You may not have the right to change this item.",
   "recycle.title": "Move this to the Recycle Bin?",
   "recycle.text": "You can still get it back from the Recycle Bin.",
@@ -405,5 +407,7 @@
   "disk.unread.read": "Read everything",
   "disk.protected.title": "Also read protected folders?",
   "disk.protected.text": "Windows will ask you to agree. ShintView only reads names and sizes, then gives this access back.",
-  "disk.protected.confirm": "Continue"
+  "disk.protected.confirm": "Continue",
+  "disk.protected.failed.title": "The protected folders could not be read",
+  "disk.protected.failed.text": "The previous result stays on screen. Everything else works as before."
 }
