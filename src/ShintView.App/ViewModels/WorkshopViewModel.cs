@@ -5,23 +5,16 @@ using ShintView.Core.Widgets;
 
 namespace ShintView.App.ViewModels;
 
-public sealed record LayerRow(int Id, string Icon, string Name)
+public sealed record PieceRow(int Id, string Icon, string Name)
 {
     public override string ToString() => Name;
 }
 
-public sealed record BlockTool(BlockKind Kind, LiveText Name)
+public enum WorkshopPanel
 {
-    public string Icon => IconOf(Kind);
-
-    public static string IconOf(BlockKind kind) => kind switch
-    {
-        BlockKind.Curve => "Icon.Pulse",
-        BlockKind.Icon => "Icon.Star",
-        _ => $"Icon.{kind}",
-    };
-
-    public override string ToString() => Name.Value;
+    Catalogue,
+    Piece,
+    Widget,
 }
 
 public sealed partial class WorkshopViewModel : ObservableObject
@@ -40,11 +33,11 @@ public sealed partial class WorkshopViewModel : ObservableObject
         _preferences = preferences;
         _ask = ask;
         _close = close;
-        Tools = [.. Enum.GetValues<BlockKind>().Select(kind => new BlockTool(kind, new LiveText(NameKey(kind))))];
         Style = WidgetTemplates.Blank;
         Preview = new WidgetViewModel(Style, preferences.Thresholds);
-        Block = new BlockViewModel(this);
+        Piece = new PieceViewModel(this);
         Frame = new FrameViewModel(this);
+        States = new StatesViewModel(this, preferences);
         Templates = WidgetTemplates.All();
         WidgetExample.Calm.ShowIn(Preview);
         Texts.Current.PropertyChanged += (_, _) => Refresh();
@@ -56,13 +49,15 @@ public sealed partial class WorkshopViewModel : ObservableObject
 
     public IReadOnlyList<WidgetTemplate> Templates { get; }
 
-    public IReadOnlyList<BlockTool> Tools { get; }
+    public CatalogueViewModel Catalogue { get; } = new();
 
     public WidgetViewModel Preview { get; }
 
-    public BlockViewModel Block { get; }
+    public PieceViewModel Piece { get; }
 
     public FrameViewModel Frame { get; }
+
+    public StatesViewModel States { get; }
 
     [ObservableProperty]
     public partial bool IsEditing { get; private set; }
@@ -74,16 +69,10 @@ public sealed partial class WorkshopViewModel : ObservableObject
     public partial int? SelectedId { get; private set; }
 
     [ObservableProperty]
-    public partial IReadOnlyList<LayerRow> Layers { get; private set; } = [];
+    public partial IReadOnlyList<PieceRow> Rows { get; private set; } = [];
 
     [ObservableProperty]
-    public partial IReadOnlyList<Guide> Guides { get; private set; } = [];
-
-    [ObservableProperty]
-    public partial bool ShowsGrid { get; set; } = true;
-
-    [ObservableProperty]
-    public partial int ExampleIndex { get; set; }
+    public partial int PanelIndex { get; set; }
 
     [ObservableProperty]
     public partial int BackdropIndex { get; set; }
@@ -96,20 +85,20 @@ public sealed partial class WorkshopViewModel : ObservableObject
 
     public WidgetDesign Design => Style.Design!;
 
-    public WidgetBlock? Selected => Design.Find(SelectedId);
+    public WidgetPiece? Selected => Design.Find(SelectedId);
 
     public bool HasSelection => Selected is not null;
 
-    public bool HasBlocks => Design.Blocks.Count > 0;
+    public bool HasPieces => Design.Pieces.Count > 0;
 
     public bool HasWorkInProgress => _preferences.WorkInProgress is not null;
 
     public string CountText => Texts.Current.Format(
-        "workshop.count", ("count", $"{Design.Blocks.Count}"), ("limit", $"{WidgetDesign.MaximumBlocks}"));
+        "workshop.count", ("count", $"{Design.Pieces.Count}"), ("limit", $"{WidgetDesign.MaximumPieces}"));
 
-    public LayerRow? SelectedLayer
+    public PieceRow? SelectedRow
     {
-        get => Layers.FirstOrDefault(layer => layer.Id == SelectedId);
+        get => Rows.FirstOrDefault(row => row.Id == SelectedId);
         set
         {
             if (value is not null)
@@ -119,17 +108,13 @@ public sealed partial class WorkshopViewModel : ObservableObject
         }
     }
 
-    public static string NameKey(BlockKind kind) => kind switch
+    public static string NameOf(WidgetPiece piece)
     {
-        BlockKind.Number => "block.number",
-        BlockKind.Bar => "block.bar",
-        BlockKind.Ring => "block.ring",
-        BlockKind.Curve => "block.curve",
-        BlockKind.Words => "block.words",
-        BlockKind.Icon => "block.icon",
-        BlockKind.Picture => "block.picture",
-        _ => "block.shape",
-    };
+        var look = Texts.Current[CataloguePiece.NameKey(piece.Look)];
+        return piece.Value == PieceValue.Decoration
+            ? piece.Text.Length > 0 ? $"{look} · {piece.Text}" : look
+            : $"{ValueChoice.All[(int)piece.Value].Name.Value} · {look}";
+    }
 
     public void Select(int? id)
     {
@@ -141,22 +126,33 @@ public sealed partial class WorkshopViewModel : ObservableObject
         }
     }
 
-    public int? Add(BlockKind kind, double? x = null, double? y = null)
+    public bool Add(WidgetPiece piece)
     {
-        if (Design.IsFull)
+        if (Design.Add(piece) is { } design)
         {
-            Message = Texts.Current.Format("workshop.full", ("limit", $"{WidgetDesign.MaximumBlocks}"));
-            return null;
+            Change(design);
+            Select(design.Pieces[^1].Id);
+            return true;
         }
 
-        var block = WidgetTemplates.NewBlock(kind);
-        var area = x is { } left && y is { } top
-            ? block.Area with { X = left - (block.Area.Width / 2), Y = top - (block.Area.Height / 2) }
-            : Design.FreePlace(Math.Min(block.Area.Width, Design.Width), Math.Min(block.Area.Height, Design.Height));
-        return Insert(block with { Area = area });
+        Message = Design.IsFull
+            ? Texts.Current.Format("workshop.full", ("limit", $"{WidgetDesign.MaximumPieces}"))
+            : Texts.Current["workshop.noroom"];
+        return false;
     }
 
-    public void Edit(WidgetBlock block, string? change = null) => Change(Design.Replace(block), change);
+    public void Edit(WidgetPiece piece, string? change = null)
+    {
+        if (Design.Replace(piece) is { } design)
+        {
+            Change(design, change);
+        }
+        else
+        {
+            Message = Texts.Current["workshop.noroom"];
+            Piece.Refresh();
+        }
+    }
 
     public void Change(WidgetDesign design, string? change = null) => Change(Style with { Design = design }, change);
 
@@ -179,49 +175,44 @@ public sealed partial class WorkshopViewModel : ObservableObject
         Keep(style);
     }
 
-    public void MoveTo(double x, double y, double reach)
+    public Placement? Drag(WidgetDesign start, WidgetPiece piece, int column, int row)
     {
-        if (Selected is { } block)
+        var placement = start.Move(piece, column, row);
+        if (placement is not null)
         {
-            var (design, guides) = Design.Move(block, x, y, SnappingWithin(reach));
+            Change(placement.Design, "drag");
+        }
+
+        return placement;
+    }
+
+    public void Stretch(WidgetDesign start, WidgetPiece piece, int columns, int rows)
+    {
+        if (start.Replace(piece with { Columns = columns, Rows = rows }) is { } design)
+        {
             Change(design, "drag");
-            Guides = guides;
         }
     }
 
-    public void StretchTo(bool fromLeft, bool fromTop, double x, double y, double reach)
-    {
-        if (Selected is { } block)
-        {
-            var (design, guides) = Design.Stretch(block, fromLeft, fromTop, x, y, SnappingWithin(reach));
-            Change(design, "drag");
-            Guides = guides;
-        }
-    }
-
-    public void EndGesture()
-    {
-        _lastChange = null;
-        Guides = [];
-    }
+    public void EndGesture() => _lastChange = null;
 
     public void Nudge(int across, int down, bool resizes)
     {
-        if (Selected is not { } block)
+        if (Selected is not { } piece)
         {
             return;
         }
 
-        var step = ShowsGrid ? DesignEditing.GridStep : 1;
-        var area = block.Area;
-        Edit(
-            block with
-            {
-                Area = resizes
-                    ? area with { Width = area.Width + (across * step), Height = area.Height + (down * step) }
-                    : area with { X = area.X + (across * step), Y = area.Y + (down * step) },
-            },
-            "nudge");
+        if (resizes)
+        {
+            Edit(piece with { Columns = piece.Columns + across, Rows = piece.Rows + down }, "nudge");
+        }
+        else if (Enumerable.Range(1, WidgetDesign.MaximumRows)
+            .Select(step => Design.Move(piece, piece.Column + (across * step), piece.Row + (down * step))?.Design)
+            .FirstOrDefault(design => design is not null && !design.LooksLike(Design)) is { } moved)
+        {
+            Change(moved, "nudge");
+        }
     }
 
     public bool UsePicture(byte[]? picture)
@@ -232,9 +223,9 @@ public sealed partial class WorkshopViewModel : ObservableObject
             return false;
         }
 
-        if (Selected is { Kind: BlockKind.Picture } block)
+        if (Selected is { Look: PieceLook.Picture } piece)
         {
-            Edit(block with { Picture = picture });
+            Edit(piece with { Picture = picture });
         }
 
         return true;
@@ -255,22 +246,12 @@ public sealed partial class WorkshopViewModel : ObservableObject
         }
     }
 
-    partial void OnExampleIndexChanged(int value)
+    partial void OnPanelIndexChanged(int value)
     {
-        if (value >= 0)
+        if (value != (int)WorkshopPanel.Widget)
         {
-            WidgetExample.All[value].ShowIn(Preview);
+            States.IsOpen = false;
         }
-    }
-
-    private Snapping SnappingWithin(double reach) => new(reach, ShowsGrid ? DesignEditing.GridStep : 1);
-
-    private int? Insert(WidgetBlock block)
-    {
-        var known = Design.Blocks.Select(other => other.Id).ToHashSet();
-        Change(Design.Add(block));
-        Select(Design.Blocks.First(other => !known.Contains(other.Id)).Id);
-        return SelectedId;
     }
 
     private void Open(WidgetStyle style)
@@ -278,6 +259,8 @@ public sealed partial class WorkshopViewModel : ObservableObject
         _before.Clear();
         _after.Clear();
         SelectedId = null;
+        States.IsOpen = false;
+        PanelIndex = (int)(style.Design!.Pieces.Count == 0 ? WorkshopPanel.Catalogue : WorkshopPanel.Piece);
         IsEditing = true;
         Show(style);
     }
@@ -299,12 +282,17 @@ public sealed partial class WorkshopViewModel : ObservableObject
         Preview.Style = Style with { Scale = 1 };
         Message = "";
         IsHardToRead = !WidgetColors.AreReadable(Style);
-        Layers = [.. Design.Blocks.Reverse().Select(block => new LayerRow(block.Id, BlockTool.IconOf(block.Kind), NameOf(block)))];
+        Catalogue.ShowOn(Style);
+        Rows = [.. Design.Pieces.OrderBy(piece => piece.Row).ThenBy(piece => piece.Column)
+            .Select(piece => new PieceRow(piece.Id, ValueChoice.All[(int)piece.Value].Icon, NameOf(piece)))];
         OnPropertyChanged(nameof(Design));
         OnPropertyChanged(nameof(CountText));
-        OnPropertyChanged(nameof(HasBlocks));
+        OnPropertyChanged(nameof(HasPieces));
         UseCommand.NotifyCanExecuteChanged();
+        TidyCommand.NotifyCanExecuteChanged();
+        UseSameColorsCommand.NotifyCanExecuteChanged();
         Frame.Refresh();
+        States.Refresh();
         UndoCommand.NotifyCanExecuteChanged();
         RedoCommand.NotifyCanExecuteChanged();
         RefreshSelection();
@@ -314,27 +302,24 @@ public sealed partial class WorkshopViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(Selected));
         OnPropertyChanged(nameof(HasSelection));
-        OnPropertyChanged(nameof(SelectedLayer));
-        Block.Refresh();
+        OnPropertyChanged(nameof(SelectedRow));
+        Piece.Refresh();
         DuplicateCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
-        BringForwardCommand.NotifyCanExecuteChanged();
-        SendBackCommand.NotifyCanExecuteChanged();
-    }
-
-    private static string NameOf(WidgetBlock block)
-    {
-        var name = Texts.Current[NameKey(block.Kind)];
-        return block switch
-        {
-            { HasMeasure: true } => $"{name} · {Texts.Current[$"{MeasureViewModel.NameKey(block.Measure)}.any"]}",
-            { Kind: BlockKind.Words, Words: BlockWords.Own, Text.Length: > 0 } => $"{name} · {block.Text}",
-            _ => name,
-        };
     }
 
     [RelayCommand]
-    private void AddBlock(BlockTool tool) => Add(tool.Kind);
+    private void AddPiece(CataloguePiece piece) => Add(piece.Piece);
+
+    [RelayCommand(CanExecute = nameof(HasPieces))]
+    private void Tidy() => Change(Design.Tidy());
+
+    [RelayCommand(CanExecute = nameof(HasPieces))]
+    private void UseSameColors()
+    {
+        var (letters, drawing) = (Selected?.Letters, Selected?.Drawing);
+        Change(Design with { Pieces = [.. Design.Pieces.Select(piece => piece with { Letters = letters, Drawing = drawing })] });
+    }
 
     [RelayCommand]
     private async Task ChooseAsync(WidgetTemplate template) => await StartAsync(template.Style);
@@ -360,7 +345,7 @@ public sealed partial class WorkshopViewModel : ObservableObject
     [RelayCommand]
     private void Leave() => _close();
 
-    [RelayCommand(CanExecute = nameof(HasBlocks))]
+    [RelayCommand(CanExecute = nameof(HasPieces))]
     private void Use()
     {
         _preferences.Widget = Style;
@@ -389,18 +374,7 @@ public sealed partial class WorkshopViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
-    private void Duplicate()
-    {
-        const double shift = 8;
-        if (Design.IsFull)
-        {
-            Message = Texts.Current.Format("workshop.full", ("limit", $"{WidgetDesign.MaximumBlocks}"));
-        }
-        else if (Selected is { } block)
-        {
-            Insert(block with { Area = block.Area with { X = block.Area.X + shift, Y = block.Area.Y + shift } });
-        }
-    }
+    private void Duplicate() => Add(Selected!);
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void Delete()
@@ -412,33 +386,17 @@ public sealed partial class WorkshopViewModel : ObservableObject
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanBringForward))]
-    private void BringForward() => Reorder(1);
-
-    [RelayCommand(CanExecute = nameof(CanSendBack))]
-    private void SendBack() => Reorder(-1);
-
-    private bool CanBringForward() => HasSelection && Design.Blocks[^1].Id != SelectedId;
-
-    private bool CanSendBack() => HasSelection && Design.Blocks[0].Id != SelectedId;
-
-    private void Reorder(int by) => Change(Design.Reorder(SelectedId!.Value, by));
-
     [RelayCommand]
     private void FixColors()
     {
-        var unreadable = WidgetColors.HardToRead(Style).Select(block => block.Id).ToHashSet();
+        var unreadable = WidgetColors.HardToRead(Style).Select(piece => piece.Id).ToHashSet();
         var style = Style with
         {
             Design = Design with
             {
-                Blocks = [.. Design.Blocks.Select(block => unreadable.Contains(block.Id) ? block with { Color = null, Opacity = 1 } : block)],
+                Pieces = [.. Design.Pieces.Select(piece => unreadable.Contains(piece.Id) ? piece with { Letters = null, Drawing = null } : piece)],
             },
         };
         Change(WidgetColors.AreReadable(style) ? style : style with { Background = null, Opacity = 1, Pattern = WidgetPattern.Plain });
-        for (var stuck = WidgetColors.HardToRead(Style); stuck.Count > 0 && Design.Blocks[^1].Id != stuck[0].Id; stuck = WidgetColors.HardToRead(Style))
-        {
-            Change(Design.Reorder(stuck[0].Id, WidgetDesign.MaximumBlocks), "fix");
-        }
     }
 }

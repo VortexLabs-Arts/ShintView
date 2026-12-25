@@ -1,78 +1,151 @@
-using ShintView.Core.Measures;
+using ShintView.Core.Alerts;
 using ShintView.Core.Widgets;
 
 namespace ShintView.Tests.Rules;
 
 public sealed class DesignTests
 {
-    private static readonly Snapping Free = new(0, 1);
+    private static readonly WidgetDesign Page = new WidgetDesign()
+        .Add(Catalogue.Create(PieceValue.Processor, PieceLook.ThinBar))!
+        .Add(Catalogue.Create(PieceValue.Memory, PieceLook.Ring))!
+        .Add(Catalogue.Create(PieceValue.Clock, PieceLook.Time))!;
 
-    private static readonly WidgetDesign Page = new WidgetDesign { Width = 200, Height = 100 }
-        .Add(new WidgetBlock { Kind = BlockKind.Bar, Area = new BlockArea(20, 20, 80, 8) })
-        .Add(new WidgetBlock { Kind = BlockKind.Words, Text = "Salut", Area = new BlockArea(20, 60, 60, 20) });
+    public static TheoryData<PieceValue, PieceLook> Pieces =>
+    [
+        .. from value in Enum.GetValues<PieceValue>()
+           from look in Catalogue.LooksOf(value)
+           select new TheoryDataRow<PieceValue, PieceLook>(value, look),
+    ];
+
+    [Fact]
+    public void TheCatalogueHasTheChoiceThatWasAsked()
+    {
+        Assert.All(
+            [PieceValue.Processor, PieceValue.Memory, PieceValue.Graphics, PieceValue.Disk], value => Assert.True(Catalogue.LooksOf(value).Count >= 8));
+        Assert.All(
+            [PieceValue.Network, PieceValue.Clock, PieceValue.Program], value => Assert.InRange(Catalogue.LooksOf(value).Count, 3, 4));
+        Assert.Equal(5, Catalogue.LooksOf(PieceValue.Decoration).Count);
+    }
 
     [Theory]
-    [InlineData(-500, -500, 0, 0)]
-    [InlineData(500, 500, 120, 92)]
-    public void ABlockNeverLeavesTheWidget(double x, double y, double left, double top)
+    [MemberData(nameof(Pieces))]
+    public void EveryPieceArrivesValidAndGoesAnywhere(PieceValue value, PieceLook look)
     {
-        var moved = Page.Move(Page.Blocks[0], x, y, Free).Design;
-        Assert.Equal(new BlockArea(left, top, 80, 8), moved.Blocks[0].Area);
-        Assert.True(moved.IsValid);
+        var piece = Catalogue.Create(value, look);
+        Assert.Equal(piece, piece.Fit());
+        Assert.True(new WidgetDesign().Add(piece)!.IsValid);
+        foreach (var other in Enum.GetValues<PieceValue>())
+        {
+            Assert.True(new WidgetDesign().Add(piece.With(other))!.IsValid);
+        }
+
+        foreach (var other in Catalogue.LooksOf(value))
+        {
+            Assert.True(new WidgetDesign().Add(piece.With(other))!.IsValid);
+        }
     }
 
     [Theory]
-    [InlineData(false, false, -900, -900)]
-    [InlineData(true, true, 900, 900)]
-    [InlineData(false, false, 900, 900)]
-    [InlineData(true, true, -900, -900)]
-    public void AStretchedBlockStaysInsideAndCanStillBeCaught(bool fromLeft, bool fromTop, double x, double y)
+    [InlineData(-9)]
+    [InlineData(0)]
+    [InlineData(999)]
+    public void ASizeAlwaysStaysInsideItsLimits(int size)
     {
-        var words = Page.Blocks[1];
-        var stretched = Page.Stretch(words, fromLeft, fromTop, x, y, Free).Design;
-        Assert.True(stretched.IsValid);
-        Assert.InRange(stretched.Blocks[1].Area.Width, words.MinimumSide, Page.Width);
-        Assert.InRange(stretched.Blocks[1].Area.Height, words.MinimumSide, Page.Height);
+        foreach (var piece in Page.Pieces)
+        {
+            var changed = Page.Replace(piece with { Columns = size, Rows = size })!;
+            Assert.True(changed.IsValid);
+            var columns = Catalogue.ColumnsOf(piece);
+            Assert.InRange(changed.Find(piece.Id)!.Columns, columns.Minimum, columns.Maximum);
+        }
     }
 
     [Fact]
-    public void ATinyBlockIsCaughtAroundItsEdges()
+    public void AMovedPiecePushesTheOthersInsteadOfCoveringThem()
     {
-        Assert.Equal(1, Page.At(50, 32, 28)?.Id);
-        Assert.Null(Page.At(50, 45, 28));
+        foreach (var piece in Page.Pieces)
+        {
+            for (var row = -4; row < 24; row += 2)
+            {
+                for (var column = -4; column < 20; column += 2)
+                {
+                    var placement = Page.Move(piece, column, row);
+                    Assert.NotNull(placement);
+                    Assert.True(placement.Design.IsValid);
+                    Assert.Equal(3, placement.Design.Pieces.Count);
+                }
+            }
+        }
     }
 
     [Fact]
-    public void EdgesAlignWithTheOtherBlocksAndShowAGuide()
+    public void TwoPiecesOfTheSameSizeTradePlaces()
     {
-        var (design, guides) = Page.Move(Page.Blocks[1], 23, 60, new Snapping(4, 4));
-        Assert.Equal(20, design.Blocks[1].Area.X);
-        Assert.Contains(new Guide(IsVertical: true, 20), guides);
+        var design = new WidgetDesign()
+            .Add(Catalogue.Create(PieceValue.Processor, PieceLook.ThinBar))!
+            .Add(Catalogue.Create(PieceValue.Memory, PieceLook.ThinBar))!;
+        var (top, bottom) = (design.Pieces[0], design.Pieces[1]);
+        var moved = design.Move(top, bottom.Column, bottom.Row)!.Design;
+        Assert.Equal((bottom.Row, top.Row), (moved.Pieces[0].Row, moved.Pieces[1].Row));
     }
 
     [Fact]
-    public void ASmallerWidgetKeepsItsBlocksInside()
+    public void TheWidgetFollowsItsPieces()
     {
-        var small = Page.Resize(1, 1);
-        Assert.Equal((WidgetDesign.MinimumWidth, WidgetDesign.MinimumHeight), (small.Width, small.Height));
-        Assert.True(small.IsValid);
+        var alone = Page.Remove(1).Remove(2);
+        Assert.True(alone.IsValid);
+        Assert.Equal((alone.Pieces[0].Columns, alone.Pieces[0].Rows), (alone.Columns, alone.Rows));
     }
 
     [Fact]
-    public void ThirtyBlocksIsTheLimit()
+    public void TidyingLeavesNoOverlapAndLosesNothing()
     {
-        var full = Enumerable.Range(0, 40).Aggregate(Page, (design, _) => design.Add(new WidgetBlock { Area = new BlockArea(0, 0, 20, 20) }));
-        Assert.Equal(WidgetDesign.MaximumBlocks, full.Blocks.Count);
+        var messy = Page.Move(Page.Pieces[0], 14, 12)!.Design;
+        var tidy = messy.Tidy();
+        Assert.True(tidy.IsValid);
+        Assert.Equal(messy.Pieces.Select(piece => piece.Id), tidy.Pieces.Select(piece => piece.Id));
+        Assert.True(tidy.Columns * tidy.Rows <= messy.Columns * messy.Rows);
+        Assert.True(tidy.LooksLike(tidy.Tidy()));
+    }
+
+    [Fact]
+    public void ThirtyPiecesIsTheLimit()
+    {
+        var full = Page;
+        while (full.Add(Catalogue.Create(PieceValue.Decoration, PieceLook.Icon)) is { } more)
+        {
+            full = more;
+        }
+
+        Assert.Equal(WidgetDesign.MaximumPieces, full.Pieces.Count);
         Assert.True(full.IsValid);
-        Assert.False((full with { Blocks = [.. full.Blocks, full.Blocks[0] with { Id = 99 }] }).IsValid);
+        Assert.False((full with { Pieces = [.. full.Pieces, full.Pieces[0] with { Id = 99, Row = full.Rows }] }).IsValid);
     }
 
     [Fact]
-    public void LayersMoveAndShapesArriveBehind()
+    public void ABrokenWidgetIsNeverAccepted()
     {
-        var design = Page.Add(new WidgetBlock { Kind = BlockKind.Shape, Area = new BlockArea(0, 0, 200, 100) });
-        Assert.Equal([3, 1, 2], design.Blocks.Select(block => block.Id));
-        Assert.Equal([1, 2, 3], design.Reorder(3, 9).Blocks.Select(block => block.Id));
+        var piece = Page.Pieces[0];
+        WidgetPiece[] broken =
+        [
+            piece with { Columns = 1 },
+            piece with { Rows = 40 },
+            piece with { Column = -1 },
+            piece with { Look = PieceLook.Dial },
+            piece with { Text = new string('m', 80) },
+            piece with { Letters = "red" },
+            piece with { Column = Page.Pieces[1].Column, Row = Page.Pieces[1].Row },
+        ];
+        Assert.All(broken, one => Assert.False((Page with { Pieces = [one, .. Page.Pieces.Skip(1)] }).IsValid));
+    }
+
+    [Fact]
+    public void LevelsStayInOrder()
+    {
+        var limits = LevelLimits.Usual.With(AlertLevel.Watch, 99).With(AlertLevel.Critical, 1).With(AlertLevel.High, 50);
+        Assert.True(limits.Watch < limits.High && limits.High < limits.Critical);
+        Assert.Equal(AlertLevel.Critical, limits.LevelOf(limits.Critical));
+        Assert.Equal(AlertLevel.Calm, limits.LevelOf(limits.Watch - 0.1));
     }
 
     [Fact]
@@ -84,15 +157,11 @@ public sealed class DesignTests
             Background = "#112233",
             Rounding = 14,
             Opacity = 0.8,
-            Design = Page.Add(new WidgetBlock
+            Design = Page with
             {
-                Kind = BlockKind.Ring,
-                Measure = Measure.Disk,
-                FollowsState = true,
-                Opacity = 0.4,
-                Color = "#ABCDEF",
-                Area = new BlockArea(120, 10, 64, 64),
-            }),
+                States = new WidgetStates { High = "#ABCDEF", Limits = new LevelLimits(20, 40, 60) },
+                Pieces = [.. Page.Pieces.Select(piece => piece with { Drawing = "#445566", Font = "Arial" })],
+            },
         };
         var copy = DesignFile.Read(DesignFile.Write(style));
         Assert.NotNull(copy);

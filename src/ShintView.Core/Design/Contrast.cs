@@ -23,6 +23,26 @@ public static class Contrast
         double RatioOver((byte Red, byte Green, byte Blue) behind) => Ratio(Luminance(Cover(behind, [(text, opacity)])), Luminance(behind));
     }
 
+    public static double Distance(string first, string second)
+    {
+        var (light, green, yellow) = Perceived(Parse(first));
+        var (otherLight, otherGreen, otherYellow) = Perceived(Parse(second));
+        return Math.Sqrt(Math.Pow(light - otherLight, 2) + Math.Pow(green - otherGreen, 2) + Math.Pow(yellow - otherYellow, 2));
+    }
+
+    // OKLab, https://bottosson.github.io/posts/oklab/
+    private static (double Light, double Green, double Yellow) Perceived((byte Red, byte Green, byte Blue) color)
+    {
+        var (red, green, blue) = (Linear(color.Red), Linear(color.Green), Linear(color.Blue));
+        var l = Math.Cbrt((0.4122214708 * red) + (0.5363325363 * green) + (0.0514459929 * blue));
+        var m = Math.Cbrt((0.2119034982 * red) + (0.6806995451 * green) + (0.1073969566 * blue));
+        var s = Math.Cbrt((0.0883024619 * red) + (0.2817188376 * green) + (0.6299787005 * blue));
+        return (
+            (0.2104542553 * l) + (0.7936177850 * m) - (0.0040720468 * s),
+            (1.9779984951 * l) - (2.4285922050 * m) + (0.4505937099 * s),
+            (0.0259040371 * l) + (0.7827717662 * m) - (0.8086757660 * s));
+    }
+
     private static (byte Red, byte Green, byte Blue) Cover(
         (byte Red, byte Green, byte Blue) behind, ReadOnlySpan<(string Color, double Opacity)> layers)
     {

@@ -1,5 +1,4 @@
 using ShintView.App.Theme;
-using ShintView.Core.Measures;
 using ShintView.Core.Widgets;
 
 namespace ShintView.App.ViewModels;
@@ -26,118 +25,74 @@ public sealed class WidgetTemplate
 
 public static class WidgetTemplates
 {
-    private const double Quiet = 0.75;
+    private static readonly PieceValue[] Percents = [PieceValue.Processor, PieceValue.Memory, PieceValue.Graphics, PieceValue.Disk];
 
-    private static readonly Measure[] Measures = Enum.GetValues<Measure>();
-
-    public static WidgetStyle Blank { get; } = Create(240, 160, []);
+    public static WidgetStyle Blank { get; } = Create();
 
     public static IReadOnlyList<WidgetTemplate> All() =>
     [
-        new("template.dial", "template.dial.help", Dial()),
-        new("template.strip", "template.strip.help", Strip()),
-        new("template.curves", "template.curves.help", Curves()),
-        new("template.big", "template.big.help", Big()),
-        new("template.columns", "template.columns.help", Columns()),
-        new("template.plain", "template.plain.help", Plain()),
+        new("template.minimal", "template.minimal.help", Minimal()),
+        new("template.numbers", "template.numbers.help", Numbers()),
+        new("template.game", "template.game.help", Game()),
+        new("template.work", "template.work.help", Work()),
+        new("template.charts", "template.charts.help", Charts()),
+        new("template.rings", "template.rings.help", Rings()),
+        new("template.everything", "template.everything.help", Everything()),
+        new("template.disk", "template.disk.help", Disk()),
     ];
 
-    public static WidgetBlock NewBlock(BlockKind kind)
-    {
-        var block = kind switch
-        {
-            BlockKind.Number => Block(kind, 0, 0, 72, 28) with { IsBold = true },
-            BlockKind.Bar => Block(kind, 0, 0, 120, 8) with { Rounding = 4 },
-            BlockKind.Ring => Block(kind, 0, 0, 64, 64),
-            BlockKind.Curve => Block(kind, 0, 0, 120, 40),
-            BlockKind.Words => Block(kind, 0, 0, 120, 20) with { Text = Texts.Current["block.words.example"] },
-            BlockKind.Icon => Block(kind, 0, 0, 28, 28),
-            BlockKind.Picture => Block(kind, 0, 0, 72, 72) with { Rounding = 8 },
-            _ => Block(kind, 0, 0, 120, 64) with { Rounding = 8, Opacity = 0.15 },
-        };
-        return block with { FollowsState = kind is BlockKind.Bar or BlockKind.Ring or BlockKind.Curve or BlockKind.Icon };
-    }
+    private static WidgetStyle Minimal() => Create(
+        Piece(PieceValue.Processor, PieceLook.ThinBar, 0, 0, 12, 4) with { Thickness = PieceThickness.Thin },
+        Piece(PieceValue.Memory, PieceLook.ThinBar, 0, 4, 12, 4) with { Thickness = PieceThickness.Thin });
 
-    private static WidgetStyle Dial() => Create(280, 128,
-    [
-        Block(BlockKind.Ring, 16, 16, 96, 96) with { FollowsState = true },
-        Block(BlockKind.Number, 30, 44, 68, 28) with { IsBold = true, Side = BlockSide.Center },
-        Name(Measure.Processor, 32, 72, 64, 14) with { Side = BlockSide.Center },
-        .. Measures[1..].SelectMany((measure, row) => (WidgetBlock[])
-        [
-            Name(measure, 136, 17 + (row * 34), 84, 15),
-            Block(BlockKind.Number, 220, 16 + (row * 34), 44, 17) with { Measure = measure, IsBold = true, Side = BlockSide.End },
-            Block(BlockKind.Bar, 136, 36 + (row * 34), 128, 4) with { Measure = measure, FollowsState = true, Rounding = 2 },
-        ]),
-    ]);
+    private static WidgetStyle Numbers() => Create(
+        [.. Percents.Select((value, index) => Piece(value, PieceLook.BigNumber, index % 2 * 8, index / 2 * 8, 8, 8))])
+        with { Background = Color("Coal"), Rounding = 12 };
 
-    private static WidgetStyle Strip() => Create(350, 40,
-    [
-        .. Measures.SelectMany((measure, column) => (WidgetBlock[])
-        [
-            Block(BlockKind.Icon, 16 + (column * 84), 10, 20, 20) with { Icon = IconOf(measure), Measure = measure, Opacity = Quiet },
-            Block(BlockKind.Number, 42 + (column * 84), 10, 48, 20) with { Measure = measure, IsBold = true, FollowsState = true },
-        ]),
-    ]) with { Background = WidgetColors.Named("Widget.Coal"), Rounding = WidgetStyle.MaximumRounding };
+    private static WidgetStyle Game() => Create(
+        Piece(PieceValue.Graphics, PieceLook.HalfRing, 0, 0, 9) with { Drawing = Color("Plum"), Thickness = PieceThickness.Thick },
+        Piece(PieceValue.Processor, PieceLook.HalfRing, 9, 0, 9) with { Drawing = Color("Plum"), Thickness = PieceThickness.Thick },
+        Piece(PieceValue.Memory, PieceLook.ThickBar, 0, 14, 18, 5) with { Drawing = Color("Plum"), Icon = PieceIcon.Memory })
+        with { Background = Color("Black"), Rounding = 16 };
 
-    private static WidgetStyle Curves() => Create(256, 164,
-    [
-        .. Measures[..2].SelectMany((measure, row) => (WidgetBlock[])
-        [
-            Name(measure, 16, 14 + (row * 74), 144, 17),
-            Block(BlockKind.Number, 176, 12 + (row * 74), 64, 21) with { Measure = measure, IsBold = true, Side = BlockSide.End },
-            Block(BlockKind.Curve, 16, 38 + (row * 74), 224, 36) with { Measure = measure, FollowsState = true },
-        ]),
-    ]) with { Background = WidgetColors.Named("Widget.Navy") };
+    private static WidgetStyle Work() => Create(
+        Piece(PieceValue.Clock, PieceLook.TimeAndDate, 0, 0, 14, 9),
+        Piece(PieceValue.Decoration, PieceLook.Separator, 0, 9, 14, 2),
+        Piece(PieceValue.Program, PieceLook.ProgramCard, 0, 11, 14, 8),
+        Piece(PieceValue.Memory, PieceLook.ThinBar, 0, 19, 14, 5))
+        with { Background = Color("Sand"), Rounding = 12 };
 
-    private static WidgetStyle Big() => Create(184, 128,
-    [
-        Name(Measure.Memory, 16, 14, 152, 17),
-        Block(BlockKind.Number, 16, 34, 152, 60) with { Measure = Measure.Memory, IsBold = true },
-        Block(BlockKind.Bar, 16, 104, 152, 8) with { Measure = Measure.Memory, FollowsState = true, Rounding = 4 },
-    ]) with { Background = WidgetColors.Named("Widget.Sand"), Rounding = 12 };
+    private static WidgetStyle Charts() => Create(
+        Piece(PieceValue.Processor, PieceLook.Curve, 0, 0, 16, 9) with { Drawing = Color("Sea") },
+        Piece(PieceValue.Memory, PieceLook.FilledCurve, 0, 9, 16, 11) with { Drawing = Color("Sea") },
+        Piece(PieceValue.Network, PieceLook.SpeedCurve, 0, 20, 16, 10) with { Drawing = Color("Sea") })
+        with { Background = Color("Navy") };
 
-    private static WidgetStyle Columns() => Create(216, 168,
-    [
-        .. Measures.SelectMany((measure, column) => (WidgetBlock[])
-        [
-            Block(BlockKind.Number, 13 + (column * 49), 12, 43, 17) with { Measure = measure, IsBold = true, Side = BlockSide.Center },
-            Block(BlockKind.Bar, 22 + (column * 49), 36, 25, 88) with { Measure = measure, FollowsState = true, Rounding = 6 },
-            Block(BlockKind.Icon, 24 + (column * 49), 134, 21, 21) with { Icon = IconOf(measure), Measure = measure, Opacity = Quiet },
-        ]),
-    ]) with { Background = WidgetColors.Named("Widget.Pine"), Rounding = 12 };
+    private static WidgetStyle Rings() => Create(
+        [.. Percents.Select((value, index) => Piece(value, PieceLook.Ring, index * 6, 0, 6))]);
 
-    private static WidgetStyle Plain() => Create(304, 96,
-    [
-        Block(BlockKind.Icon, 16, 16, 36, 36) with { FollowsState = true },
-        Block(BlockKind.Words, 64, 14, 224, 22) with { Words = BlockWords.State, IsBold = true },
-        Block(BlockKind.Words, 64, 38, 224, 16) with { Words = BlockWords.Program, Opacity = Quiet },
-        .. Measures.Select((measure, column) =>
-            Block(BlockKind.Bar, 16 + (column * 69), 72, 65, 6) with { Measure = measure, FollowsState = true, Rounding = 3 }),
-    ]);
+    private static WidgetStyle Everything() => Create(
+        Piece(PieceValue.Processor, PieceLook.ThinBar, 0, 0, 14, 5) with { Icon = PieceIcon.Processor },
+        Piece(PieceValue.Memory, PieceLook.ThinBar, 0, 5, 14, 5) with { Icon = PieceIcon.Memory },
+        Piece(PieceValue.Graphics, PieceLook.ThinBar, 0, 10, 14, 5) with { Icon = PieceIcon.Graphics },
+        Piece(PieceValue.Disk, PieceLook.ThinBar, 0, 15, 14, 5) with { Icon = PieceIcon.Disk },
+        Piece(PieceValue.Clock, PieceLook.Time, 15, 0, 12, 7),
+        Piece(PieceValue.Network, PieceLook.Speeds, 15, 7, 12, 7),
+        Piece(PieceValue.Program, PieceLook.ProgramName, 15, 15, 12, 5));
 
-    private static WidgetStyle Create(double width, double height, WidgetBlock[] blocks) => new()
+    private static WidgetStyle Disk() => Create(
+        Piece(PieceValue.Disk, PieceLook.BigNumber, 0, 0, 11, 9) with { Icon = PieceIcon.Disk },
+        Piece(PieceValue.Disk, PieceLook.Blocks, 0, 9, 11, 4) with { ShowsName = false, ShowsPercent = false })
+        with { Background = Color("Pine"), Rounding = 12 };
+
+    private static WidgetPiece Piece(PieceValue value, PieceLook look, int column, int row, int columns, int rows = 0) =>
+        Catalogue.Create(value, look) with { Column = column, Row = row, Columns = columns, Rows = rows };
+
+    private static string Color(string name) => WidgetColors.Named($"Widget.{name}");
+
+    private static WidgetStyle Create(params WidgetPiece[] pieces) => new()
     {
         Model = WidgetModel.Created,
-        Design = new WidgetDesign
-        {
-            Width = width,
-            Height = height,
-            Blocks = [.. blocks.Select((block, index) => block with { Id = index + 1 })],
-        },
-    };
-
-    private static WidgetBlock Block(BlockKind kind, double x, double y, double width, double height) =>
-        new() { Kind = kind, Area = new BlockArea(x, y, width, height) };
-
-    private static WidgetBlock Name(Measure measure, double x, double y, double width, double height) =>
-        Block(BlockKind.Words, x, y, width, height) with { Words = BlockWords.Name, Measure = measure, Opacity = Quiet };
-
-    private static BlockIcon IconOf(Measure measure) => measure switch
-    {
-        Measure.Processor => BlockIcon.Processor,
-        Measure.Memory => BlockIcon.Memory,
-        Measure.Graphics => BlockIcon.Graphics,
-        _ => BlockIcon.Disk,
+        Design = new WidgetDesign { Pieces = [.. pieces.Select((piece, index) => (piece with { Id = index + 1 }).Fit())] },
     };
 }

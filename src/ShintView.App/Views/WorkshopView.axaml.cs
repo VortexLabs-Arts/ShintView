@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ShintView.App.Theme;
 using ShintView.App.ViewModels;
@@ -16,21 +18,33 @@ public sealed partial class WorkshopView : UserControl
 {
     private const double DragDistance = 8;
 
+    public static readonly StyledProperty<bool> MovesPreviewsProperty =
+        AvaloniaProperty.Register<WorkshopView, bool>(nameof(MovesPreviews), true);
+
     private WorkshopViewModel? _workshop;
-    private BlockKind? _pressedTool;
+    private readonly DispatcherTimer _motion = new() { Interval = TimeSpan.FromMilliseconds(66) };
+    private readonly Stopwatch _elapsed = Stopwatch.StartNew();
+    private WidgetPiece? _pressedPiece;
     private Point _pressedAt;
 
     public WorkshopView()
     {
         InitializeComponent();
-        Board.ZoomChanged += zoom => Zoom.LayoutTransform = new ScaleTransform(zoom, zoom);
+        Board.FrameChanged += PlaceWidget;
+        _motion.Tick += (_, _) => MovePreviews();
         OpenFile.Click += async (_, _) => await ImportAsync();
         SaveFile.Click += async (_, _) => await ExportAsync();
         PickPicture.Click += async (_, _) => await PickPictureAsync();
-        Tools.AddHandler(PointerPressedEvent, OnToolPressed, RoutingStrategies.Tunnel);
-        Tools.AddHandler(PointerMovedEvent, OnToolMoved, RoutingStrategies.Tunnel);
-        Tools.AddHandler(PointerReleasedEvent, (_, _) => _pressedTool = null, RoutingStrategies.Tunnel);
+        Pieces.AddHandler(PointerPressedEvent, OnPiecePressed, RoutingStrategies.Tunnel);
+        Pieces.AddHandler(PointerMovedEvent, OnPieceMoved, RoutingStrategies.Tunnel);
+        Pieces.AddHandler(PointerReleasedEvent, (_, _) => _pressedPiece = null, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnShortcut);
+    }
+
+    public bool MovesPreviews
+    {
+        get => GetValue(MovesPreviewsProperty);
+        set => SetValue(MovesPreviewsProperty, value);
     }
 
     private static FilePickerFileType DesignFiles => new(Texts.Current["workshop.file"]) { Patterns = [$"*.{DesignFile.Extension}"] };
@@ -49,6 +63,28 @@ public sealed partial class WorkshopView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         _workshop?.BackdropIndex = Backdrops.For(ActualThemeVariant);
+        _motion.Start();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _motion.Stop();
+    }
+
+    private void MovePreviews()
+    {
+        if (MovesPreviews && _workshop is { IsEditing: true, PanelIndex: (int)WorkshopPanel.Catalogue })
+        {
+            _workshop.Catalogue.Move(_elapsed.Elapsed.TotalSeconds);
+        }
+    }
+
+    private void PlaceWidget()
+    {
+        const double border = 1;
+        Zoom.LayoutTransform = new ScaleTransform(Board.ZoomFactor, Board.ZoomFactor);
+        Zoom.Margin = new Thickness(Board.Origin.X - (border * Board.ZoomFactor), Board.Origin.Y - (border * Board.ZoomFactor), 0, 0);
     }
 
     private void OnWorkshopChanged(object? sender, PropertyChangedEventArgs e)
@@ -61,20 +97,24 @@ public sealed partial class WorkshopView : UserControl
 
     private void PaintDesk() => Desk.Background = Backdrops.At(_workshop?.BackdropIndex ?? 0);
 
-    private void OnMore(object? sender, RoutedEventArgs e) => _workshop?.Block.ShowsMore ^= true;
+    private void OnMore(object? sender, RoutedEventArgs e) => _workshop?.Piece.ShowsMore ^= true;
 
-    private void OnToolPressed(object? sender, PointerPressedEventArgs e)
+    private void OnAdvanced(object? sender, RoutedEventArgs e) => _workshop?.States.IsOpen ^= true;
+
+    private void OnPiecePressed(object? sender, PointerPressedEventArgs e)
     {
-        _pressedTool = ((e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true)?.DataContext as BlockTool)?.Kind;
+        _pressedPiece = e.Pointer.Type == PointerType.Mouse
+            ? ((e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true)?.DataContext as CataloguePiece)?.Piece
+            : null;
         _pressedAt = e.GetPosition(this);
     }
 
-    private void OnToolMoved(object? sender, PointerEventArgs e)
+    private void OnPieceMoved(object? sender, PointerEventArgs e)
     {
         var moved = e.GetPosition(this) - _pressedAt;
-        if (_pressedTool is { } kind && new Vector(moved.X, moved.Y).Length > DragDistance && Board.TakeNew(kind, e))
+        if (_pressedPiece is { } piece && new Vector(moved.X, moved.Y).Length > DragDistance && Board.TakeNew(piece, e))
         {
-            _pressedTool = null;
+            _pressedPiece = null;
             e.Handled = true;
         }
     }
@@ -102,7 +142,7 @@ public sealed partial class WorkshopView : UserControl
 
     private async Task PickPictureAsync()
     {
-        if (await OpenAsync(new FilePickerFileType(Texts.Current["block.picture"]) { Patterns = ["*.png", "*.jpg", "*.jpeg"], MimeTypes = ["image/png", "image/jpeg"] }) is { } file)
+        if (await OpenAsync(new FilePickerFileType(Texts.Current["look.picture"]) { Patterns = ["*.png", "*.jpg", "*.jpeg"], MimeTypes = ["image/png", "image/jpeg"] }) is { } file)
         {
             await using var stream = file;
             _workshop?.UsePicture(await WidgetPicture.ImportAsync(stream));

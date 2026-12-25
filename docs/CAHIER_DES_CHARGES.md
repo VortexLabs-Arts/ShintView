@@ -244,12 +244,41 @@ Demandes validées par le propriétaire. Toutes les règles de la bêta 1 resten
 
 ### 12.1 L'atelier du widget
 
-- Zone de création où l'on glisse des blocs : chiffre, barre, cercle, courbe, texte, icône, image, forme simple. 30 blocs maximum, avec un message clair à la limite.
-- Par bloc : valeur affichée, taille, position, couleur, police, arrondi, transparence, option « suit la couleur d'état ».
-- Repères d'alignement, grille, calques, dupliquer, supprimer, annuler, rétablir. Tout marche aussi au clavier. Un bloc ne peut ni sortir du widget ni devenir trop petit pour être attrapé.
-- Départ d'un modèle ou d'une page vide. 6 modèles sobres et vraiment différents.
-- Aperçu en direct : états vert, jaune, orange et rouge, sur fond clair, sombre et image. Avertissement si c'est illisible.
-- Réglages simples d'abord, les autres derrière « Plus d'options ». L'écran Widget reste ; l'atelier s'ouvre avec un bouton.
+**Règle principale : l'utilisateur ne construit rien lui-même.** Il choisit des pièces dans un catalogue, puis il les modifie. Seules les pièces du catalogue existent : un widget cassé est impossible. Cette version remplace la première demande (blocs libres).
+
+**Catalogue**
+
+- Valeurs : processeur, RAM, carte graphique, disque, réseau, heure, programme le plus gourmand.
+- Pour chaque valeur, toutes les pièces prêtes avec un aperçu animé. Un clic ajoute la pièce, déjà branchée et déjà jolie.
+- Au moins 8 styles pour chaque valeur en pourcentage, 3 ou 4 pour le réseau, l'heure et le programme. Vraiment différents.
+- « Décoration » : titre, petit texte, icône, séparateur, image.
+
+**Modifier une pièce**
+
+- Texte, police, couleurs, taille, épaisseur, icône, avec ou sans pourcentage, avec ou sans nom.
+- Le style ou la valeur change sans supprimer la pièce.
+- Limites sûres : pas de texte coupé, pas de pièce trop petite, pas de réglage inutile pour la pièce.
+- Réglages utiles visibles, les autres derrière « Plus d'options ».
+
+**Placer**
+
+- Les pièces se glissent et s'alignent seules sur une grille. Elles ne se chevauchent pas et ne sortent pas du widget, qui s'adapte à leur taille. 30 pièces au plus, avec un message clair.
+- « Ranger » et « Mêmes couleurs partout ». Dupliquer, supprimer, annuler, rétablir. Tout marche aussi au clavier.
+
+**Modèles**
+
+- 8 modèles faits seulement avec les pièces du catalogue : minimal, chiffres seuls, jeu, travail, graphiques, cercles, tout voir, disque.
+- Modifier un modèle crée une copie. L'original reste disponible.
+
+**Couleurs d'état, derrière « Avancé »**
+
+- 4 boutons, Vert, Jaune, Orange et Rouge, montrent tout de suite le widget dans cet état. Un curseur simule une valeur de 0 à 100 %.
+- Couleur et seuil réglables pour chaque niveau. Ces couleurs ne changent que le widget.
+- Avertissement si deux niveaux se ressemblent trop ou si c'est illisible. « Remettre les couleurs de départ ».
+
+**Toujours valable**
+
+- L'écran Widget reste ; l'atelier s'ouvre avec un bouton. Aperçu sur fond clair, sombre et image.
 - Travail en cours sauvegardé tout seul.
 - Résultat identique dans l'aperçu et sur le bureau, à 100, 125, 150 et 200 %.
 - Images : PNG et JPEG seulement, réduites et réenregistrées par l'application, sans leurs informations cachées.
@@ -277,6 +306,8 @@ Températures, ventilateurs, pilote, IA, réseau par programme. La place des tem
 ### 12.4 Réussi quand
 
 - Un débutant crée un widget simple en quelques étapes évidentes ; les clics sont comptés et réduits.
+- Chaque pièce est testée avec chaque valeur, en tailles minimum et maximum, à 0, 50, 100 % et « Non disponible », en anglais et en français, sur fond clair et sombre. Une pièce qui échoue est corrigée ou retirée.
+- 500 widgets créés au hasard : aucun ne plante, ne coupe un texte ni ne se chevauche.
 - Un modèle exporté puis importé donne exactement le même widget.
 - 20 fichiers abîmés ou piégés sont refusés sans planter.
 - Un test prouve que « Copier ma fiche » ne contient aucune donnée personnelle.

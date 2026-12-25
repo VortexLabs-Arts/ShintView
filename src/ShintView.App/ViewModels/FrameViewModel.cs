@@ -19,18 +19,6 @@ public sealed class FrameViewModel : ObservableObject
 
     public ColorSettingViewModel Background { get; }
 
-    public decimal? Width
-    {
-        get => (decimal)Design.Width;
-        set => Resize(value, number => Design.Resize(number, Design.Height));
-    }
-
-    public decimal? Height
-    {
-        get => (decimal)Design.Height;
-        set => Resize(value, number => Design.Resize(Design.Width, number));
-    }
-
     public double Rounding
     {
         get => Style.Rounding;
@@ -49,22 +37,12 @@ public sealed class FrameViewModel : ObservableObject
 
     private WidgetStyle Style => _workshop.Style;
 
-    private WidgetDesign Design => _workshop.Design;
-
     public void Refresh()
     {
         _isLoading = true;
         Background.Color = Style.Background;
         OnPropertyChanged(new PropertyChangedEventArgs(null));
         _isLoading = false;
-    }
-
-    private void Resize(decimal? value, Func<double, WidgetDesign> change)
-    {
-        if (value is { } number)
-        {
-            Change(Style with { Design = change((double)number) }, "resize");
-        }
     }
 
     private void Change(WidgetStyle style, string change)

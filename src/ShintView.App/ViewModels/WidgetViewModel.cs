@@ -23,11 +23,6 @@ public sealed record WidgetLine(
     public bool HasRing => Measure.IsAvailable && Display == WidgetDisplay.Ring;
 }
 
-public sealed record WidgetReading(IReadOnlyList<WidgetLine> Lines, AlertLevel Level, string Title, string Greediest)
-{
-    public WidgetLine? Of(Measure measure) => Lines.FirstOrDefault(line => line.Measure.Measure == measure);
-}
-
 public sealed class WidgetLineSlot(string key, WidgetLine line) : Slot<WidgetLine>(key, line);
 
 public sealed partial class WidgetViewModel : ObservableObject
@@ -69,7 +64,7 @@ public sealed partial class WidgetViewModel : ObservableObject
     public partial string GreediestText { get; private set; } = "";
 
     [ObservableProperty]
-    public partial WidgetReading? Reading { get; private set; }
+    public partial PieceReading? Reading { get; private set; }
 
     [ObservableProperty]
     public partial bool HasLines { get; private set; }
@@ -114,11 +109,7 @@ public sealed partial class WidgetViewModel : ObservableObject
             : "";
         if (IsCreated)
         {
-            Reading = new WidgetReading(
-                [.. Enum.GetValues<Measure>().Select(measure => Describe(measure, snapshot))],
-                _verdict.Main.Level,
-                Texts.Current[$"diagnosis.{_verdict.Main.Message}.short"],
-                GreediestText);
+            Reading = Read(snapshot);
             Slots.Clear();
             HasLines = true;
             return;
@@ -135,14 +126,12 @@ public sealed partial class WidgetViewModel : ObservableObject
     private WidgetLine Describe(Measure measure, SystemSnapshot snapshot)
     {
         var value = MeasureViewModel.From(measure, snapshot, _verdict);
-        if (!IsNumbers && !IsCreated && value.Level == AlertLevel.Watch)
+        if (!IsNumbers && value.Level == AlertLevel.Watch)
         {
             value = value with { Level = AlertLevel.Calm };
         }
 
-        var hasCurve = value.IsAvailable && (IsCreated
-            ? Style.Design!.Blocks.Any(block => block.Kind == BlockKind.Curve && block.Measure == measure)
-            : IsComplete && Style.Display == WidgetDisplay.Bar && measure != Measure.Disk);
+        var hasCurve = value.IsAvailable && IsComplete && Style.Display == WidgetDisplay.Bar && measure != Measure.Disk;
         return new WidgetLine(
             value,
             value.IsAvailable ? value.Value : NoValue,
@@ -152,12 +141,42 @@ public sealed partial class WidgetViewModel : ObservableObject
             Style.Display);
     }
 
-    private double[] CurveOf(Measure measure)
+    private PieceReading Read(SystemSnapshot snapshot)
+    {
+        var limits = Style.Design!.States.Limits;
+        return new PieceReading(
+            [.. Enum.GetValues<Measure>().Select(Percent)],
+            new SpeedReading(
+                snapshot.ReceivedPerSecond,
+                snapshot.SentPerSecond,
+                LastMinuteOf(point => point.ReceivedPerSecond),
+                LastMinuteOf(point => point.SentPerSecond)),
+            snapshot.Time,
+            _greediest);
+
+        PercentReading Percent(Measure measure)
+        {
+            var key = MeasureViewModel.NameKey(measure);
+            var percent = snapshot.PercentOf(measure);
+            var usual = Thresholds.FirstOrDefault(threshold => threshold.Measure == measure);
+            return new PercentReading(
+                Texts.Current.Format(key, ("disk", snapshot.DiskName)),
+                Texts.Current.Format($"{key}.short", ("disk", snapshot.DiskName)),
+                percent,
+                percent is not { } value ? AlertLevel.Calm : limits?.LevelOf(value) ?? _verdict.LevelOf(measure),
+                percent is null ? [] : CurveOf(measure),
+                point => limits?.LevelOf(point) ?? usual?.LevelOf(point) ?? AlertLevel.Calm);
+        }
+    }
+
+    private double[] CurveOf(Measure measure) => LastMinuteOf(snapshot => snapshot.PercentOf(measure));
+
+    private double[] LastMinuteOf(Func<SystemSnapshot, double?> value)
     {
         var points = new double[Math.Min(LastMinute, _history.Count)];
         for (var index = 0; index < points.Length; index++)
         {
-            points[index] = _history[_history.Count - points.Length + index].PercentOf(measure) ?? 0;
+            points[index] = value(_history[_history.Count - points.Length + index]) ?? 0;
         }
 
         return points;

@@ -122,12 +122,26 @@ public sealed class HistoryChart : Control
     }
 
     public static void Draw(
-        DrawingContext context, Size size, IReadOnlyList<double> points, Func<double, AlertLevel> levelOf, Func<AlertLevel, IBrush?> brushOf, double thickness)
+        DrawingContext context,
+        Size size,
+        IReadOnlyList<double> points,
+        Func<double, AlertLevel> levelOf,
+        Func<AlertLevel, IBrush?> brushOf,
+        double thickness,
+        bool isFilled = false)
     {
-        foreach (var (level, geometry) in Curves(points, size.Width, size.Height, levelOf))
+        const double shade = 0.4;
+        foreach (var (level, line) in Curves(points, size.Width, size.Height, levelOf))
         {
-            var pen = new Pen(brushOf(level), thickness, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-            context.DrawGeometry(null, pen, geometry);
+            var brush = brushOf(level);
+            if (isFilled && brush is ISolidColorBrush solid)
+            {
+                Point[] around = [new Point(line[0].X, size.Height), .. line, new Point(line[^1].X, size.Height)];
+                context.DrawGeometry(new SolidColorBrush(solid.Color, shade), null, new PolylineGeometry(around, isFilled: true));
+            }
+
+            context.DrawGeometry(
+                null, new Pen(brush, thickness, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), new PolylineGeometry(line, isFilled: false));
         }
     }
 
@@ -146,10 +160,10 @@ public sealed class HistoryChart : Control
     private static double Y(double percent, double height) =>
         1 + ((height - 2) * (1 - (Math.Clamp(percent, 0, 100) / 100)));
 
-    private static List<(AlertLevel Level, Geometry Geometry)> Curves(
+    private static List<(AlertLevel Level, Point[] Line)> Curves(
         IReadOnlyList<double> points, double width, double height, Func<double, AlertLevel> levelOf)
     {
-        var curves = new List<(AlertLevel, Geometry)>();
+        var curves = new List<(AlertLevel, Point[])>();
         var start = 0;
         while (start < points.Count - 1)
         {
@@ -160,19 +174,7 @@ public sealed class HistoryChart : Control
                 end++;
             }
 
-            var geometry = new StreamGeometry();
-            using (var drawing = geometry.Open())
-            {
-                drawing.BeginFigure(PointAt(start), isFilled: false);
-                for (var index = start + 1; index <= end; index++)
-                {
-                    drawing.LineTo(PointAt(index));
-                }
-
-                drawing.EndFigure(isClosed: false);
-            }
-
-            curves.Add((level, geometry));
+            curves.Add((level, [.. Enumerable.Range(start, end - start + 1).Select(PointAt)]));
             start = end;
         }
 

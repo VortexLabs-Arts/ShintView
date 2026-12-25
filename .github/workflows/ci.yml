@@ -28,7 +28,10 @@ jobs:
             filter: FullyQualifiedName~CaptureTests
           - name: Règles et clics
             id: regles
-            filter: FullyQualifiedName!~CaptureTests
+            filter: FullyQualifiedName!~CaptureTests&FullyQualifiedName!~PieceTests
+          - name: Pièces du widget
+            id: pieces
+            filter: FullyQualifiedName~PieceTests
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5

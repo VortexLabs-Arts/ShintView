@@ -10,7 +10,11 @@ namespace ShintView.App.Theme;
 
 public static class WidgetColors
 {
-    private static readonly ThemeVariant[] Themes = [ThemeVariant.Dark, ThemeVariant.Light];
+    public static readonly IReadOnlyList<ThemeVariant> Themes = [ThemeVariant.Dark, ThemeVariant.Light];
+
+    private const double SmallestDifference = 1.8;
+
+    private static readonly AlertLevel[] Levels = Enum.GetValues<AlertLevel>();
 
     public static string Named(string key, ThemeVariant? theme = null) =>
         Application.Current!.TryFindResource(key, theme ?? ThemeVariant.Default, out var value)
@@ -60,18 +64,55 @@ public static class WidgetColors
         _ => Themes.All(theme => WorstRatio(style, theme) >= Contrast.Minimum),
     };
 
-    public static IReadOnlyList<WidgetBlock> HardToRead(WidgetStyle style) =>
+    public static IReadOnlyList<WidgetPiece> HardToRead(WidgetStyle style) =>
+        [.. style.Design!.Pieces.Where(piece => Themes.Any(theme => IsHardToRead(style, piece, theme)))];
+
+    public static bool CanWriteIn(WidgetStyle style, AlertLevel level, ThemeVariant theme) =>
+        Through(style, StateOf(style, level, theme), theme) >= Contrast.Minimum;
+
+    public static IReadOnlyList<AlertLevel> HardToSee(WidgetStyle style) =>
     [
-        .. style.Design!.Blocks.Where(block => block.HasLetters && Themes.Any(theme =>
-            RatioOf(style, block, block.Color ?? Named("Ink", ThemeOf(style, theme)), theme) < Contrast.Minimum)),
+        .. Levels.Where(level => (level != AlertLevel.Calm || style.Design!.States.Calm is not null)
+            && Themes.Any(theme => Through(style, StateOf(style, level, theme), theme) < SmallestDifference)),
     ];
 
-    public static bool CanWriteIn(WidgetStyle style, WidgetBlock block, AlertLevel level, ThemeVariant theme) =>
-        RatioOf(style, block, Named($"State.{level}", theme), theme) >= Contrast.Minimum;
+    public static (AlertLevel First, AlertLevel Second)? Alike(WidgetStyle style)
+    {
+        const double closest = 0.07;
+        foreach (var first in Levels)
+        {
+            foreach (var second in Levels.Where(level => level > first))
+            {
+                if (Themes.Any(theme => Contrast.Distance(StateOf(style, first, theme), StateOf(style, second, theme)) < closest))
+                {
+                    return (first, second);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    public static string StateOf(WidgetStyle style, AlertLevel level, ThemeVariant theme) =>
+        style.Design!.States.Of(level) ?? Named($"State.{level}", ThemeOf(style, theme));
+
+    public static string ReadableOn(Color color) => OutlineOf(Hex(color));
 
     public static bool IsNeutral(WidgetStyle style) => style is { Background: null, Text: null, Opacity: 1 };
 
-    private static double RatioOf(WidgetStyle style, WidgetBlock block, string letters, ThemeVariant theme)
+    private static bool IsHardToRead(WidgetStyle style, WidgetPiece piece, ThemeVariant theme)
+    {
+        var ink = Named("Ink", ThemeOf(style, theme));
+        var drawing = piece.Drawing ?? ink;
+        var settings = piece.Settings;
+        var track = piece.Look == PieceLook.ThickBar ? (drawing, 0.24)
+            : piece.Look == PieceLook.Calendar ? (drawing, 0.12)
+            : (drawing, 0);
+        return (settings.HasFlag(PieceSettings.Letters) && Through(style, piece.Letters ?? ink, theme, track) < Contrast.Minimum)
+            || (settings.HasFlag(PieceSettings.Drawing) && Through(style, drawing, theme) < SmallestDifference);
+    }
+
+    private static double Through(WidgetStyle style, string color, ThemeVariant theme, (string, double)? above = null)
     {
         List<(string, double)> layers = [(BackgroundOf(style, theme), style.Opacity)];
         if (style.Pattern != WidgetPattern.Plain)
@@ -79,20 +120,12 @@ public static class WidgetColors
             layers.Add((PatternOf(style, theme), style.PatternStrength));
         }
 
-        foreach (var below in style.Design!.Blocks.TakeWhile(other => other.Id != block.Id))
+        if (above is { } layer)
         {
-            var isBehind = below.Area.Contains(block.Area.X + (block.Area.Width / 2), block.Area.Y + (block.Area.Height / 2));
-            if (isBehind && below.Kind == BlockKind.Picture)
-            {
-                layers.Clear();
-            }
-            else if (isBehind && below.Kind == BlockKind.Shape)
-            {
-                layers.Add((below.Color ?? Named("Ink", ThemeOf(style, theme)), below.Opacity));
-            }
+            layers.Add(layer);
         }
 
-        return Contrast.WorstRatioThrough(letters, block.Opacity, [.. layers]);
+        return Contrast.WorstRatioThrough(color, [.. layers]);
     }
 
     private static double WorstRatio(WidgetStyle style, ThemeVariant theme)

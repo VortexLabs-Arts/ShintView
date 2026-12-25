@@ -14,9 +14,17 @@ public sealed partial class WidgetView : UserControl
 {
     private const double FaintOpacity = 0.24;
 
+    public static readonly StyledProperty<bool> IsBareProperty = AvaloniaProperty.Register<WidgetView, bool>(nameof(IsBare));
+
     private WidgetViewModel? _widget;
 
     public WidgetView() => InitializeComponent();
+
+    public bool IsBare
+    {
+        get => GetValue(IsBareProperty);
+        set => SetValue(IsBareProperty, value);
+    }
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -52,7 +60,7 @@ public sealed partial class WidgetView : UserControl
 
     private void Apply()
     {
-        if (_widget?.Style is not { } style || !this.IsAttachedToVisualTree())
+        if (_widget?.Style is not { } style || !this.IsAttachedToVisualTree() || !WidgetColors.Themes.Contains(ActualThemeVariant))
         {
             return;
         }
@@ -92,7 +100,15 @@ public sealed partial class WidgetView : UserControl
     private void ApplyFrame(WidgetStyle style)
     {
         Frame.ClearValue(Border.BackgroundProperty);
-        Frame.ClearValue(Border.BorderThicknessProperty);
+        if (IsBare)
+        {
+            Frame.BorderThickness = default;
+        }
+        else
+        {
+            Frame.ClearValue(Border.BorderThicknessProperty);
+        }
+
         Frame.CornerRadius = new CornerRadius(style.Rounding);
         Texture.CornerRadius = new CornerRadius(Math.Max(0, style.Rounding - 1));
         Pattern.Pattern = style.Pattern;
