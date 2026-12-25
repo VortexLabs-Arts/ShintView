@@ -7,25 +7,34 @@ namespace ShintView.Windows.Tests;
 
 public sealed class AppTests(ITestOutputHelper output)
 {
-    [Fact]
-    public void TheOpenWindowStaysLight()
+    [Theory]
+    [InlineData("Home", 300)]
+    [InlineData("Programs", 30)]
+    public void TheOpenWindowStaysLight(string page, int seconds)
     {
         using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, Language = "en" });
         app.Find("What uses your PC the most");
-        foreach (var page in new[] { "Home", "Programs" })
+        app.Click(page);
+        Thread.Sleep(TimeSpan.FromSeconds(30));
+        app.Process.Refresh();
+        var start = app.Process.TotalProcessorTime;
+        var last = start;
+        var highest = 0.0;
+        var watch = Stopwatch.StartNew();
+        for (var step = 1; step <= seconds / 10; step++)
         {
-            app.Click(page);
-            Thread.Sleep(TimeSpan.FromSeconds(10));
+            var before = watch.Elapsed;
+            Thread.Sleep(TimeSpan.FromSeconds(step * 10) - before);
             app.Process.Refresh();
-            var before = app.Process.TotalProcessorTime;
-            var watch = Stopwatch.StartNew();
-            Thread.Sleep(TimeSpan.FromSeconds(30));
-            app.Process.Refresh();
-            var share = 100 * (app.Process.TotalProcessorTime - before) / watch.Elapsed / Environment.ProcessorCount;
-            output.WriteLine($"{page} open: {share:0.0} % of the processor over 30 s");
-            Assert.InRange(share, 0, 5);
+            var now = app.Process.TotalProcessorTime;
+            highest = Math.Max(highest, Share(now - last, watch.Elapsed - before));
+            last = now;
         }
 
+        var average = Share(last - start, watch.Elapsed);
+        output.WriteLine($"{page} open for {seconds} s: {average:0.00} % of the processor on average, {highest:0.00} % at most over 10 s, {app.Process.WorkingSet64 / 1048576} MB");
+        RunningApp.Capture($"6 {page} apres {seconds} s");
+        Assert.InRange(average, 0, 3);
         app.Quit();
     }
 
@@ -126,4 +135,6 @@ public sealed class AppTests(ITestOutputHelper output)
         app.Find("What uses your PC the most");
         app.Quit();
     }
+
+    private static double Share(TimeSpan used, TimeSpan elapsed) => 100 * used / elapsed / Environment.ProcessorCount;
 }
