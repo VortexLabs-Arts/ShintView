@@ -119,11 +119,19 @@ public sealed class InstallerTests(ITestOutputHelper output)
         }
     }
 
-    private static string Run(string program, params string[] arguments)
+    private string Run(string program, params string[] arguments)
     {
+        output.WriteLine($"{DateTime.Now:HH:mm:ss} {program} {string.Join(' ', arguments)}");
         using var process = Process.Start(new ProcessStartInfo(program, arguments) { RedirectStandardOutput = true })!;
-        var answer = process.StandardOutput.ReadToEnd();
-        Assert.True(process.WaitForExit(TimeSpan.FromMinutes(3)), $"{program} never ended");
+        var reading = process.StandardOutput.ReadToEndAsync();
+        if (!process.WaitForExit(TimeSpan.FromMinutes(2)))
+        {
+            RunningApp.Capture("jamais fini");
+            Assert.Fail($"{program} never ended. Running: {string.Join(", ", Process.GetProcesses().Select(other => other.ProcessName).Order())}");
+        }
+
+        // A program started by this one can keep the output open after its end.
+        var answer = reading.Wait(TimeSpan.FromSeconds(10)) ? reading.Result : "";
         Assert.True(process.ExitCode == 0, $"{program}: code {process.ExitCode}\n{answer}");
         return answer;
     }
