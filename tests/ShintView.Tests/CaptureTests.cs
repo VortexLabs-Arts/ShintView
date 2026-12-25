@@ -4,10 +4,14 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using ShintView.App.ViewModels;
 using ShintView.App.Views;
+using ShintView.Core.Alerts;
 using ShintView.Core.Disk;
 using ShintView.Core.Measures;
 using ShintView.Core.Services;
@@ -138,8 +142,8 @@ public sealed class CaptureTests
         Save(scene, "05-widget-1-personnalisation", theme, language);
 
         editor.ModelIndex = (int)WidgetModel.Complete;
-        editor.Background = WidgetEditorViewModel.Backgrounds[3];
-        editor.TextColor = WidgetEditorViewModel.TextColors[3];
+        editor.Background.Selected = WidgetEditorViewModel.Backgrounds[3];
+        editor.TextColor.Selected = WidgetEditorViewModel.TextColors[3];
         Save(scene, "05-widget-2-illisible", theme, language);
     }
 
@@ -167,17 +171,9 @@ public sealed class CaptureTests
         foreach (var state in (SampleState[])[SamplePc.Calm, SamplePc.High, SamplePc.Critical])
         {
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("440,276,Auto") };
-            foreach (var model in Enum.GetValues<WidgetModel>())
+            foreach (var model in (WidgetModel[])[WidgetModel.Mini, WidgetModel.Normal, WidgetModel.Complete])
             {
-                var widget = new WidgetViewModel(WidgetStyle.Default with { Model = model }, scene.Shell.Preferences.Thresholds);
-                var greediest = ProgramRanking.Greediest(state.Programs, state.Snapshot.MemoryTotal, 1)[0];
-                widget.Show(state.Snapshot, state.Verdict, greediest, SamplePc.LastHour(state));
-                var view = new WidgetView
-                {
-                    DataContext = widget,
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    VerticalAlignment = VerticalAlignment.Top,
-                };
+                var view = WidgetOf(WidgetStyle.Default with { Model = model }, state);
                 Grid.SetColumn(view, (int)model);
                 row.Children.Add(view);
             }
@@ -189,6 +185,120 @@ public sealed class CaptureTests
         board[!TopLevel.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Hover");
         board.Show();
         Save(board, "07-les-3-widgets", theme, language);
+        board.Close();
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void WidgetNovelties(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        var editor = scene.Shell.Widget;
+        scene.GoTo(editor);
+        var page = scene.Window.GetVisualDescendants().OfType<WidgetEditorView>().Single();
+        editor.ExampleIndex = 1;
+        editor.ModelIndex = (int)WidgetModel.Numbers;
+        page.ShowBackdrop(2);
+        Save(scene, "05-widget-3-chiffres-seuls", theme, language);
+
+        editor.ModelIndex = (int)WidgetModel.Normal;
+        editor.Background.Color = "#2B3A4A";
+        editor.Bars.Color = "#C9A66B";
+        editor.PatternIndex = (int)WidgetPattern.Dots;
+        editor.CornerIndex = (int)WidgetCorner.Free;
+        editor.StaysOnTop = true;
+        editor.StyleName = language == "fr" ? "Bleu nuit" : "Night blue";
+        editor.KeepStyleCommand.Execute(null);
+        var scroll = page.GetVisualDescendants().OfType<ScrollViewer>().First();
+        scroll.Offset = new Vector(0, 480);
+        Save(scene, "05-widget-4-couleurs-et-motif", theme, language);
+        scroll.Offset = new Vector(0, 960);
+        Save(scene, "05-widget-5-ecran-et-styles", theme, language);
+
+        editor.Background.Color = "#5A3F6B";
+        scroll.Offset = new Vector(0, 360);
+        Scene.Settle();
+        var free = page.GetVisualDescendants().OfType<ColorSettingView>().First()
+            .GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Free");
+        free.Flyout!.ShowAt(free);
+        Save(scene, "05-widget-6-palette", theme, language);
+        free.Flyout.Hide();
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void NumbersOnEveryBackground(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        var numbers = WidgetStyle.Default with { Model = WidgetModel.Numbers };
+        var board = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto") };
+        IBrush[] walls =
+        [
+            new SolidColorBrush(Color.Parse("#FFFFFF")),
+            new SolidColorBrush(Color.Parse("#000000")),
+            new SolidColorBrush(Color.Parse("#808080")),
+            new ImageBrush(new Bitmap(AssetLoader.Open(new Uri("avares://ShintView/Assets/Backdrop.jpg")))) { Stretch = Stretch.UniformToFill },
+        ];
+        for (var row = 0; row < walls.Length; row++)
+        {
+            var line = new WrapPanel { Margin = new Thickness(24), ItemSpacing = 32, LineSpacing = 16 };
+            foreach (var style in (WidgetStyle[])[numbers, numbers with { ColorsOnlyAlerts = true }, numbers with { ColorsOnlyAlerts = true, Text = "#1B1E22" }, numbers with { IsColumn = true }])
+            {
+                foreach (var state in (SampleState[])[SamplePc.Calm, SamplePc.High, SamplePc.Critical])
+                {
+                    line.Children.Add(WidgetOf(style, state));
+                }
+            }
+
+            var wall = new Border { Background = walls[row], Child = line };
+            Grid.SetRow(wall, row);
+            board.Children.Add(wall);
+        }
+
+        SaveBoard(board, 1000, "07-chiffres-seuls-sur-4-fonds", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void RingsNumbersAndPatterns(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        var board = new WrapPanel { Margin = new Thickness(24), ItemSpacing = 24, LineSpacing = 24 };
+        foreach (var display in Enum.GetValues<WidgetDisplay>())
+        {
+            foreach (var model in (WidgetModel[])[WidgetModel.Normal, WidgetModel.Complete])
+            {
+                board.Children.Add(WidgetOf(WidgetStyle.Default with { Model = model, Display = display }, SamplePc.High));
+            }
+        }
+
+        foreach (var pattern in Enum.GetValues<WidgetPattern>())
+        {
+            board.Children.Add(WidgetOf(
+                WidgetStyle.Default with { Pattern = pattern, Background = "#2F4038", Bars = "#C9A66B" }, SamplePc.Calm));
+        }
+
+        SaveBoard(board, 980, "07-cercles-chiffres-et-motifs", theme, language);
+    }
+
+    private static WidgetView WidgetOf(WidgetStyle style, SampleState state)
+    {
+        var widget = new WidgetViewModel(style, MeasureThresholds.Defaults);
+        var greediest = ProgramRanking.Greediest(state.Programs, state.Snapshot.MemoryTotal, 1)[0];
+        widget.Show(state.Snapshot, state.Verdict, greediest, SamplePc.LastHour(state));
+        return new WidgetView
+        {
+            DataContext = widget,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+    }
+
+    private static void SaveBoard(Control content, double width, string name, string theme, string language)
+    {
+        var board = new Window { Content = content, Width = width, SizeToContent = SizeToContent.Height };
+        board.Show();
+        Save(board, name, theme, language);
         board.Close();
     }
 

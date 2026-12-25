@@ -1,10 +1,11 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using ShintView.Core.Measures;
 using ShintView.Windows.Measures;
 
 namespace ShintView.Windows.Tests;
 
-public sealed class MeasureTests(ITestOutputHelper output) : IDisposable
+public sealed partial class MeasureTests(ITestOutputHelper output) : IDisposable
 {
     private readonly SystemMeter _meter = new();
 
@@ -23,10 +24,13 @@ public sealed class MeasureTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public void TheMemoryTakenByAProgramIsSeen()
     {
-        var before = _meter.ReadSystem(DateTime.Now)!;
+        var before = WaitForStableMemory();
         using var load = new TestProgram("memory", "800");
         Thread.Sleep(4000);
         var after = _meter.ReadSystem(DateTime.Now)!;
+        var windows = MemoryUsedForWindows();
+        output.WriteLine($"Memory used: {windows >> 20} MB for Windows, {after.MemoryUsed >> 20} MB for ShintView");
+        Assert.InRange(after.MemoryUsed, windows - (50L << 20), windows + (50L << 20));
         var megabytes = (after.MemoryUsed - before.MemoryUsed) / 1024d / 1024;
         output.WriteLine($"800 MB taken, {megabytes:0} MB seen, {after.MemoryTotal / 1024 / 1024} MB in this PC");
         Assert.InRange(megabytes, 650, 1000);
@@ -86,6 +90,53 @@ public sealed class MeasureTests(ITestOutputHelper output) : IDisposable
     }
 
     public void Dispose() => _meter.Dispose();
+
+    private SystemSnapshot WaitForStableMemory()
+    {
+        var before = _meter.ReadSystem(DateTime.Now)!;
+        for (var attempt = 0; attempt < 30; attempt++)
+        {
+            Thread.Sleep(2000);
+            var now = _meter.ReadSystem(DateTime.Now)!;
+            if (Math.Abs(now.MemoryUsed - before.MemoryUsed) < 15 << 20)
+            {
+                return now;
+            }
+
+            before = now;
+        }
+
+        throw new InvalidOperationException("The memory of this PC never stops moving.");
+    }
+
+    private static long MemoryUsedForWindows()
+    {
+        Assert.True(GetPerformanceInfo(out var pages, Marshal.SizeOf<MemoryPages>()));
+        return (pages.PhysicalTotal - pages.PhysicalAvailable) * pages.PageSize;
+    }
+
+    [LibraryImport("psapi.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetPerformanceInfo(out MemoryPages pages, int size);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryPages
+    {
+        public int Size;
+        public nint CommitTotal;
+        public nint CommitLimit;
+        public nint CommitPeak;
+        public nint PhysicalTotal;
+        public nint PhysicalAvailable;
+        public nint SystemCache;
+        public nint KernelTotal;
+        public nint KernelPaged;
+        public nint KernelNonpaged;
+        public nint PageSize;
+        public int HandleCount;
+        public int ProcessCount;
+        public int ThreadCount;
+    }
 
     private ProgramUsage Find(TestProgram program) =>
         _meter.ReadPrograms().Single(usage => usage.Id.Equals(program.Process.MainModule!.FileName, StringComparison.OrdinalIgnoreCase));

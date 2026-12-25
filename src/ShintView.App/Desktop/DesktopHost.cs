@@ -113,7 +113,12 @@ public sealed class DesktopHost : IDisposable
     {
         if (_window is null)
         {
-            _window = new MainWindow { DataContext = _shell };
+            _window = new MainWindow { DataContext = _shell, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            if (_window.Screens.Primary is { } screen)
+            {
+                _window.FitInto(screen.WorkingArea.Size.ToSize(screen.Scaling));
+            }
+
             _window.Classes.Set("motion", WindowsPreferences.WantsAnimations());
             _window.Closed += (_, _) =>
             {
@@ -137,5 +142,4 @@ public sealed class DesktopHost : IDisposable
         new(Texts.Current["tray.open"], OpenWindow),
         new(Texts.Current["tray.quit"], () => _lifetime.Shutdown(), StartsGroup: true),
     ];
-
 }

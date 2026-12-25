@@ -77,7 +77,11 @@ public sealed partial class RunningApp : IDisposable
 
     public void SkipWelcome()
     {
-        Click("Skip", ControlType.Button);
+        for (var step = 0; step < 3; step++)
+        {
+            Click("Skip", ControlType.Button);
+        }
+
         Find("Home");
     }
 

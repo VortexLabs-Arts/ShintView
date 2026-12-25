@@ -59,6 +59,8 @@ jobs:
           global-json-file: global.json
       - run: dotnet restore --locked-mode
       - run: dotnet build --no-restore
+      - name: Écran de taille courante
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - run: dotnet test tests/ShintView.Windows.Tests --no-build --logger "console;verbosity=detailed"
         env:
           SHINTVIEW_CAPTURES: ${{ github.workspace }}/captures

@@ -54,6 +54,31 @@ public sealed partial class PaletteTests
     public void ATransparentWidgetIsReportedAsHardToRead() =>
         Assert.False(WidgetColors.AreReadable(WidgetStyle.Default with { Opacity = 0.3 }));
 
+    [AvaloniaFact]
+    public void AStrongPatternIsReportedAsHardToRead()
+    {
+        var style = WidgetStyle.Default with { Background = "#FFFFFF", Text = "#565D66", Pattern = WidgetPattern.Lines, PatternColor = "#1B1E22" };
+        Assert.True(WidgetColors.AreReadable(style with { PatternStrength = 0.1 }));
+        Assert.False(WidgetColors.AreReadable(style with { PatternStrength = 0.5 }));
+        Assert.True(WidgetColors.AreReadable(style with { PatternStrength = 0.5, Pattern = WidgetPattern.Plain }));
+    }
+
+    [AvaloniaFact]
+    public void DigitsAreReadableOnTheirOutlineWithEveryStateColor() => Assert.All(
+        ["Ink", "State.Calm", "State.Watch", "State.High", "State.Critical"],
+        key => Assert.True(Ratio(key, "Ground", ThemeVariant.Dark) >= Contrast.Minimum, key));
+
+    [AvaloniaTheory]
+    [InlineData("#FDFDFC", "Ground")]
+    [InlineData("#1A1D20", "Card")]
+    [InlineData("#2B3A4A", "Card")]
+    public void LettersOnlyGetTheOutlineThatContrasts(string letters, string outline)
+    {
+        var expected = WidgetColors.Named(outline, outline == "Ground" ? ThemeVariant.Dark : ThemeVariant.Light);
+        Assert.Equal(expected, WidgetColors.OutlineOf(letters));
+        Assert.True(WidgetColors.AreReadable(new WidgetStyle { Model = WidgetModel.Numbers, Text = letters, Opacity = 0.2 }));
+    }
+
     private static double Ratio(string text, string background, ThemeVariant theme) =>
         Contrast.Ratio(WidgetColors.Named(text, theme), WidgetColors.Named(background, theme));
 

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using ShintView.App.Theme;
 using ShintView.Core.Alerts;
 using ShintView.Core.Measures;
+using ShintView.Core.Settings;
 using ShintView.Core.Widgets;
 
 namespace ShintView.App.ViewModels;
@@ -18,11 +19,6 @@ public sealed partial class WidgetValueRow(Measure measure, bool isShown, Action
     public partial bool IsShown { get; set; } = isShown;
 
     partial void OnIsShownChanged(bool value) => changed();
-}
-
-public sealed record ColorChoice(string? Color, LiveText Name)
-{
-    public override string ToString() => Name.Value;
 }
 
 public sealed partial class WidgetEditorViewModel : PageViewModel
@@ -42,11 +38,19 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
         Thresholds = new ThresholdsViewModel(preferences);
         Preview = new WidgetViewModel(preferences.Widget, preferences.Thresholds);
         Fonts = [WidgetStyle.DefaultFont, "Segoe UI", "Arial", "Consolas"];
+        Background = new ColorSettingViewModel(Backgrounds, Update);
+        TextColor = new ColorSettingViewModel(TextColors, Update);
+        Bars = new ColorSettingViewModel(TextColors, Update);
+        PatternColor = new ColorSettingViewModel(TextColors, Update);
         preferences.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(Preferences.Widget) or nameof(Preferences.WidgetPlace))
             {
                 Load(preferences.Widget, preferences.WidgetPlace);
+            }
+            else if (e.PropertyName == nameof(Preferences.SavedStyles))
+            {
+                OnPropertyChanged(nameof(SavedStyles));
             }
             else if (e.PropertyName == nameof(Preferences.Thresholds))
             {
@@ -89,25 +93,59 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
     [ObservableProperty]
     public partial IReadOnlyList<WidgetValueRow> Values { get; private set; } = [];
 
+    public ColorSettingViewModel Background { get; }
+
+    public ColorSettingViewModel TextColor { get; }
+
+    public ColorSettingViewModel Bars { get; }
+
+    public ColorSettingViewModel PatternColor { get; }
+
+    public IReadOnlyList<SavedStyle> SavedStyles => _preferences.SavedStyles;
+
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(KeepStyleCommand))]
+    public partial string StyleName { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFrame), nameof(HasBars), nameof(HasPattern))]
     public partial int ModelIndex { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBars))]
+    public partial int DisplayIndex { get; set; }
+
+    [ObservableProperty]
+    public partial int DirectionIndex { get; set; }
+
+    [ObservableProperty]
+    public partial bool ColorsOnlyAlerts { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPattern))]
+    public partial int PatternIndex { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PatternStrengthText))]
+    public partial double PatternStrength { get; set; }
+
+    [ObservableProperty]
+    public partial bool StaysOnTop { get; set; }
+
+    [ObservableProperty]
+    public partial bool PassesClicks { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ScaleText))]
     public partial double ScalePercent { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFree))]
     public partial int CornerIndex { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TransparencyText))]
     public partial double Transparency { get; set; }
-
-    [ObservableProperty]
-    public partial ColorChoice? Background { get; set; }
-
-    [ObservableProperty]
-    public partial ColorChoice? TextColor { get; set; }
 
     [ObservableProperty]
     public partial string Font { get; set; } = WidgetStyle.DefaultFont;
@@ -132,6 +170,16 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
     [ObservableProperty]
     public partial WidgetPlace DraftPlace { get; private set; } = WidgetPlace.Default;
 
+    public bool HasFrame => ModelIndex != (int)WidgetModel.Numbers;
+
+    public bool HasBars => HasFrame && DisplayIndex != (int)WidgetDisplay.Number;
+
+    public bool HasPattern => HasFrame && PatternIndex != (int)WidgetPattern.Plain;
+
+    public bool IsFree => CornerIndex == (int)WidgetCorner.Free;
+
+    public string PatternStrengthText => Format.Percent(PatternStrength);
+
     public string ScaleText => Format.Percent(ScalePercent);
 
     public string TransparencyText => Format.Percent(Transparency);
@@ -152,9 +200,26 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
 
     partial void OnTransparencyChanged(double value) => Update();
 
-    partial void OnBackgroundChanged(ColorChoice? value) => Update();
+    partial void OnDisplayIndexChanged(int value) => Update();
 
-    partial void OnTextColorChanged(ColorChoice? value) => Update();
+    partial void OnDirectionIndexChanged(int value) => Update();
+
+    partial void OnColorsOnlyAlertsChanged(bool value) => Update();
+
+    partial void OnPatternIndexChanged(int value) => Update();
+
+    partial void OnPatternStrengthChanged(double value) => Update();
+
+    partial void OnPassesClicksChanged(bool value) => Update();
+
+    partial void OnStaysOnTopChanged(bool value)
+    {
+        if (!_isLoading)
+        {
+            PassesClicks = value;
+            Update();
+        }
+    }
 
     partial void OnFontChanged(string value) => Update();
 
@@ -187,8 +252,17 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
         NameValues();
         ScalePercent = Math.Round(style.Scale * 100);
         Transparency = Math.Round((1 - style.Opacity) * 100);
-        Background = Backgrounds.FirstOrDefault(choice => choice.Color == style.Background);
-        TextColor = TextColors.FirstOrDefault(choice => choice.Color == style.Text);
+        Background.Color = style.Background;
+        TextColor.Color = style.Text;
+        Bars.Color = style.Bars;
+        PatternColor.Color = style.PatternColor;
+        PatternIndex = (int)style.Pattern;
+        PatternStrength = Math.Round(style.PatternStrength * 100);
+        DisplayIndex = (int)style.Display;
+        DirectionIndex = style.IsColumn ? 1 : 0;
+        ColorsOnlyAlerts = style.ColorsOnlyAlerts;
+        StaysOnTop = place.StaysOnTop;
+        PassesClicks = place.PassesClicks;
         Font = style.Font;
         Rounding = style.Rounding;
         _isLoading = false;
@@ -216,12 +290,24 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
             Values = [.. Values.Select(value => new WidgetValue(value.Measure, value.IsShown))],
             Scale = ScalePercent / 100,
             Opacity = 1 - (Transparency / 100),
-            Background = Background?.Color,
-            Text = TextColor?.Color,
+            Background = Background.Color,
+            Text = TextColor.Color,
+            Bars = Bars.Color,
+            PatternColor = PatternColor.Color,
+            Pattern = (WidgetPattern)Math.Max(0, PatternIndex),
+            PatternStrength = PatternStrength / 100,
+            Display = (WidgetDisplay)Math.Max(0, DisplayIndex),
+            IsColumn = DirectionIndex == 1,
+            ColorsOnlyAlerts = ColorsOnlyAlerts,
             Font = Font,
             Rounding = Rounding,
         };
-        DraftPlace = _preferences.WidgetPlace with { Corner = (WidgetCorner)Math.Max(0, CornerIndex) };
+        DraftPlace = _preferences.WidgetPlace with
+        {
+            Corner = (WidgetCorner)Math.Max(0, CornerIndex),
+            StaysOnTop = StaysOnTop,
+            PassesClicks = PassesClicks,
+        };
         Preview.Style = Draft;
         IsHardToRead = !WidgetColors.AreReadable(Draft);
         HasChanges = !Draft.LooksLike(_preferences.Widget) || DraftPlace != _preferences.WidgetPlace;
@@ -257,10 +343,29 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
     [RelayCommand]
     private void FixColors()
     {
-        Background = Backgrounds[0];
-        TextColor = TextColors[0];
+        Background.Color = null;
+        TextColor.Color = null;
+        PatternColor.Color = null;
+        PatternIndex = (int)WidgetPattern.Plain;
         Transparency = 0;
     }
+
+    [RelayCommand(CanExecute = nameof(HasStyleName))]
+    private void KeepStyle()
+    {
+        var style = new SavedStyle(StyleName.Trim(), Draft);
+        _preferences.SavedStyles = [.. SavedStyles.Where(other => other.Name != style.Name), style];
+        StyleName = "";
+    }
+
+    [RelayCommand]
+    private void UseStyle(SavedStyle style) => Load(style.Style, DraftPlace);
+
+    [RelayCommand]
+    private void DeleteStyle(SavedStyle style) =>
+        _preferences.SavedStyles = [.. SavedStyles.Where(other => other != style)];
+
+    private bool HasStyleName() => !string.IsNullOrWhiteSpace(StyleName);
 
     private int IndexOf(WidgetValueRow row) => Values.ToList().IndexOf(row);
 }

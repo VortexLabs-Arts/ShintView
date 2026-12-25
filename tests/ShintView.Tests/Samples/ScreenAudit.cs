@@ -17,13 +17,16 @@ public static class ScreenAudit
         var texts = window.GetVisualDescendants().OfType<TextBlock>()
             .Where(text => text.IsEffectivelyVisible && !string.IsNullOrWhiteSpace(text.Text))
             .ToArray();
-        Assert.NotEmpty(texts);
+        Assert.True(texts.Length > 0 || window.GetVisualDescendants().OfType<OutlinedText>().Any(), $"{screen} is empty");
         Assert.All(texts, text => CheckText(window, text, screen));
         Assert.All(texts, text => CheckIsInside(text, $"{screen}: \"{text.Text}\""));
         var controls = window.GetVisualDescendants().OfType<Control>()
             .Where(control => control is Button or ListBoxItem or ComboBox or Slider && control.IsEffectivelyVisible);
         Assert.All(controls, control => CheckIsInside(control, $"{screen}: {control}"));
         CheckStatesHaveWords(window, screen);
+        Assert.All(window.GetVisualDescendants().OfType<OutlinedText>().Where(text => text.IsEffectivelyVisible), text => Assert.True(
+            text.FindAncestorOfType<App.Views.WidgetView>()?.DataContext is App.ViewModels.WidgetViewModel { IsNumbers: true },
+            $"{screen}: colored digits outside the \"numbers only\" widget"));
         Assert.True(
             window.GetVisualDescendants().OfType<Button>().Count(IsActivePrimary) <= 1,
             $"{screen}: more than one main button");
@@ -60,7 +63,7 @@ public static class ScreenAudit
         var frame = control.FindAncestorOfType<ScrollContentPresenter>() ?? (Visual)TopLevel.GetTopLevel(control)!;
         var start = control.TranslatePoint(default, frame)!.Value.X;
         var end = control.TranslatePoint(new Point(control.Bounds.Width, 0), frame)!.Value.X;
-        Assert.True(start >= -1 && end <= frame.Bounds.Width + 1, $"{name} is outside its frame");
+        Assert.True(start >= -1 && end <= frame.Bounds.Width + 1, $"{name} is outside its frame ({start:0} to {end:0} in {frame.Bounds.Width:0})");
     }
 
     private static bool IsSwatchException(TextBlock text) =>
@@ -70,7 +73,7 @@ public static class ScreenAudit
     {
         var icons = window.GetVisualDescendants().OfType<StateIcon>().Where(icon => icon.IsEffectivelyVisible);
         Assert.All(icons, icon => Assert.True(
-            icon.GetVisualParent()!.GetVisualDescendants().OfType<TextBlock>().Any(text => text.IsEffectivelyVisible),
+            icon.GetVisualParent()!.GetVisualDescendants().Any(text => text is TextBlock or OutlinedText && text.IsEffectivelyVisible),
             $"{screen}: a state icon has no text next to it"));
     }
 

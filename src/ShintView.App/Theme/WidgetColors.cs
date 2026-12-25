@@ -30,13 +30,43 @@ public static class WidgetColors
             return text;
         }
 
-        return style.Background is { } background
-            ? Themes.Select(option => Named("Ink", option)).MaxBy(ink => Contrast.Ratio(ink, background))!
-            : Named("Ink", theme);
+        return Named("Ink", ThemeOf(style, theme));
     }
 
-    public static bool AreReadable(WidgetStyle style) => Themes.All(theme =>
-        Contrast.WorstRatioThrough(TextOf(style, theme), BackgroundOf(style, theme), style.Opacity) >= Contrast.Minimum);
+    public static ThemeVariant ThemeOf(WidgetStyle style, ThemeVariant theme)
+    {
+        if (style.Model == WidgetModel.Numbers)
+        {
+            return ThemeVariant.Dark;
+        }
+
+        return style.Background is { } background
+            ? Themes.MaxBy(option => Contrast.Ratio(Named("Ink", option), background))!
+            : theme;
+    }
+
+    public static string PatternOf(WidgetStyle style, ThemeVariant theme) => style.PatternColor ?? TextOf(style, theme);
+
+    public static string NumbersOf(WidgetStyle style) => style.Text ?? Named("Ink", ThemeVariant.Dark);
+
+    public static string OutlineOf(string letters) => new[] { Named("Ground", ThemeVariant.Dark), Named("Card", ThemeVariant.Light) }
+        .MaxBy(outline => Contrast.Ratio(letters, outline))!;
+
+    public static bool AreReadable(WidgetStyle style) => style.Model == WidgetModel.Numbers
+        ? Contrast.Ratio(NumbersOf(style), OutlineOf(NumbersOf(style))) >= Contrast.Minimum
+        : Themes.All(theme => WorstRatio(style, theme) >= Contrast.Minimum);
+
+    public static bool IsNeutral(WidgetStyle style) => style is { Background: null, Text: null, Opacity: 1 };
+
+    private static double WorstRatio(WidgetStyle style, ThemeVariant theme)
+    {
+        var text = TextOf(style, theme);
+        var background = (BackgroundOf(style, theme), style.Opacity);
+        var plain = Contrast.WorstRatioThrough(text, background);
+        return style.Pattern == WidgetPattern.Plain
+            ? plain
+            : Math.Min(plain, Contrast.WorstRatioThrough(text, background, (PatternOf(style, theme), style.PatternStrength)));
+    }
 
     private static string Hex(Color color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}";
 }

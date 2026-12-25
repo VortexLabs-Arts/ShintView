@@ -109,16 +109,18 @@
 
   <Style Selector="c|MeterBar">
     <Setter Property="Height" Value="4" />
+  </Style>
+  <Style Selector=":is(c|MeterBar)">
     <Setter Property="Track" Value="{DynamicResource Line}" />
     <Setter Property="Fill" Value="{DynamicResource FieldLine}" />
   </Style>
-  <Style Selector="c|MeterBar[Level=Watch]">
+  <Style Selector=":is(c|MeterBar)[Level=Watch]">
     <Setter Property="Fill" Value="{DynamicResource State.Watch}" />
   </Style>
-  <Style Selector="c|MeterBar[Level=High]">
+  <Style Selector=":is(c|MeterBar)[Level=High]">
     <Setter Property="Fill" Value="{DynamicResource State.High}" />
   </Style>
-  <Style Selector="c|MeterBar[Level=Critical]">
+  <Style Selector=":is(c|MeterBar)[Level=Critical]">
     <Setter Property="Fill" Value="{DynamicResource State.Critical}" />
   </Style>
 

@@ -312,12 +312,111 @@ public sealed class InteractionTests
     {
         using var scene = new Scene();
         var editor = scene.Shell.Widget;
-        editor.Background = WidgetEditorViewModel.Backgrounds[1];
+        editor.Background.Selected = WidgetEditorViewModel.Backgrounds[1];
         Assert.False(editor.IsHardToRead);
-        editor.TextColor = WidgetEditorViewModel.TextColors[4];
+        editor.TextColor.Selected = WidgetEditorViewModel.TextColors[4];
         Assert.True(editor.IsHardToRead);
         editor.FixColorsCommand.Execute(null);
         Assert.False(editor.IsHardToRead);
+    }
+
+    [AvaloniaFact]
+    public void AnyColorCanBeChosenByCodeOrInThePalette()
+    {
+        using var scene = new Scene();
+        var editor = scene.Shell.Widget;
+        editor.Background.Code = "12abef";
+        Assert.Equal("#12ABEF", editor.Draft.Background);
+        Assert.True(editor.Background.IsFree);
+
+        editor.Background.Code = "#12";
+        Assert.True(editor.Background.IsCodeWrong);
+        Assert.Equal("#12ABEF", editor.Draft.Background);
+
+        editor.Background.Pick(0, 1, 1);
+        Assert.Equal("#FF0000", editor.Draft.Background);
+        Assert.False(editor.Background.IsCodeWrong);
+        editor.Background.Hue = 120;
+        Assert.Equal("#00FF00", editor.Background.Code);
+
+        editor.Bars.Code = "#8866AA";
+        editor.SaveCommand.Execute(null);
+        Assert.Equal(("#00FF00", "#8866AA"), (scene.Shell.Preferences.Widget.Background, scene.Shell.Preferences.Widget.Bars));
+    }
+
+    [AvaloniaFact]
+    public void ThePaletteFollowsTheMouseAndTheKeyboard()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Widget);
+        var setting = scene.Shell.Widget.Background;
+        var row = Find<ColorSettingView>(scene, view => view.DataContext == setting);
+        var free = row.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Free");
+        Click(scene, free);
+        var field = Assert.IsType<ColorField>(((Control)((Flyout)free.Flyout!).Content!).GetVisualDescendants().OfType<ColorField>().Single());
+        var root = (Window)TopLevel.GetTopLevel(field)!;
+        var corner = field.TranslatePoint(new Point(field.Bounds.Width - 1, 1), root)!.Value;
+        root.MouseDown(corner, MouseButton.Left);
+        root.MouseUp(corner, MouseButton.Left);
+        Scene.Settle();
+        Assert.InRange(setting.Shade.S, 0.98, 1);
+        Assert.InRange(setting.Shade.V, 0.98, 1);
+        root.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        Assert.InRange(setting.Shade.V, 0.96, 0.99);
+        Assert.NotNull(scene.Shell.Widget.Draft.Background);
+    }
+
+    [AvaloniaFact]
+    public void StylesAreKeptUnderTheirName()
+    {
+        using var scene = new Scene();
+        var editor = scene.Shell.Widget;
+        Assert.False(editor.KeepStyleCommand.CanExecute(null));
+        editor.PatternIndex = (int)WidgetPattern.Dots;
+        editor.StyleName = " Nuit ";
+        editor.KeepStyleCommand.Execute(null);
+        editor.ModelIndex = (int)WidgetModel.Numbers;
+        editor.StyleName = "Jeu";
+        editor.KeepStyleCommand.Execute(null);
+        Assert.Equal(["Nuit", "Jeu"], scene.Shell.Preferences.SavedStyles.Select(style => style.Name));
+
+        editor.UseStyleCommand.Execute(editor.SavedStyles[0]);
+        Assert.Equal((WidgetModel.Normal, WidgetPattern.Dots), (editor.Draft.Model, editor.Draft.Pattern));
+        Assert.Equal(WidgetStyle.Default, scene.Shell.Preferences.Widget);
+
+        editor.StyleName = "Nuit";
+        editor.Rounding = 0;
+        editor.KeepStyleCommand.Execute(null);
+        Assert.Equal(2, editor.SavedStyles.Count);
+        editor.DeleteStyleCommand.Execute(editor.SavedStyles.Single(style => style.Name == "Jeu"));
+        Assert.Equal(0, Assert.Single(editor.SavedStyles).Style.Rounding);
+    }
+
+    [AvaloniaFact]
+    public void StayingOnTopLetsClicksThroughUnlessTheUserRefuses()
+    {
+        using var scene = new Scene();
+        var editor = scene.Shell.Widget;
+        Assert.False(editor.StaysOnTop || editor.PassesClicks);
+        editor.StaysOnTop = true;
+        Assert.True(editor.PassesClicks);
+        editor.PassesClicks = false;
+        editor.SaveCommand.Execute(null);
+        var place = scene.Shell.Preferences.WidgetPlace;
+        Assert.Equal((true, false), (place.StaysOnTop, place.PassesClicks));
+    }
+
+    [AvaloniaFact]
+    public void DigitsTakeTheStateColorOnlyWhenAsked()
+    {
+        var style = WidgetStyle.Default with { Model = WidgetModel.Numbers };
+        var widget = new WidgetViewModel(style, MeasureThresholds.Defaults);
+        widget.Show(SamplePc.High.Snapshot, SamplePc.High.Verdict, null, []);
+        Assert.All(widget.Lines, line => Assert.True(line.AreDigitsColored));
+        Assert.Contains(widget.Lines, line => line.Measure.HasAlert);
+
+        widget.Style = style with { ColorsOnlyAlerts = true };
+        Assert.All(widget.Lines, line => Assert.Equal(line.Measure.HasAlert, line.AreDigitsColored));
     }
 
     [AvaloniaFact]

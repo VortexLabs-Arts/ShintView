@@ -28,4 +28,7 @@
   <StreamGeometry x:Key="Icon.TopRight">M7 7h10v10M7 17 17 7</StreamGeometry>
   <StreamGeometry x:Key="Icon.BottomLeft">M17 7 7 17M17 17H7V7</StreamGeometry>
   <StreamGeometry x:Key="Icon.BottomRight">M7 7l 10 10M17 7v10H7</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Move">M12 2v20M15 19l-3 3-3-3M19 9l 3 3-3 3M2 12h20M5 9l-3 3 3 3M9 5l 3-3 3 3</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Palette">M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8zM13 6.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0ZM17 10.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0ZM6 12.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0ZM8 7.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Trash">M10 11v6M14 11v6M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2</StreamGeometry>
 </ResourceDictionary>

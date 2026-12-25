@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using Avalonia.Layout;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ShintView.App.Theme;
 using ShintView.Core.Alerts;
@@ -6,16 +8,27 @@ using ShintView.Core.Widgets;
 
 namespace ShintView.App.ViewModels;
 
-public sealed record WidgetLine(MeasureViewModel Measure, IReadOnlyList<double> Points, MeasureThresholds? Thresholds)
+public sealed record WidgetLine(
+    MeasureViewModel Measure,
+    string Digits,
+    bool AreDigitsColored,
+    IReadOnlyList<double> Points,
+    MeasureThresholds? Thresholds,
+    WidgetDisplay Display)
 {
-    public bool HasCurve => Points.Count > 1 && Measure.IsAvailable && Measure.Measure != Core.Measures.Measure.Disk;
+    public bool HasCurve => Points.Count > 1;
 
-    public bool HasBar => Measure.IsAvailable && !HasCurve;
+    public bool HasBar => Measure.IsAvailable && !HasCurve && Display == WidgetDisplay.Bar;
+
+    public bool HasRing => Measure.IsAvailable && Display == WidgetDisplay.Ring;
 }
+
+public sealed class WidgetLineSlot(string key, WidgetLine line) : Slot<WidgetLine>(key, line);
 
 public sealed partial class WidgetViewModel : ObservableObject
 {
     private const int LastMinute = 60;
+    private const string NoValue = "–";
 
     private SystemSnapshot? _snapshot;
     private Verdict _verdict = Verdict.Fine;
@@ -30,14 +43,16 @@ public sealed partial class WidgetViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsMini), nameof(IsNormal), nameof(IsComplete))]
+    [NotifyPropertyChangedFor(
+        nameof(IsMini), nameof(IsNormal), nameof(IsNormalWithRings), nameof(IsComplete), nameof(IsNumbers), nameof(Direction))]
     public partial WidgetStyle Style { get; set; }
 
     [ObservableProperty]
     public partial IReadOnlyList<MeasureThresholds> Thresholds { get; set; }
 
-    [ObservableProperty]
-    public partial IReadOnlyList<WidgetLine> Lines { get; private set; } = [];
+    public ObservableCollection<WidgetLineSlot> Slots { get; } = [];
+
+    public IReadOnlyList<WidgetLine> Lines => [.. Slots.Select(slot => slot.Content)];
 
     [ObservableProperty]
     public partial AlertLevel Level { get; private set; }
@@ -53,9 +68,15 @@ public sealed partial class WidgetViewModel : ObservableObject
 
     public bool IsMini => Style.Model == WidgetModel.Mini;
 
-    public bool IsNormal => Style.Model == WidgetModel.Normal;
+    public bool IsNormal => Style.Model == WidgetModel.Normal && Style.Display != WidgetDisplay.Ring;
+
+    public bool IsNormalWithRings => Style is { Model: WidgetModel.Normal, Display: WidgetDisplay.Ring };
 
     public bool IsComplete => Style.Model == WidgetModel.Complete;
+
+    public bool IsNumbers => Style.Model == WidgetModel.Numbers;
+
+    public Orientation Direction => Style.IsColumn ? Orientation.Vertical : Orientation.Horizontal;
 
     public void Show(
         SystemSnapshot snapshot, Verdict verdict, ProgramUsage? greediest, IReadOnlyList<SystemSnapshot> history)
@@ -78,15 +99,10 @@ public sealed partial class WidgetViewModel : ObservableObject
             return;
         }
 
-        var lastMinute = _history.Skip(Math.Max(0, _history.Count - LastMinute)).ToArray();
-        Lines =
-        [
-            .. Style.Values.Where(value => value.IsShown).Select(value => new WidgetLine(
-                WithoutYellow(MeasureViewModel.From(value.Measure, snapshot, _verdict)),
-                [.. lastMinute.Select(past => past.PercentOf(value.Measure) ?? 0)],
-                Thresholds.FirstOrDefault(threshold => threshold.Measure == value.Measure))),
-        ];
-        HasLines = Lines.Count > 0;
+        Slots.Update(
+            [.. Style.Values.Where(value => value.IsShown).Select(value => ($"{value.Measure}", Describe(value.Measure, snapshot)))],
+            (key, line) => new WidgetLineSlot(key, line));
+        HasLines = Slots.Count > 0;
         Level = _verdict.Main.Level == AlertLevel.Watch ? AlertLevel.Calm : _verdict.Main.Level;
         Title = Texts.Current[Level == AlertLevel.Calm ? "widget.calm" : $"diagnosis.{_verdict.Main.Message}.short"];
         GreediestText = _greediest is { } program
@@ -94,6 +110,32 @@ public sealed partial class WidgetViewModel : ObservableObject
             : "";
     }
 
-    private static MeasureViewModel WithoutYellow(MeasureViewModel measure) =>
-        measure.Level == AlertLevel.Watch ? measure with { Level = AlertLevel.Calm } : measure;
+    private WidgetLine Describe(Measure measure, SystemSnapshot snapshot)
+    {
+        var value = MeasureViewModel.From(measure, snapshot, _verdict);
+        if (!IsNumbers && value.Level == AlertLevel.Watch)
+        {
+            value = value with { Level = AlertLevel.Calm };
+        }
+
+        var hasCurve = IsComplete && Style.Display == WidgetDisplay.Bar && value.IsAvailable && measure != Measure.Disk;
+        return new WidgetLine(
+            value,
+            value.IsAvailable ? value.Value : NoValue,
+            value.IsAvailable && (value.HasAlert || !Style.ColorsOnlyAlerts),
+            hasCurve ? CurveOf(measure) : [],
+            Thresholds.FirstOrDefault(threshold => threshold.Measure == measure),
+            Style.Display);
+    }
+
+    private double[] CurveOf(Measure measure)
+    {
+        var points = new double[Math.Min(LastMinute, _history.Count)];
+        for (var index = 0; index < points.Length; index++)
+        {
+            points[index] = _history[_history.Count - points.Length + index].PercentOf(measure) ?? 0;
+        }
+
+        return points;
+    }
 }

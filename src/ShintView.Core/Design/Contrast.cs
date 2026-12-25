@@ -6,25 +6,30 @@ public static class Contrast
 {
     public const double Minimum = 4.5;
 
-    public static double Ratio(string first, string second) => Ratio(Parse(first), Parse(second));
+    public static double Ratio(string first, string second) => Ratio(Luminance(Parse(first)), Luminance(Parse(second)));
 
-    public static double WorstRatioThrough(string text, string background, double opacity) => Math.Min(
-        RatioOver(text, background, opacity, byte.MinValue),
-        RatioOver(text, background, opacity, byte.MaxValue));
-
-    private static double RatioOver(string text, string background, double opacity, byte behind)
+    public static double WorstRatioThrough(string text, params ReadOnlySpan<(string Color, double Opacity)> layers)
     {
-        var top = Parse(background);
-        var mixed = (Mix(top.Red, behind, opacity), Mix(top.Green, behind, opacity), Mix(top.Blue, behind, opacity));
-        return Ratio(Parse(text), mixed);
+        var darkest = Luminance(Cover((byte.MinValue, byte.MinValue, byte.MinValue), layers));
+        var lightest = Luminance(Cover((byte.MaxValue, byte.MaxValue, byte.MaxValue), layers));
+        var letters = Luminance(Parse(text));
+        return letters >= darkest && letters <= lightest ? 1 : Math.Min(Ratio(letters, darkest), Ratio(letters, lightest));
     }
 
-    private static double Ratio((byte Red, byte Green, byte Blue) first, (byte Red, byte Green, byte Blue) second)
+    private static (byte Red, byte Green, byte Blue) Cover(
+        (byte Red, byte Green, byte Blue) behind, ReadOnlySpan<(string Color, double Opacity)> layers)
     {
-        var a = Luminance(first);
-        var b = Luminance(second);
-        return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+        foreach (var (color, opacity) in layers)
+        {
+            var top = Parse(color);
+            behind = (Mix(top.Red, behind.Red, opacity), Mix(top.Green, behind.Green, opacity), Mix(top.Blue, behind.Blue, opacity));
+        }
+
+        return behind;
     }
+
+    private static double Ratio(double first, double second) =>
+        (Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05);
 
     private static byte Mix(byte top, byte bottom, double opacity) =>
         (byte)Math.Round((top * opacity) + (bottom * (1 - opacity)));

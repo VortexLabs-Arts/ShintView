@@ -13,6 +13,8 @@ public sealed class AppTests(ITestOutputHelper output)
         _ = app.Window;
         output.WriteLine($"Window after {app.Watch.ElapsedMilliseconds} ms");
         app.Find("Choose your language");
+        var desktop = FlaUI.Core.Capturing.Capture.MainScreen().OriginalBounds;
+        Assert.True(desktop.Contains(app.Window.BoundingRectangle), $"{app.Window.BoundingRectangle} is outside {desktop}");
         output.WriteLine($"First screen readable after {app.Watch.ElapsedMilliseconds} ms");
         RunningApp.Capture("1 premier lancement");
         app.SkipWelcome();
@@ -56,6 +58,7 @@ public sealed class AppTests(ITestOutputHelper output)
         using (var app = new RunningApp())
         {
             app.SkipWelcome();
+            app.Click("Settings");
             app.Click("Français");
             app.Find("Accueil");
             Thread.Sleep(1000);

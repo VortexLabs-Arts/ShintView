@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.ColorSettingView"
+             x:DataType="vm:ColorSettingViewModel">
+  <UserControl.Styles>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="4" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="ToolTip.Tip" Value="{ReflectionBinding Name.Value}" />
+    </Style>
+    <Style Selector="ListBoxItem:selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="Button#Free">
+      <Setter Property="Width" Value="36" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Padding" Value="4" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="Button#Free.chosen">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+    <ListBox Name="Choices" AutoScrollToSelectedItem="False" ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}">
+      <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:ColorChoice"><c:Swatch Width="24" Height="24" Color="{Binding Color}" /></DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <Button Name="Free"
+            Classes="icon"
+            Classes.chosen="{Binding IsFree}"
+            AutomationProperties.Name="{t:Tr color.free}"
+            ToolTip.Tip="{t:Tr color.free}">
+      <Panel>
+        <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Palette}" IsVisible="{Binding !IsFree}" />
+        <c:Swatch Width="24" Height="24" Color="{Binding Color}" IsVisible="{Binding IsFree}" />
+      </Panel>
+      <Button.Flyout>
+        <Flyout Placement="BottomEdgeAlignedLeft">
+          <StackPanel Width="240" Margin="16" Spacing="12">
+            <c:ColorField Name="Field" Height="136" AutomationProperties.Name="{t:Tr color.shade}" Shade="{Binding Shade}" />
+            <StackPanel Spacing="4">
+              <c:HueStrip Height="8" Margin="8,0" />
+              <Slider AutomationProperties.Name="{t:Tr color.hue}" Maximum="359" Minimum="0" Value="{Binding Hue}" />
+            </StackPanel>
+            <Grid ColumnDefinitions="*,112">
+              <TextBlock Text="{t:Tr color.code}" />
+              <TextBox Grid.Column="1" AutomationProperties.Name="{t:Tr color.code}" MaxLength="7" Text="{Binding Code}" />
+            </Grid>
+            <TextBlock Classes="small soft" Text="{t:Tr color.code.wrong}" TextWrapping="Wrap" IsVisible="{Binding IsCodeWrong}" />
+          </StackPanel>
+        </Flyout>
+      </Button.Flyout>
+    </Button>
+  </StackPanel>
+</UserControl>

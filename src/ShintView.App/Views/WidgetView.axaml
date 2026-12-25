@@ -15,67 +15,136 @@
     </Style>
   </UserControl.Styles>
   <LayoutTransformControl Name="Scaler">
-    <Border Name="Frame" Classes="card">
-      <Panel>
-        <TextBlock Classes="body" Width="200" Margin="16,12" Text="{t:Tr widget.none}" IsVisible="{Binding !HasLines}" />
+    <ThemeVariantScope Name="Scope">
+      <Border Name="Frame" Classes="card" TextElement.Foreground="{DynamicResource Ink}">
+        <Panel>
+          <Border Name="Texture" ClipToBounds="True"><c:PatternLayer Name="Pattern" /></Border>
+          <TextBlock Classes="body" Width="200" Margin="16,12" Text="{t:Tr widget.none}" IsVisible="{Binding !HasLines}" />
 
-        <ItemsControl Margin="12,8" ItemsSource="{Binding Lines}" IsVisible="{Binding IsMini}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="16" /></ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:WidgetLine">
-              <StackPanel AutomationProperties.Name="{Binding Measure.SpokenText}" Orientation="Horizontal" Spacing="6">
-                <c:StateIcon Width="14" Height="14" Level="{Binding Measure.Level}" StrokeThickness="2.25" IsVisible="{Binding Measure.HasAlert}" />
-                <TextBlock Classes="small soft" Text="{Binding Measure.ShortName}" />
-                <TextBlock Classes="small strong" Text="{Binding Measure.Value}" />
-              </StackPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
-        <ItemsControl Width="208" Margin="16,6" ItemsSource="{Binding Lines}" IsVisible="{Binding IsNormal}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:WidgetLine">
-              <StackPanel Margin="0,6" AutomationProperties.Name="{Binding Measure.SpokenText}" Spacing="6">
-                <Grid ColumnDefinitions="*,Auto,Auto">
-                  <TextBlock Classes="small soft" Text="{Binding Measure.Name}" />
-                  <c:StateIcon Grid.Column="1" Width="14" Height="14" Margin="0,0,6,0" Level="{Binding Measure.Level}" StrokeThickness="2.25" IsVisible="{Binding Measure.HasAlert}" />
-                  <TextBlock Grid.Column="2" Classes="small strong" Text="{Binding Measure.Value}" />
-                </Grid>
-                <c:MeterBar Level="{Binding Measure.Level}" Percent="{Binding Measure.Percent}" />
-              </StackPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
-        <StackPanel Width="256" Margin="16,12,16,10" IsVisible="{Binding IsComplete}">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:StateIcon Width="18" Height="18" Level="{Binding Level}" StrokeThickness="2" />
-            <TextBlock Classes="strong" Text="{Binding Title}" />
-          </StackPanel>
-          <ItemsControl Margin="0,6" ItemsSource="{Binding Lines}">
+          <ItemsControl Margin="12,8" ItemsSource="{Binding Slots}" IsVisible="{Binding IsMini}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="16" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:WidgetLine">
-                <Grid Margin="0,6" AutomationProperties.Name="{Binding Measure.SpokenText}" ColumnDefinitions="*,72" RowDefinitions="Auto,Auto">
-                  <TextBlock Classes="small soft" Text="{Binding Measure.Name}" />
-                  <StackPanel Grid.Row="1" Margin="0,2,0,0" Orientation="Horizontal" Spacing="6">
+              <DataTemplate x:DataType="vm:WidgetLineSlot">
+                <StackPanel DataContext="{Binding Content}" AutomationProperties.Name="{Binding Measure.SpokenText}" Orientation="Horizontal" Spacing="6">
+                  <c:StateIcon Width="14" Height="14" Level="{Binding Measure.Level}" StrokeThickness="2.25" IsVisible="{Binding Measure.HasAlert}" />
+                  <TextBlock Classes="small soft" Text="{Binding Measure.ShortName}" />
+                  <TextBlock Classes="small strong" Text="{Binding Measure.Value}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <ItemsControl Width="208" Margin="16,6" ItemsSource="{Binding Slots}" IsVisible="{Binding IsNormal}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:WidgetLineSlot">
+                <StackPanel DataContext="{Binding Content}" Margin="0,6" AutomationProperties.Name="{Binding Measure.SpokenText}" Spacing="6">
+                  <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBlock Classes="small soft" Text="{Binding Measure.Name}" />
+                    <c:StateIcon Grid.Column="1" Width="14" Height="14" Margin="0,0,6,0" Level="{Binding Measure.Level}" StrokeThickness="2.25" IsVisible="{Binding Measure.HasAlert}" />
+                    <TextBlock Grid.Column="2" Classes="small strong" Text="{Binding Measure.Value}" />
+                  </Grid>
+                  <c:MeterBar Level="{Binding Measure.Level}" Percent="{Binding Measure.Percent}" IsVisible="{Binding HasBar}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <ItemsControl Margin="16,12" ItemsSource="{Binding Slots}" IsVisible="{Binding IsNormalWithRings}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="12" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:WidgetLineSlot">
+                <StackPanel DataContext="{Binding Content}" MinWidth="52" AutomationProperties.Name="{Binding Measure.SpokenText}" Spacing="6">
+                  <Panel Width="52" Height="52">
+                    <c:MeterRing Level="{Binding Measure.Level}" Percent="{Binding Measure.Percent}" />
+                    <TextBlock Classes="small strong" HorizontalAlignment="Center" Text="{Binding Digits}" />
+                  </Panel>
+                  <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="4">
                     <c:StateIcon Width="14" Height="14" Level="{Binding Measure.Level}" StrokeThickness="2.25" IsVisible="{Binding Measure.HasAlert}" />
-                    <TextBlock Classes="small strong" Text="{Binding Measure.Value}" />
-                    <TextBlock Classes="small soft" Text="{Binding Measure.Detail}" IsVisible="{Binding Measure.IsAvailable}" />
+                    <TextBlock Classes="small soft" Text="{Binding Measure.ShortName}" />
                   </StackPanel>
-                  <c:HistoryChart Grid.RowSpan="2" Grid.Column="1" Height="28" IsHitTestVisible="False" Points="{Binding Points}" Thresholds="{Binding Thresholds}" IsVisible="{Binding HasCurve}" />
-                  <c:MeterBar Grid.Row="1" Grid.Column="1" Level="{Binding Measure.Level}" Percent="{Binding Measure.Percent}" IsVisible="{Binding HasBar}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <ItemsControl Name="Numbers" Margin="4,2" IsVisible="{Binding IsNumbers}" Grid.IsSharedSizeScope="{Binding Style.IsColumn}" ItemsSource="{Binding Slots}">
+            <ItemsControl.Styles>
+              <Style Selector="c|OutlinedText">
+                <Setter Property="TextElement.FontSize" Value="14" />
+                <Setter Property="TextElement.FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{DynamicResource Numbers.Ink}" />
+                <Setter Property="Outline" Value="{DynamicResource Numbers.Outline}" />
+              </Style>
+              <Style Selector="c|OutlinedText.state">
+                <Setter Property="Outline" Value="{DynamicResource Ground}" />
+              </Style>
+              <Style Selector="c|OutlinedText.state[Level=Calm]">
+                <Setter Property="Foreground" Value="{DynamicResource State.Calm}" />
+              </Style>
+              <Style Selector="c|OutlinedText.state[Level=Watch]">
+                <Setter Property="Foreground" Value="{DynamicResource State.Watch}" />
+              </Style>
+              <Style Selector="c|OutlinedText.state[Level=High]">
+                <Setter Property="Foreground" Value="{DynamicResource State.High}" />
+              </Style>
+              <Style Selector="c|OutlinedText.state[Level=Critical]">
+                <Setter Property="Foreground" Value="{DynamicResource State.Critical}" />
+              </Style>
+            </ItemsControl.Styles>
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel x:DataType="vm:WidgetViewModel" Orientation="{Binding Direction}" Spacing="4" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:WidgetLineSlot">
+                <Grid DataContext="{Binding Content}" AutomationProperties.Name="{Binding Measure.SpokenText}">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="Name" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <c:OutlinedText Text="{Binding Measure.ShortName}" />
+                  <c:StateIcon Grid.Column="1" Width="14" Height="14" Margin="4,0,0,0" Level="{Binding Measure.Level}" Outline="{DynamicResource Ground}" StrokeThickness="2.25" IsVisible="{Binding Measure.HasAlert}" />
+                  <c:OutlinedText Grid.Column="2" Margin="2,0,4,0" Classes.state="{Binding AreDigitsColored}" Level="{Binding Measure.Level}" Text="{Binding Digits}" />
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Classes="small soft trim"
-                     Margin="0,4,0,2"
-                     Text="{Binding GreediestText}"
-                     IsVisible="{Binding GreediestText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-        </StackPanel>
-      </Panel>
-    </Border>
+
+          <StackPanel Width="256" Margin="16,12,16,10" IsVisible="{Binding IsComplete}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:StateIcon Width="18" Height="18" Level="{Binding Level}" StrokeThickness="2" />
+              <TextBlock Classes="strong" Text="{Binding Title}" />
+            </StackPanel>
+            <ItemsControl Margin="0,6" ItemsSource="{Binding Slots}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:WidgetLineSlot">
+                  <Grid DataContext="{Binding Content}" Margin="0,6" AutomationProperties.Name="{Binding Measure.SpokenText}" ColumnDefinitions="*,72" RowDefinitions="Auto,Auto">
+                    <TextBlock Classes="small soft" Text="{Binding Measure.Name}" />
+                    <StackPanel Grid.Row="1" Margin="0,2,0,0" Orientation="Horizontal" Spacing="6">
+                      <c:StateIcon Width="14" Height="14" Level="{Binding Measure.Level}" StrokeThickness="2.25" IsVisible="{Binding Measure.HasAlert}" />
+                      <TextBlock Classes="small strong" Text="{Binding Measure.Value}" />
+                      <TextBlock Classes="small soft" Text="{Binding Measure.Detail}" IsVisible="{Binding Measure.IsAvailable}" />
+                    </StackPanel>
+                    <c:HistoryChart Grid.RowSpan="2" Grid.Column="1" Height="28" IsHitTestVisible="False" Points="{Binding Points}" Thresholds="{Binding Thresholds}" IsVisible="{Binding HasCurve}" />
+                    <c:MeterBar Grid.Row="1" Grid.Column="1" Level="{Binding Measure.Level}" Percent="{Binding Measure.Percent}" IsVisible="{Binding HasBar}" />
+                    <c:MeterRing Grid.RowSpan="2" Grid.Column="1" Width="32" Height="32" HorizontalAlignment="Right" Level="{Binding Measure.Level}" Percent="{Binding Measure.Percent}" IsVisible="{Binding HasRing}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="small soft trim"
+                       Margin="0,4,0,2"
+                       Text="{Binding GreediestText}"
+                       IsVisible="{Binding GreediestText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Panel>
+      </Border>
+    </ThemeVariantScope>
   </LayoutTransformControl>
 </UserControl>

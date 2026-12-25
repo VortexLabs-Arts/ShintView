@@ -33,6 +33,7 @@ public sealed partial class WelcomeViewModel : PageViewModel
             Choice(WidgetModel.Mini, "widget.model.mini"),
             Choice(WidgetModel.Normal, "widget.model.normal"),
             Choice(WidgetModel.Complete, "widget.model.complete"),
+            Choice(WidgetModel.Numbers, "widget.model.numbers"),
         ];
         SelectedModel = Models[1];
     }

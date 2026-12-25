@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.Core.Widgets;
@@ -51,14 +52,53 @@ public sealed partial class WidgetView : UserControl
 
     private void Apply()
     {
-        if (_widget?.Style is not { } style)
+        if (_widget?.Style is not { } style || !this.IsAttachedToVisualTree())
         {
             return;
         }
 
         Resources.Clear();
-        var isCustom = style.Background is not null || style.Text is not null || style.Opacity < 1;
-        if (isCustom)
+        Scope.RequestedThemeVariant = WidgetColors.ThemeOf(style, ActualThemeVariant);
+        if (style.Model == WidgetModel.Numbers)
+        {
+            ApplyNumbers(style);
+        }
+        else
+        {
+            ApplyFrame(style);
+        }
+
+        Scaler.LayoutTransform = new ScaleTransform(style.Scale, style.Scale);
+        if (style.Font == WidgetStyle.DefaultFont)
+        {
+            Frame.ClearValue(FontFamilyProperty);
+        }
+        else
+        {
+            Frame.SetValue(FontFamilyProperty, new FontFamily(style.Font));
+        }
+    }
+
+    private void ApplyNumbers(WidgetStyle style)
+    {
+        var letters = WidgetColors.NumbersOf(style);
+        Resources["Numbers.Ink"] = new SolidColorBrush(Color.Parse(letters));
+        Resources["Numbers.Outline"] = new SolidColorBrush(Color.Parse(WidgetColors.OutlineOf(letters)));
+        Frame.Background = Brushes.Transparent;
+        Frame.BorderThickness = default;
+        Pattern.Pattern = WidgetPattern.Plain;
+    }
+
+    private void ApplyFrame(WidgetStyle style)
+    {
+        Frame.ClearValue(Border.BackgroundProperty);
+        Frame.ClearValue(Border.BorderThicknessProperty);
+        Frame.CornerRadius = new CornerRadius(style.Rounding);
+        Texture.CornerRadius = new CornerRadius(Math.Max(0, style.Rounding - 1));
+        Pattern.Pattern = style.Pattern;
+        Pattern.Foreground = new SolidColorBrush(
+            Color.Parse(WidgetColors.PatternOf(style, ActualThemeVariant)), style.PatternStrength);
+        if (!WidgetColors.IsNeutral(style))
         {
             var background = Color.Parse(WidgetColors.BackgroundOf(style, ActualThemeVariant));
             var text = Color.Parse(WidgetColors.TextOf(style, ActualThemeVariant));
@@ -69,15 +109,9 @@ public sealed partial class WidgetView : UserControl
             Resources["FieldLine"] = new SolidColorBrush(text, 0.6);
         }
 
-        Scaler.LayoutTransform = new ScaleTransform(style.Scale, style.Scale);
-        Frame.CornerRadius = new CornerRadius(style.Rounding);
-        if (style.Font == WidgetStyle.DefaultFont)
+        if (style.Bars is { } bars)
         {
-            Frame.ClearValue(FontFamilyProperty);
-        }
-        else
-        {
-            Frame.SetValue(FontFamilyProperty, new FontFamily(style.Font));
+            Resources["FieldLine"] = new SolidColorBrush(Color.Parse(bars));
         }
     }
 }

@@ -5,7 +5,7 @@ using ShintView.Core.Alerts;
 
 namespace ShintView.App.Controls;
 
-public sealed class MeterBar : Control
+public class MeterBar : Control
 {
     public static readonly StyledProperty<double> PercentProperty =
         AvaloniaProperty.Register<MeterBar, double>(nameof(Percent));

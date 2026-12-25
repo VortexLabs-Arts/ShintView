@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:ShintView.App.Controls"
+             xmlns:s="using:ShintView.Core.Settings"
              xmlns:t="using:ShintView.App.Theme"
              xmlns:v="using:ShintView.App.Views"
              xmlns:vm="using:ShintView.App.ViewModels"
@@ -10,38 +11,29 @@
     <Style Selector="Grid.option">
       <Setter Property="MinHeight" Value="52" />
     </Style>
-    <Style Selector="ListBox.swatches">
-      <Setter Property="AutoScrollToSelectedItem" Value="False" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="ListBox.swatches ListBoxItem">
-      <Setter Property="Padding" Value="4" />
-      <Setter Property="MinHeight" Value="36" />
-      <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="BorderThickness" Value="2" />
-      <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="ToolTip.Tip" Value="{ReflectionBinding Name.Value}" />
-    </Style>
-    <Style Selector="ListBox.swatches ListBoxItem:selected">
-      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
-    </Style>
   </UserControl.Styles>
-  <Grid Margin="32,44,32,24" MaxWidth="1120" ColumnDefinitions="3*,24,2*" RowDefinitions="Auto,*,Auto">
+  <Grid Margin="32,44,32,24" MaxWidth="1120" RowDefinitions="Auto,*,Auto">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="2*" />
+      <ColumnDefinition Width="12" />
+      <ColumnDefinition Width="*" MinWidth="252" />
+    </Grid.ColumnDefinitions>
     <TextBlock Classes="display" Margin="0,0,0,20" Text="{t:Tr widget.title}" />
 
     <ScrollViewer Grid.Row="1">
       <StackPanel Margin="0,0,12,0">
-        <Grid Classes="option" ColumnDefinitions="144,*,52">
+        <Grid Classes="option" ColumnDefinitions="116,*,52">
           <TextBlock Text="{t:Tr widget.model}" />
           <ListBox Grid.Column="1" Grid.ColumnSpan="2" Classes="segments" AutomationProperties.Name="{t:Tr widget.model}" SelectedIndex="{Binding ModelIndex}">
             <ListBoxItem Content="{t:Tr widget.model.mini}" />
             <ListBoxItem Content="{t:Tr widget.model.normal}" />
             <ListBoxItem Content="{t:Tr widget.model.complete}" />
+            <ListBoxItem Content="{t:Tr widget.model.numbers}" />
           </ListBox>
         </Grid>
 
-        <Grid ColumnDefinitions="144,*" Margin="0,8">
-          <StackPanel Margin="0,8,12,0" Spacing="4">
+        <Grid ColumnDefinitions="116,*" Margin="0,8">
+          <StackPanel Margin="0,8,8,0" Spacing="4">
             <TextBlock Text="{t:Tr widget.values}" TextWrapping="Wrap" />
             <TextBlock Classes="small soft" Text="{t:Tr widget.values.help}" TextWrapping="Wrap" />
           </StackPanel>
@@ -76,7 +68,77 @@
           </Border>
         </Grid>
 
-        <Grid Classes="option" ColumnDefinitions="144,*,52">
+        <Grid Classes="option" ColumnDefinitions="116,*" IsVisible="{Binding HasFrame}">
+          <TextBlock Text="{t:Tr widget.display}" />
+          <ListBox Grid.Column="1" Classes="segments" AutomationProperties.Name="{t:Tr widget.display}" SelectedIndex="{Binding DisplayIndex}">
+            <ListBoxItem Content="{t:Tr widget.display.bar}" />
+            <ListBoxItem Content="{t:Tr widget.display.ring}" />
+            <ListBoxItem Content="{t:Tr widget.display.number}" />
+          </ListBox>
+        </Grid>
+        <Grid Classes="option" ColumnDefinitions="116,*" IsVisible="{Binding !HasFrame}">
+          <TextBlock Text="{t:Tr widget.direction}" />
+          <ListBox Grid.Column="1" Classes="segments" AutomationProperties.Name="{t:Tr widget.direction}" SelectedIndex="{Binding DirectionIndex}">
+            <ListBoxItem Content="{t:Tr widget.direction.row}" />
+            <ListBoxItem Content="{t:Tr widget.direction.column}" />
+          </ListBox>
+        </Grid>
+        <TextBlock Classes="heading" Margin="0,24,0,8" Text="{t:Tr widget.colors}" />
+        <StackPanel IsVisible="{Binding !HasFrame}">
+          <CheckBox Content="{t:Tr widget.color.alerts}" IsChecked="{Binding ColorsOnlyAlerts}" />
+        </StackPanel>
+        <Grid Classes="option" ColumnDefinitions="116,*" IsVisible="{Binding HasFrame}">
+          <TextBlock Text="{t:Tr widget.background}" />
+          <v:ColorSettingView Grid.Column="1" AutomationProperties.Name="{t:Tr widget.background}" DataContext="{Binding Background}" />
+        </Grid>
+        <Grid Classes="option" ColumnDefinitions="116,*">
+          <TextBlock Text="{t:Tr widget.text}" />
+          <v:ColorSettingView Grid.Column="1" AutomationProperties.Name="{t:Tr widget.text}" DataContext="{Binding TextColor}" />
+        </Grid>
+        <Grid Classes="option" ColumnDefinitions="116,*" IsVisible="{Binding HasBars}">
+          <TextBlock Text="{t:Tr widget.bars}" />
+          <v:ColorSettingView Grid.Column="1" AutomationProperties.Name="{t:Tr widget.bars}" DataContext="{Binding Bars}" />
+        </Grid>
+        <Grid Classes="option" ColumnDefinitions="116,*" IsVisible="{Binding HasFrame}">
+          <TextBlock Text="{t:Tr widget.pattern}" />
+          <ListBox Grid.Column="1" Classes="segments" AutomationProperties.Name="{t:Tr widget.pattern}" SelectedIndex="{Binding PatternIndex}">
+            <ListBoxItem Content="{t:Tr widget.pattern.plain}" />
+            <ListBoxItem Content="{t:Tr widget.pattern.dots}" />
+            <ListBoxItem Content="{t:Tr widget.pattern.lines}" />
+            <ListBoxItem Content="{t:Tr widget.pattern.grid}" />
+          </ListBox>
+        </Grid>
+        <Grid Classes="option" ColumnDefinitions="116,*" IsVisible="{Binding HasPattern}">
+          <TextBlock Text="{t:Tr widget.pattern.color}" />
+          <v:ColorSettingView Grid.Column="1" AutomationProperties.Name="{t:Tr widget.pattern.color}" DataContext="{Binding PatternColor}" />
+        </Grid>
+        <Grid Classes="option" ColumnDefinitions="116,*,52" IsVisible="{Binding HasPattern}">
+          <TextBlock Text="{t:Tr widget.pattern.strength}" />
+          <Slider Grid.Column="1" AutomationProperties.Name="{t:Tr widget.pattern.strength}" IsSnapToTickEnabled="True" Maximum="50" Minimum="5" TickFrequency="5" Value="{Binding PatternStrength}" />
+          <TextBlock Grid.Column="2" Classes="number" Text="{Binding PatternStrengthText}" />
+        </Grid>
+        <Grid Classes="option" ColumnDefinitions="116,*,52" IsVisible="{Binding HasFrame}">
+          <TextBlock Text="{t:Tr widget.transparency}" />
+          <Slider Grid.Column="1" AutomationProperties.Name="{t:Tr widget.transparency}" IsSnapToTickEnabled="True" Maximum="80" Minimum="0" TickFrequency="5" Value="{Binding Transparency}" />
+          <TextBlock Grid.Column="2" Classes="number" Text="{Binding TransparencyText}" />
+        </Grid>
+        <TextBlock Classes="heading" Margin="0,24,0,8" Text="{t:Tr widget.shape}" />
+        <Grid Classes="option" ColumnDefinitions="116,*,52">
+          <TextBlock Text="{t:Tr widget.size}" />
+          <Slider Grid.Column="1" AutomationProperties.Name="{t:Tr widget.size}" IsSnapToTickEnabled="True" Maximum="160" Minimum="80" TickFrequency="10" Value="{Binding ScalePercent}" />
+          <TextBlock Grid.Column="2" Classes="number" Text="{Binding ScaleText}" />
+        </Grid>
+        <Grid Classes="option" ColumnDefinitions="116,*,52" IsVisible="{Binding HasFrame}">
+          <TextBlock Text="{t:Tr widget.rounding}" />
+          <Slider Grid.Column="1" AutomationProperties.Name="{t:Tr widget.rounding}" IsSnapToTickEnabled="True" Maximum="16" Minimum="0" TickFrequency="2" Value="{Binding Rounding}" />
+          <TextBlock Grid.Column="2" Classes="number" Text="{Binding RoundingText}" />
+        </Grid>
+        <Grid Classes="option" ColumnDefinitions="116,*,52">
+          <TextBlock Text="{t:Tr widget.font}" />
+          <ComboBox Grid.Column="1" Width="200" AutomationProperties.Name="{t:Tr widget.font}" ItemsSource="{Binding Fonts}" SelectedItem="{Binding Font}" />
+        </Grid>
+        <TextBlock Classes="heading" Margin="0,24,0,8" Text="{t:Tr widget.onscreen}" />
+        <Grid Classes="option" ColumnDefinitions="116,*,52">
           <TextBlock Text="{t:Tr widget.position}" />
           <ListBox Grid.Column="1" Grid.ColumnSpan="2" Classes="segments" AutomationProperties.Name="{t:Tr widget.position}" SelectedIndex="{Binding CornerIndex}">
             <ListBoxItem AutomationProperties.Name="{t:Tr widget.corner.topleft}" ToolTip.Tip="{t:Tr widget.corner.topleft}">
@@ -91,46 +153,38 @@
             <ListBoxItem AutomationProperties.Name="{t:Tr widget.corner.bottomright}" ToolTip.Tip="{t:Tr widget.corner.bottomright}">
               <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.BottomRight}" />
             </ListBoxItem>
+            <ListBoxItem AutomationProperties.Name="{t:Tr widget.corner.free}" ToolTip.Tip="{t:Tr widget.corner.free}">
+              <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Move}" />
+            </ListBoxItem>
           </ListBox>
         </Grid>
-
-        <Grid Classes="option" ColumnDefinitions="144,*,52">
-          <TextBlock Text="{t:Tr widget.background}" />
-          <ListBox Grid.Column="1" Grid.ColumnSpan="2" Classes="swatches" AutomationProperties.Name="{t:Tr widget.background}" ItemsSource="{x:Static vm:WidgetEditorViewModel.Backgrounds}" SelectedItem="{Binding Background}">
-            <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:ColorChoice"><c:Swatch Width="24" Height="24" Color="{Binding Color}" /></DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </Grid>
-        <Grid Classes="option" ColumnDefinitions="144,*,52">
-          <TextBlock Text="{t:Tr widget.text}" />
-          <ListBox Grid.Column="1" Grid.ColumnSpan="2" Classes="swatches" AutomationProperties.Name="{t:Tr widget.text}" ItemsSource="{x:Static vm:WidgetEditorViewModel.TextColors}" SelectedItem="{Binding TextColor}">
-            <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:ColorChoice"><c:Swatch Width="24" Height="24" Color="{Binding Color}" /></DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </Grid>
-
-        <Grid Classes="option" ColumnDefinitions="144,*,52">
-          <TextBlock Text="{t:Tr widget.size}" />
-          <Slider Grid.Column="1" AutomationProperties.Name="{t:Tr widget.size}" IsSnapToTickEnabled="True" Maximum="160" Minimum="80" TickFrequency="10" Value="{Binding ScalePercent}" />
-          <TextBlock Grid.Column="2" Classes="number" Text="{Binding ScaleText}" />
-        </Grid>
-        <Grid Classes="option" ColumnDefinitions="144,*,52">
-          <TextBlock Text="{t:Tr widget.transparency}" />
-          <Slider Grid.Column="1" AutomationProperties.Name="{t:Tr widget.transparency}" IsSnapToTickEnabled="True" Maximum="80" Minimum="0" TickFrequency="5" Value="{Binding Transparency}" />
-          <TextBlock Grid.Column="2" Classes="number" Text="{Binding TransparencyText}" />
-        </Grid>
-        <Grid Classes="option" ColumnDefinitions="144,*,52">
-          <TextBlock Text="{t:Tr widget.rounding}" />
-          <Slider Grid.Column="1" AutomationProperties.Name="{t:Tr widget.rounding}" IsSnapToTickEnabled="True" Maximum="16" Minimum="0" TickFrequency="2" Value="{Binding Rounding}" />
-          <TextBlock Grid.Column="2" Classes="number" Text="{Binding RoundingText}" />
-        </Grid>
-        <Grid Classes="option" ColumnDefinitions="144,*,52">
-          <TextBlock Text="{t:Tr widget.font}" />
-          <ComboBox Grid.Column="1" Width="200" AutomationProperties.Name="{t:Tr widget.font}" ItemsSource="{Binding Fonts}" SelectedItem="{Binding Font}" />
+        <StackPanel Margin="0,4,0,0">
+          <TextBlock Classes="small soft" Margin="116,0,0,8" Text="{t:Tr widget.corner.free.help}" TextWrapping="Wrap" IsVisible="{Binding IsFree}" />
+          <CheckBox Content="{t:Tr widget.ontop}" IsChecked="{Binding StaysOnTop}" />
+          <TextBlock Classes="small soft" Margin="28,0,0,8" Text="{t:Tr widget.ontop.help}" TextWrapping="Wrap" />
+          <CheckBox Content="{t:Tr widget.clicks}" IsChecked="{Binding PassesClicks}" />
+          <TextBlock Classes="small soft" Margin="28,0,0,8" Text="{t:Tr widget.clicks.help}" TextWrapping="Wrap" />
+        </StackPanel>
+        <TextBlock Classes="heading" Margin="0,24,0,8" Text="{t:Tr widget.styles}" />
+        <TextBlock Classes="body soft" Text="{t:Tr widget.styles.none}" TextWrapping="Wrap" IsVisible="{Binding !SavedStyles.Count}" />
+        <Border Classes="card" IsVisible="{Binding !!SavedStyles.Count}">
+          <ItemsControl Name="Kept" ItemsSource="{Binding SavedStyles}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="s:SavedStyle">
+                <Grid Height="44" Margin="16,0,4,0" ColumnDefinitions="*,Auto,Auto">
+                  <TextBlock Classes="trim" Text="{Binding Name}" />
+                  <Button Grid.Column="1" Classes="quiet" Command="{Binding $parent[ItemsControl].((vm:WidgetEditorViewModel)DataContext).UseStyleCommand}" CommandParameter="{Binding}" Content="{t:Tr widget.styles.use}" />
+                  <Button Grid.Column="2" Classes="icon" AutomationProperties.Name="{t:Tr widget.styles.delete}" ToolTip.Tip="{t:Tr widget.styles.delete}" Command="{Binding $parent[ItemsControl].((vm:WidgetEditorViewModel)DataContext).DeleteStyleCommand}" CommandParameter="{Binding}">
+                    <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Trash}" />
+                  </Button>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+        <Grid Margin="0,12,0,0" ColumnDefinitions="*,Auto">
+          <TextBox AutomationProperties.Name="{t:Tr widget.styles.name}" MaxLength="40" PlaceholderText="{t:Tr widget.styles.name}" Text="{Binding StyleName}" />
+          <Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding KeepStyleCommand}" Content="{t:Tr widget.styles.keep}" />
         </Grid>
 
         <TextBlock Classes="heading" Margin="0,24,0,8" Text="{t:Tr widget.thresholds}" />
@@ -140,13 +194,18 @@
 
     <Border Grid.RowSpan="2" Grid.Column="2" Background="{DynamicResource Hover}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8">
       <DockPanel>
-        <Grid DockPanel.Dock="Top" Margin="16,12" ColumnDefinitions="*,Auto">
+        <StackPanel DockPanel.Dock="Top" Margin="16,12" Spacing="8">
           <TextBlock Classes="heading" Text="{t:Tr widget.preview}" />
-          <ListBox Grid.Column="1" Classes="segments" AutomationProperties.Name="{t:Tr widget.preview}" SelectedIndex="{Binding ExampleIndex}">
+          <ListBox Classes="segments" AutomationProperties.Name="{t:Tr widget.preview}" SelectedIndex="{Binding ExampleIndex}">
             <ListBoxItem Content="{t:Tr widget.preview.calm}" />
             <ListBoxItem Content="{t:Tr widget.preview.alert}" />
           </ListBox>
-        </Grid>
+          <ListBox Name="Backdrops" Classes="segments" AutomationProperties.Name="{t:Tr widget.backdrop}">
+            <ListBoxItem Content="{t:Tr widget.backdrop.light}" />
+            <ListBoxItem Content="{t:Tr widget.backdrop.dark}" />
+            <ListBoxItem Content="{t:Tr widget.backdrop.image}" />
+          </ListBox>
+        </StackPanel>
         <StackPanel DockPanel.Dock="Bottom" Margin="16" IsVisible="{Binding IsHardToRead}" Spacing="12">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <c:StateIcon Level="Watch" VerticalAlignment="Top" />
@@ -154,9 +213,11 @@
           </StackPanel>
           <Button Command="{Binding FixColorsCommand}" Content="{t:Tr widget.hard.fix}" />
         </StackPanel>
-        <Viewbox Name="PreviewBox" Margin="16" StretchDirection="DownOnly">
-          <v:WidgetView DataContext="{Binding Preview}" IsHitTestVisible="False" />
-        </Viewbox>
+        <Border Name="Desk" Margin="8,0,8,8" ClipToBounds="True" CornerRadius="6">
+          <Viewbox Name="PreviewBox" Margin="12" StretchDirection="DownOnly">
+            <v:WidgetView DataContext="{Binding Preview}" IsHitTestVisible="False" />
+          </Viewbox>
+        </Border>
       </DockPanel>
     </Border>
 

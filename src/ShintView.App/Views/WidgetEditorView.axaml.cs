@@ -3,7 +3,12 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
+using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.Core.Widgets;
 
@@ -20,6 +25,18 @@ public sealed partial class WidgetEditorView : UserControl
         Values.PointerPressed += OnPressed;
         Values.PointerMoved += OnMoved;
         Values.PointerReleased += (_, _) => _dragged = null;
+        Backdrops.SelectionChanged += (_, _) => PaintDesk();
+    }
+
+    public void ShowBackdrop(int index) => Backdrops.SelectedIndex = index;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (Backdrops.SelectedIndex < 0)
+        {
+            ShowBackdrop(ActualThemeVariant == ThemeVariant.Light ? 0 : 1);
+        }
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -39,10 +56,27 @@ public sealed partial class WidgetEditorView : UserControl
         }
     }
 
+    private void PaintDesk() => Desk.Background = Backdrops.SelectedIndex switch
+    {
+        0 => new SolidColorBrush(Color.Parse(WidgetColors.Named("Hover", ThemeVariant.Light))),
+        1 => new SolidColorBrush(Color.Parse(WidgetColors.Named("Ground", ThemeVariant.Dark))),
+        _ => new ImageBrush(new Bitmap(AssetLoader.Open(new Uri("avares://ShintView/Assets/Backdrop.jpg"))))
+        {
+            Stretch = Stretch.UniformToFill,
+        },
+    };
+
     private void PlacePreview()
     {
         if (_editor?.DraftPlace.Corner is not { } corner)
         {
+            return;
+        }
+
+        if (corner == WidgetCorner.Free)
+        {
+            PreviewBox.HorizontalAlignment = HorizontalAlignment.Center;
+            PreviewBox.VerticalAlignment = VerticalAlignment.Center;
             return;
         }
 
