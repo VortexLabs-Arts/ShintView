@@ -6,6 +6,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using ShintView.App.Controls;
+using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.App.Views;
 using ShintView.Core.Alerts;
@@ -351,7 +352,7 @@ public sealed class InteractionTests
         history.ZoomIndex = 2;
         Assert.False(history.LaterCommand.CanExecute(null));
         history.EarlierCommand.Execute(null);
-        Assert.Equal("3:41:00\u202FPM", history.End);
+        Assert.Equal(SamplePc.Now.AddMinutes(-1).ToString("T", Texts.Current.Culture), history.End);
         history.LaterCommand.Execute(null);
         Assert.Equal("Now", history.End);
     }
