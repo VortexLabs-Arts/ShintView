@@ -29,11 +29,30 @@ internal static class Program
             case "window":
                 Application.Run(new Form { Text = "ShintView test", ShowInTaskbar = true });
                 break;
+            case "fullscreen":
+                Application.Run(FullScreen(isTopmost: arguments.Contains("topmost")));
+                break;
             case "stubborn":
                 var stubborn = new Form { Text = "ShintView stubborn test" };
                 stubborn.FormClosing += (_, closing) => closing.Cancel = true;
                 Application.Run(stubborn);
                 break;
         }
+    }
+
+    private static Form FullScreen(bool isTopmost)
+    {
+        var clicks = 0;
+        var form = new Form
+        {
+            Text = "Clicks: 0",
+            BackColor = Color.FromArgb(40, 90, 60),
+            FormBorderStyle = FormBorderStyle.None,
+            StartPosition = FormStartPosition.Manual,
+            Bounds = Screen.PrimaryScreen!.Bounds,
+            TopMost = isTopmost,
+        };
+        form.MouseDown += (_, _) => form.Text = $"Clicks: {++clicks}";
+        return form;
     }
 }

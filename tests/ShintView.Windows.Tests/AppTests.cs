@@ -96,7 +96,7 @@ public sealed class AppTests(ITestOutputHelper output)
             first.Quit();
         }
 
-        using var app = new RunningApp(isFirstLaunch: false, "--background");
+        using var app = new RunningApp(isFirstLaunch: false, arguments: "--background");
         Thread.Sleep(4000);
         Assert.False(app.HasWindow);
         app.ChooseInTray("Open ShintView");

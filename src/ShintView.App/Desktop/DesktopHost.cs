@@ -9,6 +9,7 @@ using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.App.Views;
 using ShintView.Core.Alerts;
+using ShintView.Core.Measures;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
 using ShintView.Windows.Desktop;
@@ -29,10 +30,12 @@ public sealed class DesktopHost : IDisposable
 
     private readonly DispatcherTimer _saving;
     private readonly SystemMeter _meter = new();
+    private readonly SoundPlayer _sounds = new(LoadSound);
     private readonly Preferences _preferences;
     private readonly ShellViewModel _shell;
     private readonly PcWatcher _watcher;
     private readonly NotificationIcon _tray;
+    private readonly WidgetHost _widget;
     private MainWindow? _window;
 
     public DesktopHost(IClassicDesktopStyleApplicationLifetime lifetime, SingleInstance instance)
@@ -42,7 +45,7 @@ public sealed class DesktopHost : IDisposable
         Texts.Current.Use(loaded.Settings.Language);
         _preferences = new Preferences(loaded.Settings);
         _shell = new ShellViewModel(_preferences, new AppServices(
-            new ProgramCloser(_meter.Programs), new WindowsDisk(), new SoundPlayer(LoadSound), new ProgramIcons()));
+            new ProgramCloser(_meter.Programs), new WindowsDisk(), _sounds, new ProgramIcons()));
         _shell.Settings.WasRepaired = loaded.WasRepaired;
 
         _saving = new DispatcherTimer(SaveDelay, DispatcherPriority.Background, (_, _) => Save()) { IsEnabled = false };
@@ -54,9 +57,13 @@ public sealed class DesktopHost : IDisposable
         var widget = new WidgetViewModel(_preferences.Widget, _preferences.Thresholds);
         _tray = new NotificationIcon(BuildMenu);
         _tray.Opened += OpenWindow;
+        _widget = new WidgetHost(_preferences, widget);
+        _widget.Clicked += OpenWindow;
+        _tray.DesktopChanged += () => Dispatcher.UIThread.Post(_widget.Refresh);
         _watcher = new PcWatcher(_meter, _shell, widget);
         _watcher.Judged += (snapshot, verdict) =>
             _tray.SetTooltip($"ShintView\n{DiagnosisText.From(verdict.Main, snapshot).Title}");
+        _watcher.Alerted += Alert;
         _watcher.Start();
 
         instance.WhenStartedAgain(() => Dispatcher.UIThread.Post(OpenWindow));
@@ -69,6 +76,7 @@ public sealed class DesktopHost : IDisposable
     public void Dispose()
     {
         _watcher.Dispose();
+        _widget.Close();
         _tray.Dispose();
         _meter.Dispose();
         Save();
@@ -80,6 +88,16 @@ public sealed class DesktopHost : IDisposable
         using var copy = new MemoryStream();
         file.CopyTo(copy);
         return copy.ToArray();
+    }
+
+    private void Alert(Diagnosis diagnosis, SystemSnapshot snapshot)
+    {
+        _sounds.Play(_preferences.SoundOf(diagnosis.Level), _preferences.Volume);
+        if (diagnosis.Level == AlertLevel.Critical)
+        {
+            var text = DiagnosisText.From(diagnosis, snapshot);
+            _tray.Notify(text.Title, $"{text.Cause}\n{text.Advice}");
+        }
     }
 
     private void OnPreferenceChanged(string? name)
@@ -137,9 +155,26 @@ public sealed class DesktopHost : IDisposable
         _window.Activate();
     }
 
+    private void StayOnTopOrNot()
+    {
+        var staysOnTop = !_preferences.WidgetPlace.StaysOnTop;
+        _preferences.WidgetPlace = _preferences.WidgetPlace with { StaysOnTop = staysOnTop, PassesClicks = staysOnTop };
+    }
+
     private IReadOnlyList<TrayItem> BuildMenu() =>
     [
         new(Texts.Current["tray.open"], OpenWindow),
+        new(
+            Texts.Current["tray.widget"],
+            () => _preferences.ShowsWidget = !_preferences.ShowsWidget,
+            _preferences.ShowsWidget,
+            StartsGroup: true),
+        new(Texts.Current["tray.move"], _widget.LetTheUserMoveIt),
+        new(Texts.Current["tray.ontop"], StayOnTopOrNot, _preferences.WidgetPlace.StaysOnTop),
+        new(
+            Texts.Current["tray.clicks"],
+            () => _preferences.WidgetPlace = _preferences.WidgetPlace with { PassesClicks = !_preferences.WidgetPlace.PassesClicks },
+            _preferences.WidgetPlace.PassesClicks),
         new(Texts.Current["tray.quit"], () => _lifetime.Shutdown(), StartsGroup: true),
     ];
 }

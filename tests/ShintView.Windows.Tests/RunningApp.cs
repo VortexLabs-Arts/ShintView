@@ -4,6 +4,7 @@ using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Capturing;
 using FlaUI.Core.Definitions;
 using FlaUI.UIA3;
+using ShintView.Core.Settings;
 
 namespace ShintView.Windows.Tests;
 
@@ -14,13 +15,18 @@ public sealed partial class RunningApp : IDisposable
 
     private readonly UIA3Automation _automation = new();
 
-    public RunningApp(bool isFirstLaunch = true, params string[] arguments)
+    public RunningApp(bool isFirstLaunch = true, AppSettings? settings = null, params string[] arguments)
     {
         Assert.SkipUnless(
             Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true", "These tests replace the settings of ShintView.");
         if (isFirstLaunch && Directory.Exists(Places.Settings))
         {
             Directory.Delete(Places.Settings, recursive: true);
+        }
+
+        if (settings is not null)
+        {
+            Assert.True(new SettingsFile(Path.Combine(Places.Settings, "settings.json")).Save(settings));
         }
 
         Watch = Stopwatch.StartNew();
@@ -30,6 +36,16 @@ public sealed partial class RunningApp : IDisposable
     public Stopwatch Watch { get; }
 
     public Process Process { get; }
+
+    public static nint TrayWindow
+    {
+        get
+        {
+            var tray = FindWindowEx(0, 0, "ShintView.Tray", null);
+            Assert.NotEqual(0, tray);
+            return tray;
+        }
+    }
 
     public Window Window => WaitFor("the window", FindWindow);
 
@@ -87,8 +103,7 @@ public sealed partial class RunningApp : IDisposable
 
     public void ChooseInTray(string name)
     {
-        var tray = FindWindowEx(0, 0, "ShintView.Tray", null);
-        Assert.NotEqual(0, tray);
+        var tray = TrayWindow;
         PostMessage(tray, TrayMessage, (300 << 16) | 300, ContextMenu);
         var item = WaitFor($"menu {name}", () => _automation.GetDesktop()
             .FindFirstDescendant(condition => condition.Menu())?
