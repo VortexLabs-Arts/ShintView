@@ -1,0 +1,431 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using ShintView.App.Controls;
+using ShintView.App.ViewModels;
+using ShintView.App.Views;
+using ShintView.Core.Alerts;
+using ShintView.Core.Disk;
+using ShintView.Core.Measures;
+using ShintView.Core.Widgets;
+using ShintView.Tests.Samples;
+
+namespace ShintView.Tests.Screens;
+
+public sealed class InteractionTests
+{
+    [AvaloniaFact]
+    public void TheMenuOpensEveryPage()
+    {
+        using var scene = new Scene();
+        foreach (var item in scene.Shell.Navigation)
+        {
+            Click(scene, Find<ListBoxItem>(scene, row => Equals(row.DataContext, item)));
+            Assert.Same(item, scene.Shell.Current);
+        }
+    }
+
+    [AvaloniaFact]
+    public void TheLanguageChangesFromHomeWithoutRestarting()
+    {
+        using var scene = new Scene();
+        Assert.Contains("Settings", TextsOf(scene));
+        Click(scene, Find<ListBoxItem>(scene, item => item.Content as string == "Français" || TextIn(item, "Français")));
+        var texts = TextsOf(scene);
+        Assert.Contains("Réglages", texts);
+        Assert.Contains("Voir les programmes", texts);
+        Assert.DoesNotContain("Settings", texts);
+    }
+
+    [AvaloniaFact]
+    public void TheMainButtonLeadsToTheCause()
+    {
+        using var disk = new Scene(state: SamplePc.Watch);
+        Click(disk, Find<Button>(disk, button => button.Classes.Contains("primary")));
+        Assert.Same(disk.Shell.Disk, disk.Shell.Current.Page);
+
+        using var memory = new Scene(state: SamplePc.High);
+        Click(memory, Find<Button>(memory, button => button.Classes.Contains("primary")));
+        Assert.Same(memory.Shell.Programs, memory.Shell.Current.Page);
+    }
+
+    [AvaloniaFact]
+    public void TheFirstLaunchKeepsTheChoicesAndSkipKeepsNothing()
+    {
+        using var chosen = new Scene(isFirstLaunch: true);
+        var welcome = chosen.Shell.Welcome!;
+        Assert.False(welcome.StartsWithWindows);
+        welcome.NextCommand.Execute(null);
+        welcome.SelectedModel = welcome.Models[2];
+        welcome.NextCommand.Execute(null);
+        welcome.NextCommand.Execute(null);
+        Assert.Null(chosen.Shell.Welcome);
+        Assert.Equal(WidgetModel.Complete, chosen.Shell.Preferences.Widget.Model);
+        Assert.True(chosen.Shell.Preferences.LooksForUpdates);
+
+        using var skipped = new Scene(isFirstLaunch: true);
+        for (var step = 0; step < 3; step++)
+        {
+            skipped.Shell.Welcome!.SkipCommand.Execute(null);
+        }
+
+        Assert.Null(skipped.Shell.Welcome);
+        Assert.False(skipped.Shell.Preferences.LooksForUpdates);
+        Assert.False(skipped.Shell.Preferences.StartsWithWindows);
+    }
+
+    [AvaloniaFact]
+    public void AProgramIsClosedNicelyFirst()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Programs);
+        Click(scene, CloseButton(scene, "discord"));
+        Assert.Equal(["discord"], scene.Programs.Asked);
+        Assert.Empty(scene.Programs.Forced);
+        Assert.Null(scene.Shell.Dialog);
+    }
+
+    [AvaloniaFact]
+    public void ForcingNeedsAnAnswerAndEscapeMeansNo()
+    {
+        using var scene = new Scene();
+        scene.Programs.ClosesNicely = false;
+        scene.GoTo(scene.Shell.Programs);
+
+        Click(scene, CloseButton(scene, "discord"));
+        Assert.NotNull(scene.Shell.Dialog);
+        Press(scene, PhysicalKey.Escape);
+        Assert.Null(scene.Shell.Dialog);
+        Assert.Empty(scene.Programs.Forced);
+
+        Click(scene, CloseButton(scene, "discord"));
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal(["discord"], scene.Programs.Forced);
+    }
+
+    [AvaloniaFact]
+    public void VitalProgramsHaveNoCloseButton()
+    {
+        using var scene = new Scene();
+        var locked = scene.Shell.Programs.Rows.Where(row => row.IsLocked).ToArray();
+        Assert.Equal(["defender", "dwm", "explorer", "shintview"], locked.Select(row => row.Id).Order());
+        Assert.All(locked, row => Assert.False(row.CanClose));
+        Assert.All(locked, row => Assert.NotEmpty(row.LockReason));
+    }
+
+    [AvaloniaFact]
+    public void ProgramsAreSortedAndSearched()
+    {
+        using var scene = new Scene();
+        var programs = scene.Shell.Programs;
+        Assert.Equal("chrome", programs.Rows[0].Id);
+        programs.SortByCommand.Execute(ProgramSort.Disk);
+        Assert.Equal("steam", programs.Rows[0].Id);
+        programs.SortByCommand.Execute(ProgramSort.Name);
+        Assert.Equal("Antimalware Service Executable", programs.Rows[0].Name);
+        programs.SortByCommand.Execute(ProgramSort.Name);
+        Assert.Equal("Windows Explorer", programs.Rows[0].Name);
+        programs.Search = "SPOT";
+        Assert.Equal("spotify", Assert.Single(programs.Rows).Id);
+    }
+
+    [AvaloniaFact]
+    public void TheMapAndTheListShareTheirSelection()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        var map = Find<DiskMap>(scene, _ => true);
+        var videos = SampleDisk.Find(SampleDisk.Tree, "Users", "Camille", "Videos");
+
+        ClickAt(scene, map, map.Tiles.Single(tile => tile.Node == videos).Bounds);
+        Assert.Equal(videos, disk.Selected);
+        Assert.Equal(videos, disk.SelectedRow?.Node);
+
+        var windows = disk.Rows.Single(row => row.Name == "Windows");
+        Click(scene, Find<ListBoxItem>(scene, item => Equals(item.DataContext, windows)));
+        Assert.Equal(windows.Node, map.Selected);
+    }
+
+    [AvaloniaFact]
+    public void ADoubleClickEntersAFolderAndTheTrailComesBack()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        var map = Find<DiskMap>(scene, _ => true);
+        var videos = SampleDisk.Find(SampleDisk.Tree, "Users", "Camille", "Videos");
+        var tile = map.Tiles.Single(item => item.Node == videos).Bounds;
+        ClickAt(scene, map, tile);
+        ClickAt(scene, map, tile);
+        Assert.Equal(videos, disk.Folder);
+        Assert.Equal([@"C:\", "Users", "Camille", "Videos"], disk.Crumbs.Select(crumb => crumb.Name));
+
+        Press(scene, PhysicalKey.Backspace);
+        Assert.Equal(SampleDisk.Tree.Parent(videos), disk.Folder);
+        Click(scene, Find<Button>(scene, button => button.DataContext is Crumb { Node: DiskTree.Root }));
+        Assert.Equal(DiskTree.Root, disk.Folder);
+    }
+
+    [AvaloniaFact]
+    public void NothingGoesToTheRecycleBinWithoutAYes()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        disk.Selected = SampleDisk.Find(SampleDisk.Tree, "Users", "Camille", "Videos");
+        disk.RecycleCommand.Execute(null);
+        Assert.Equal(["Videos", "53.6\u00A0GB", @"C:\Users\Camille"], scene.Shell.Dialog!.Facts.Select(fact => fact.Value));
+        Scene.Settle();
+        Press(scene, PhysicalKey.Escape);
+        Assert.Empty(scene.Disk.Recycled);
+
+        disk.RecycleCommand.Execute(null);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal([@"C:\Users\Camille\Videos"], scene.Disk.Recycled);
+    }
+
+    [AvaloniaFact]
+    public void LockedFilesAreNeverOfferedForDeletion()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        disk.FilterIndex = (int)DiskFilter.Largest;
+        Assert.Equal(20, disk.Found.Count);
+        Assert.All(disk.Found, row => Assert.Equal(row.Location.StartsWith(@"C:\Users", StringComparison.Ordinal), row.CanRecycle));
+        disk.Selected = SampleDisk.Find(SampleDisk.Tree, "Windows");
+        Assert.True(disk.Selection!.IsLocked);
+    }
+
+    [AvaloniaFact]
+    public void ProtectedFoldersAreReadOnlyAfterAYes()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        Assert.True(scene.Shell.Disk.CanReadProtected);
+        scene.Shell.Disk.ReadProtectedCommand.Execute(null);
+        scene.Shell.Dialog!.CancelCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal([false], scene.Disk.Scans);
+
+        scene.Shell.Disk.ReadProtectedCommand.Execute(null);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal([false, true], scene.Disk.Scans);
+        Assert.False(scene.Shell.Disk.CanReadProtected);
+    }
+
+    [AvaloniaFact]
+    public void NoDiskIsAnalyzedByItselfAndStopWorks()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Disk);
+        Assert.Empty(scene.Disk.Scans);
+        scene.Disk.PendingScan = new TaskCompletionSource<DiskTree>();
+        scene.Shell.Disk.AnalyzeCommand.Execute(null);
+        Assert.True(scene.Shell.Disk.IsLoading);
+        scene.Shell.Disk.StopCommand.Execute(null);
+        Scene.Settle();
+        Assert.True(scene.Shell.Disk.IsEmpty);
+    }
+
+    [AvaloniaFact]
+    public void ADiskIsChosenAloneOnlyWhenThereIsOne()
+    {
+        using var one = new Scene();
+        Assert.NotNull(one.Shell.Disk.SelectedDrive);
+        using var two = new Scene(disk: new SampleDiskActions(SampleDisk.Main, new DiskDrive(@"D:\", "Photos", 1, 2)));
+        Assert.Null(two.Shell.Disk.SelectedDrive);
+        Assert.False(two.Shell.Disk.AnalyzeCommand.CanExecute(null));
+    }
+
+    [AvaloniaFact]
+    public void TheTenthAnalysisInAMinuteSuggestsTheLastResult()
+    {
+        using var scene = new Scene();
+        for (var scan = 1; scan <= 10; scan++)
+        {
+            Assert.False(scene.Shell.Disk.SuggestsLastResult);
+            scene.ScanDisk();
+        }
+
+        Assert.True(scene.Shell.Disk.SuggestsLastResult);
+        scene.Shell.Disk.UseLastResultCommand.Execute(null);
+        Assert.False(scene.Shell.Disk.SuggestsLastResult);
+        Assert.True(scene.Shell.Disk.IsReady);
+    }
+
+    [AvaloniaFact]
+    public void WidgetChangesAreSavedCancelledOrReset()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Widget);
+        var editor = scene.Shell.Widget;
+        Assert.False(editor.SaveCommand.CanExecute(null));
+
+        editor.Rounding = 0;
+        editor.CancelCommand.Execute(null);
+        Assert.Equal(WidgetStyle.Default.Rounding, editor.Rounding);
+
+        editor.Rounding = 4;
+        editor.SaveCommand.Execute(null);
+        Assert.Equal(4, scene.Shell.Preferences.Widget.Rounding);
+        Assert.False(editor.HasChanges);
+
+        editor.ResetCommand.Execute(null);
+        Assert.True(editor.HasChanges);
+        editor.SaveCommand.Execute(null);
+        Assert.Equal(WidgetStyle.Default.Rounding, scene.Shell.Preferences.Widget.Rounding);
+    }
+
+    [AvaloniaFact]
+    public void WidgetValuesAreMovedByDraggingOrWithTheArrows()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Widget);
+        var editor = scene.Shell.Widget;
+        var grip = Find<Border>(scene, border =>
+            border.Classes.Contains("grip") && border.DataContext is WidgetValueRow { Measure: Measure.Processor });
+        var start = Center(scene, grip);
+        scene.Window.MouseDown(start, MouseButton.Left);
+        scene.Window.MouseMove(start + new Vector(0, 85));
+        scene.Window.MouseUp(start + new Vector(0, 85), MouseButton.Left);
+        Scene.Settle();
+        Assert.Equal([Measure.Memory, Measure.Graphics, Measure.Processor, Measure.Disk], editor.Values.Select(row => row.Measure));
+
+        editor.MoveUpCommand.Execute(editor.Values[2]);
+        Assert.Equal([Measure.Memory, Measure.Processor, Measure.Graphics, Measure.Disk], editor.Draft.Values.Select(value => value.Measure));
+        Assert.Equal(["RAM", "CPU", "GPU", "Disk C:"], editor.Preview.Lines.Select(line => line.Measure.ShortName));
+    }
+
+    [AvaloniaFact]
+    public void UnreadableWidgetColorsAreReportedAndRepaired()
+    {
+        using var scene = new Scene();
+        var editor = scene.Shell.Widget;
+        editor.Background = WidgetEditorViewModel.Backgrounds[1];
+        Assert.False(editor.IsHardToRead);
+        editor.TextColor = WidgetEditorViewModel.TextColors[4];
+        Assert.True(editor.IsHardToRead);
+        editor.FixColorsCommand.Execute(null);
+        Assert.False(editor.IsHardToRead);
+    }
+
+    [AvaloniaFact]
+    public void ThresholdsStayInOrder()
+    {
+        using var scene = new Scene();
+        var memory = scene.Shell.Settings.Thresholds.Rows.Single(row => row.Measure == Measure.Memory);
+        memory.Watch = 99;
+        Assert.Equal(79, memory.Watch);
+        memory.Critical = 10;
+        Assert.Equal(81, memory.Critical);
+        Assert.Equal(79, scene.Shell.Preferences.Thresholds.Single(value => value.Measure == Measure.Memory).Watch!.Percent);
+    }
+
+    [AvaloniaFact]
+    public void ASoundIsPlayedAtTheChosenVolume()
+    {
+        using var scene = new Scene();
+        var settings = scene.Shell.Settings;
+        scene.Shell.Preferences.Volume = 25;
+        settings.PlayCommand.Execute(settings.CriticalSound);
+        settings.PlayCommand.Execute(settings.SoundChoices.Single(choice => choice.Value == AlertSound.None));
+        Assert.Equal([(AlertSound.LowTwice, 0.25)], scene.Sounds.Played);
+    }
+
+    [AvaloniaFact]
+    public void HistoryZoomsAndMovesInsideTheLastHour()
+    {
+        using var scene = new Scene();
+        scene.Shell.Home.ToggleDetailsCommand.Execute(null);
+        var history = scene.Shell.Home.History;
+        Assert.False(history.EarlierCommand.CanExecute(null));
+        history.ZoomIndex = 2;
+        Assert.False(history.LaterCommand.CanExecute(null));
+        history.EarlierCommand.Execute(null);
+        Assert.Equal("3:41:00\u202FPM", history.End);
+        history.LaterCommand.Execute(null);
+        Assert.Equal("Now", history.End);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void EveryPageIsReachableWithTheKeyboard(int page)
+    {
+        using var scene = new Scene();
+        scene.Shell.Current = scene.Shell.Navigation[page];
+        Scene.Settle();
+        if (page == 2)
+        {
+            scene.ScanDisk();
+        }
+
+        var expected = scene.Window.GetVisualDescendants().OfType<Button>()
+            .Where(button => button is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true })
+            .Where(button => button.FindAncestorOfType<ListBoxItem>() is null && button.FindAncestorOfType<ScrollBar>() is null)
+            .Where(button => button.TemplatedParent is null)
+            .ToHashSet();
+        var reached = new HashSet<object>();
+        for (var step = 0; step < 80; step++)
+        {
+            Press(scene, PhysicalKey.Tab);
+            if (scene.Window.FocusManager?.GetFocusedElement() is { } focused && !reached.Add(focused) && step > 60)
+            {
+                break;
+            }
+        }
+
+        Assert.NotEmpty(reached);
+        Assert.All(expected, button => Assert.Contains(button, reached));
+    }
+
+    private static Button CloseButton(Scene scene, string program) => Find<Button>(scene, button =>
+        button.DataContext is ProgramRow { CanClose: true } row && row.Id == program && button.Content as string == "Close");
+
+    private static T Find<T>(Scene scene, Func<T, bool> matches)
+        where T : Control =>
+        scene.Window.GetVisualDescendants().OfType<T>().First(control => control.IsEffectivelyVisible && matches(control));
+
+    private static bool TextIn(Control control, string text) =>
+        control.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == text);
+
+    private static HashSet<string?> TextsOf(Scene scene) =>
+    [
+        .. scene.Window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text),
+    ];
+
+    private static Point Center(Scene scene, Control control) =>
+        control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), scene.Window)!.Value;
+
+    private static void Click(Scene scene, Control control) => ClickPoint(scene, Center(scene, control));
+
+    private static void ClickAt(Scene scene, Control control, TileBounds bounds) => ClickPoint(
+        scene,
+        control.TranslatePoint(new Point(bounds.X + (bounds.Width / 2), bounds.Y + (bounds.Height / 2)), scene.Window)!.Value);
+
+    private static void ClickPoint(Scene scene, Point point)
+    {
+        scene.Window.MouseDown(point, MouseButton.Left);
+        scene.Window.MouseUp(point, MouseButton.Left);
+        Scene.Settle();
+    }
+
+    private static void Press(Scene scene, PhysicalKey key)
+    {
+        scene.Window.KeyPressQwerty(key, RawInputModifiers.None);
+        scene.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        Scene.Settle();
+    }
+}

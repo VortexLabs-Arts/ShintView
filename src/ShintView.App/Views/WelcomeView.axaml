@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
+             xmlns:v="using:ShintView.App.Views"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.WelcomeView"
+             x:DataType="vm:WelcomeViewModel">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="32,44,32,32" MaxWidth="960">
+    <Grid ColumnDefinitions="Auto,*,Auto">
+      <c:Logo Width="24" Height="24" />
+      <TextBlock Grid.Column="1" Classes="heading" Margin="12,0" Text="ShintView" />
+      <TextBlock Grid.Column="2" Classes="soft" Text="{Binding StepText}" />
+    </Grid>
+
+    <ScrollViewer Grid.Row="1">
+      <Panel Margin="0,32" VerticalAlignment="Center">
+        <StackPanel Width="480" IsVisible="{Binding IsLanguageStep}" Spacing="8">
+          <TextBlock Classes="display" Text="{t:Tr welcome.language.title}" />
+          <TextBlock Classes="lead soft" Text="{t:Tr welcome.language.text}" />
+          <RadioButton Margin="0,24,0,0"
+                       Content="{t:Tr language.english}"
+                       GroupName="Language"
+                       IsChecked="{Binding IsEnglish}" />
+          <RadioButton Content="{t:Tr language.french}" GroupName="Language" IsChecked="{Binding IsFrench}" />
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding IsWidgetStep}" Spacing="8">
+          <TextBlock Classes="display" Text="{t:Tr welcome.widget.title}" />
+          <TextBlock Classes="lead soft" Text="{t:Tr welcome.widget.text}" />
+          <ListBox Name="Models"
+                   Margin="0,24,0,0"
+                   AutomationProperties.Name="{t:Tr widget.model}"
+                   ItemsSource="{Binding Models}"
+                   SelectedItem="{Binding SelectedModel}">
+            <ListBox.Styles>
+              <Style Selector="ListBox#Models ListBoxItem">
+                <Setter Property="Background" Value="{DynamicResource Hover}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="12" />
+                <Setter Property="Margin" Value="0,0,12,0" />
+                <Setter Property="VerticalContentAlignment" Value="Stretch" />
+              </Style>
+              <Style Selector="ListBox#Models ListBoxItem:selected">
+                <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+              </Style>
+            </ListBox.Styles>
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Rows="1" Margin="0,0,-12,0" /></ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:WidgetModelChoice">
+                <DockPanel Height="248">
+                  <TextBlock DockPanel.Dock="Bottom"
+                             Classes="strong"
+                             Margin="4,12,0,0"
+                             Text="{Binding Name.Value}" />
+                  <Viewbox StretchDirection="DownOnly">
+                    <v:WidgetView DataContext="{Binding Preview}" IsHitTestVisible="False" />
+                  </Viewbox>
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <CheckBox Margin="0,16,0,0" Content="{t:Tr settings.startup}" IsChecked="{Binding StartsWithWindows}" />
+        </StackPanel>
+
+        <StackPanel Width="560" IsVisible="{Binding IsUpdateStep}" Spacing="8">
+          <TextBlock Classes="display" Text="{t:Tr welcome.updates.title}" />
+          <TextBlock Classes="lead soft" Text="{t:Tr welcome.updates.text}" />
+          <RadioButton Margin="0,24,0,0"
+                       Content="{t:Tr welcome.updates.yes}"
+                       GroupName="Updates"
+                       IsChecked="{Binding LooksForUpdates}" />
+          <RadioButton Content="{t:Tr welcome.updates.no}" GroupName="Updates" IsChecked="{Binding StaysOffline}" />
+        </StackPanel>
+      </Panel>
+    </ScrollViewer>
+
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto">
+      <Button Classes="quiet" Command="{Binding BackCommand}" Content="{t:Tr welcome.back}" IsVisible="{Binding CanGoBack}" />
+      <Button Grid.Column="2" Classes="quiet" Command="{Binding SkipCommand}" Content="{t:Tr welcome.skip}" />
+      <Button Grid.Column="3"
+              Classes="primary"
+              Margin="8,0,0,0"
+              MinWidth="112"
+              Command="{Binding NextCommand}"
+              Content="{Binding NextText}"
+              IsDefault="True" />
+    </Grid>
+  </Grid>
+</UserControl>

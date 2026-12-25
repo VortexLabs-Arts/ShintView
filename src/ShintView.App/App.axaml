@@ -1,0 +1,24 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ShintView.App.App"
+             RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="/Theme/Palette.axaml" />
+        <ResourceInclude Source="/Theme/Icons.axaml" />
+        <ResourceInclude Source="/Theme/Controls.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <FontFamily x:Key="InterFont">avares://ShintView.App/Assets/Fonts#Inter</FontFamily>
+      <FontFamily x:Key="ContentControlThemeFontFamily">avares://ShintView.App/Assets/Fonts#Inter</FontFamily>
+      <x:Double x:Key="FontSizeNormal">14</x:Double>
+      <x:Double x:Key="FontSizeSmall">12</x:Double>
+      <x:Double x:Key="ScrollBarThickness">12</x:Double>
+      <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <SimpleTheme />
+    <StyleInclude Source="/Theme/Styles.axaml" />
+  </Application.Styles>
+</Application>

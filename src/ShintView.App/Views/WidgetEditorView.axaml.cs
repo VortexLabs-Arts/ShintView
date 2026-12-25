@@ -1,0 +1,82 @@
+using System.ComponentModel;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.VisualTree;
+using ShintView.App.ViewModels;
+using ShintView.Core.Widgets;
+
+namespace ShintView.App.Views;
+
+public sealed partial class WidgetEditorView : UserControl
+{
+    private WidgetEditorViewModel? _editor;
+    private WidgetValueRow? _dragged;
+
+    public WidgetEditorView()
+    {
+        InitializeComponent();
+        Values.PointerPressed += OnPressed;
+        Values.PointerMoved += OnMoved;
+        Values.PointerReleased += (_, _) => _dragged = null;
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        _editor?.PropertyChanged -= OnEditorChanged;
+        _editor = DataContext as WidgetEditorViewModel;
+        _editor?.PropertyChanged += OnEditorChanged;
+        PlacePreview();
+    }
+
+    private void OnEditorChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(WidgetEditorViewModel.Draft))
+        {
+            PlacePreview();
+        }
+    }
+
+    private void PlacePreview()
+    {
+        if (_editor?.Draft.Corner is not { } corner)
+        {
+            return;
+        }
+
+        PreviewBox.HorizontalAlignment = corner is WidgetCorner.TopLeft or WidgetCorner.BottomLeft
+            ? HorizontalAlignment.Left
+            : HorizontalAlignment.Right;
+        PreviewBox.VerticalAlignment = corner is WidgetCorner.TopLeft or WidgetCorner.TopRight
+            ? VerticalAlignment.Top
+            : VerticalAlignment.Bottom;
+    }
+
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
+    {
+        var grip = (e.Source as Visual)?.FindAncestorOfType<Border>(includeSelf: true);
+        if (grip?.Classes.Contains("grip") == true && grip.DataContext is WidgetValueRow row)
+        {
+            _dragged = row;
+            e.Pointer.Capture(Values);
+            e.Handled = true;
+        }
+    }
+
+    private void OnMoved(object? sender, PointerEventArgs e)
+    {
+        if (_dragged is not { } row || _editor is not { } editor || Values.Bounds.Height <= 0)
+        {
+            return;
+        }
+
+        var rowHeight = Values.Bounds.Height / editor.Values.Count;
+        var position = Math.Clamp((int)(e.GetPosition(Values).Y / rowHeight), 0, editor.Values.Count - 1);
+        if (editor.Values[position] != row)
+        {
+            editor.Move(row, position);
+        }
+    }
+}

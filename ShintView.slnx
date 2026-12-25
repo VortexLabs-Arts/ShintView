@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ShintView.App/ShintView.App.csproj" />
+    <Project Path="src/ShintView.Core/ShintView.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ShintView.Tests/ShintView.Tests.csproj" />
+  </Folder>
+</Solution>
