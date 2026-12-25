@@ -1,11 +1,34 @@
 using System.Diagnostics;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
+using ShintView.Core.Settings;
 
 namespace ShintView.Windows.Tests;
 
 public sealed class AppTests(ITestOutputHelper output)
 {
+    [Fact]
+    public void TheOpenWindowStaysLight()
+    {
+        using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, Language = "en" });
+        app.Find("What uses your PC the most");
+        foreach (var page in new[] { "Home", "Programs" })
+        {
+            app.Click(page);
+            Thread.Sleep(TimeSpan.FromSeconds(10));
+            app.Process.Refresh();
+            var before = app.Process.TotalProcessorTime;
+            var watch = Stopwatch.StartNew();
+            Thread.Sleep(TimeSpan.FromSeconds(30));
+            app.Process.Refresh();
+            var share = 100 * (app.Process.TotalProcessorTime - before) / watch.Elapsed / Environment.ProcessorCount;
+            output.WriteLine($"{page} open: {share:0.0} % of the processor over 30 s");
+            Assert.InRange(share, 0, 5);
+        }
+
+        app.Quit();
+    }
+
     [Fact]
     public void TheRealAppOpensShowsThisPcAndStaysNearTheClock()
     {

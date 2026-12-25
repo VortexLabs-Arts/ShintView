@@ -74,10 +74,13 @@ public sealed class InstallerTests(ITestOutputHelper output)
             var command = (string)Registry.CurrentUser.OpenSubKey(UninstallKey)!.GetValue("QuietUninstallString")!;
             output.WriteLine($"Removed by {command}");
             var (file, arguments) = InstalledPrograms.Split(command)!.Value;
-            Run(file, arguments.Split(' '));
+            using var removal = Process.Start(new ProcessStartInfo(file, arguments) { UseShellExecute = true })!;
+            Assert.True(removal.WaitForExit(TimeSpan.FromMinutes(1)), "The removal never ended");
+            Assert.Equal(0, removal.ExitCode);
         }
 
         RunningApp.WaitFor("the end of the removal", () => Directory.Exists(Installed) ? null : "removed", seconds: 30);
+        output.WriteLine("Nothing left in " + Installed);
         RunningApp.Capture("4 desinstallee");
         Assert.Empty(Traces().Except(before));
     }
