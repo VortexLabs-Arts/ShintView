@@ -23,6 +23,11 @@ public sealed record WidgetLine(
     public bool HasRing => Measure.IsAvailable && Display == WidgetDisplay.Ring;
 }
 
+public sealed record WidgetReading(IReadOnlyList<WidgetLine> Lines, AlertLevel Level, string Title, string Greediest)
+{
+    public WidgetLine? Of(Measure measure) => Lines.FirstOrDefault(line => line.Measure.Measure == measure);
+}
+
 public sealed class WidgetLineSlot(string key, WidgetLine line) : Slot<WidgetLine>(key, line);
 
 public sealed partial class WidgetViewModel : ObservableObject
@@ -44,7 +49,7 @@ public sealed partial class WidgetViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(
-        nameof(IsMini), nameof(IsNormal), nameof(IsNormalWithRings), nameof(IsComplete), nameof(IsNumbers), nameof(Direction))]
+        nameof(IsMini), nameof(IsNormal), nameof(IsNormalWithRings), nameof(IsComplete), nameof(IsNumbers), nameof(IsCreated), nameof(Direction))]
     public partial WidgetStyle Style { get; set; }
 
     [ObservableProperty]
@@ -64,6 +69,9 @@ public sealed partial class WidgetViewModel : ObservableObject
     public partial string GreediestText { get; private set; } = "";
 
     [ObservableProperty]
+    public partial WidgetReading? Reading { get; private set; }
+
+    [ObservableProperty]
     public partial bool HasLines { get; private set; }
 
     public bool IsMini => Style.Model == WidgetModel.Mini;
@@ -75,6 +83,8 @@ public sealed partial class WidgetViewModel : ObservableObject
     public bool IsComplete => Style.Model == WidgetModel.Complete;
 
     public bool IsNumbers => Style.Model == WidgetModel.Numbers;
+
+    public bool IsCreated => Style.Model == WidgetModel.Created;
 
     public Orientation Direction => Style.IsColumn ? Orientation.Vertical : Orientation.Horizontal;
 
@@ -99,26 +109,40 @@ public sealed partial class WidgetViewModel : ObservableObject
             return;
         }
 
+        GreediestText = _greediest is { } program
+            ? Texts.Current.Format("widget.greediest", ("program", program.Name))
+            : "";
+        if (IsCreated)
+        {
+            Reading = new WidgetReading(
+                [.. Enum.GetValues<Measure>().Select(measure => Describe(measure, snapshot))],
+                _verdict.Main.Level,
+                Texts.Current[$"diagnosis.{_verdict.Main.Message}.short"],
+                GreediestText);
+            Slots.Clear();
+            HasLines = true;
+            return;
+        }
+
         Slots.Update(
             [.. Style.Values.Where(value => value.IsShown).Select(value => ($"{value.Measure}", Describe(value.Measure, snapshot)))],
             (key, line) => new WidgetLineSlot(key, line));
         HasLines = Slots.Count > 0;
         Level = _verdict.Main.Level == AlertLevel.Watch ? AlertLevel.Calm : _verdict.Main.Level;
         Title = Texts.Current[Level == AlertLevel.Calm ? "widget.calm" : $"diagnosis.{_verdict.Main.Message}.short"];
-        GreediestText = _greediest is { } program
-            ? Texts.Current.Format("widget.greediest", ("program", program.Name))
-            : "";
     }
 
     private WidgetLine Describe(Measure measure, SystemSnapshot snapshot)
     {
         var value = MeasureViewModel.From(measure, snapshot, _verdict);
-        if (!IsNumbers && value.Level == AlertLevel.Watch)
+        if (!IsNumbers && !IsCreated && value.Level == AlertLevel.Watch)
         {
             value = value with { Level = AlertLevel.Calm };
         }
 
-        var hasCurve = IsComplete && Style.Display == WidgetDisplay.Bar && value.IsAvailable && measure != Measure.Disk;
+        var hasCurve = value.IsAvailable && (IsCreated
+            ? Style.Design!.Blocks.Any(block => block.Kind == BlockKind.Curve && block.Measure == measure)
+            : IsComplete && Style.Display == WidgetDisplay.Bar && measure != Measure.Disk);
         return new WidgetLine(
             value,
             value.IsAvailable ? value.Value : NoValue,

@@ -8,12 +8,19 @@ public static class Contrast
 
     public static double Ratio(string first, string second) => Ratio(Luminance(Parse(first)), Luminance(Parse(second)));
 
-    public static double WorstRatioThrough(string text, params ReadOnlySpan<(string Color, double Opacity)> layers)
+    public static double WorstRatioThrough(string text, params ReadOnlySpan<(string Color, double Opacity)> layers) =>
+        WorstRatioThrough(text, 1, layers);
+
+    public static double WorstRatioThrough(string text, double opacity, params ReadOnlySpan<(string Color, double Opacity)> layers)
     {
-        var darkest = Luminance(Cover((byte.MinValue, byte.MinValue, byte.MinValue), layers));
-        var lightest = Luminance(Cover((byte.MaxValue, byte.MaxValue, byte.MaxValue), layers));
+        var dark = Cover((byte.MinValue, byte.MinValue, byte.MinValue), layers);
+        var light = Cover((byte.MaxValue, byte.MaxValue, byte.MaxValue), layers);
         var letters = Luminance(Parse(text));
-        return letters >= darkest && letters <= lightest ? 1 : Math.Min(Ratio(letters, darkest), Ratio(letters, lightest));
+        return letters >= Luminance(dark) && letters <= Luminance(light)
+            ? 1
+            : Math.Min(RatioOver(dark), RatioOver(light));
+
+        double RatioOver((byte Red, byte Green, byte Blue) behind) => Ratio(Luminance(Cover(behind, [(text, opacity)])), Luminance(behind));
     }
 
     private static (byte Red, byte Green, byte Blue) Cover(

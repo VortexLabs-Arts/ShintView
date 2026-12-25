@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
+using ShintView.Core.Alerts;
 using ShintView.Core.Design;
 using ShintView.Core.Widgets;
 
@@ -52,11 +53,47 @@ public static class WidgetColors
     public static string OutlineOf(string letters) => new[] { Named("Ground", ThemeVariant.Dark), Named("Card", ThemeVariant.Light) }
         .MaxBy(outline => Contrast.Ratio(letters, outline))!;
 
-    public static bool AreReadable(WidgetStyle style) => style.Model == WidgetModel.Numbers
-        ? Contrast.Ratio(NumbersOf(style), OutlineOf(NumbersOf(style))) >= Contrast.Minimum
-        : Themes.All(theme => WorstRatio(style, theme) >= Contrast.Minimum);
+    public static bool AreReadable(WidgetStyle style) => style.Model switch
+    {
+        WidgetModel.Numbers => Contrast.Ratio(NumbersOf(style), OutlineOf(NumbersOf(style))) >= Contrast.Minimum,
+        WidgetModel.Created => HardToRead(style).Count == 0,
+        _ => Themes.All(theme => WorstRatio(style, theme) >= Contrast.Minimum),
+    };
+
+    public static IReadOnlyList<WidgetBlock> HardToRead(WidgetStyle style) =>
+    [
+        .. style.Design!.Blocks.Where(block => block.HasLetters && Themes.Any(theme =>
+            RatioOf(style, block, block.Color ?? Named("Ink", ThemeOf(style, theme)), theme) < Contrast.Minimum)),
+    ];
+
+    public static bool CanWriteIn(WidgetStyle style, WidgetBlock block, AlertLevel level, ThemeVariant theme) =>
+        RatioOf(style, block, Named($"State.{level}", theme), theme) >= Contrast.Minimum;
 
     public static bool IsNeutral(WidgetStyle style) => style is { Background: null, Text: null, Opacity: 1 };
+
+    private static double RatioOf(WidgetStyle style, WidgetBlock block, string letters, ThemeVariant theme)
+    {
+        List<(string, double)> layers = [(BackgroundOf(style, theme), style.Opacity)];
+        if (style.Pattern != WidgetPattern.Plain)
+        {
+            layers.Add((PatternOf(style, theme), style.PatternStrength));
+        }
+
+        foreach (var below in style.Design!.Blocks.TakeWhile(other => other.Id != block.Id))
+        {
+            var isBehind = below.Area.Contains(block.Area.X + (block.Area.Width / 2), block.Area.Y + (block.Area.Height / 2));
+            if (isBehind && below.Kind == BlockKind.Picture)
+            {
+                layers.Clear();
+            }
+            else if (isBehind && below.Kind == BlockKind.Shape)
+            {
+                layers.Add((below.Color ?? Named("Ink", ThemeOf(style, theme)), below.Opacity));
+            }
+        }
+
+        return Contrast.WorstRatioThrough(letters, block.Opacity, [.. layers]);
+    }
 
     private static double WorstRatio(WidgetStyle style, ThemeVariant theme)
     {

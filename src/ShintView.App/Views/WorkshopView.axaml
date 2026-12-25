@@ -1,0 +1,373 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
+             xmlns:v="using:ShintView.App.Views"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.WorkshopView"
+             x:DataType="vm:WorkshopViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.tile">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="12" />
+    </Style>
+    <Style Selector="Button.tool">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Height" Value="56" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    </Style>
+    <Style Selector="Button.icon.big">
+      <Setter Property="Width" Value="40" />
+      <Setter Property="MinHeight" Value="40" />
+    </Style>
+    <Style Selector="StackPanel.field">
+      <Setter Property="Spacing" Value="8" />
+      <Setter Property="Margin" Value="0,0,0,16" />
+    </Style>
+    <Style Selector="ListBox.rows ListBoxItem">
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="MinHeight" Value="40" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <Grid Margin="32,44,32,24" MaxWidth="1120" RowDefinitions="Auto,*" IsVisible="{Binding !IsEditing}">
+      <Grid Margin="0,0,0,24" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+        <Button Classes="link" Margin="0,0,0,8" Command="{Binding LeaveCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Back}" />
+            <TextBlock Text="{t:Tr workshop.back}" />
+          </StackPanel>
+        </Button>
+        <StackPanel Grid.Row="1" Spacing="4">
+          <TextBlock Classes="display" Text="{t:Tr workshop.start.title}" />
+          <TextBlock Classes="lead soft" Text="{t:Tr workshop.start.text}" />
+        </StackPanel>
+        <StackPanel Grid.Row="1" Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Top" Orientation="Horizontal" Spacing="8">
+          <Button Name="OpenFile" Classes="quiet">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Import}" />
+              <TextBlock Text="{t:Tr workshop.import}" />
+            </StackPanel>
+          </Button>
+          <Button Classes="primary" Command="{Binding ContinueCommand}" Content="{t:Tr workshop.continue}" IsVisible="{Binding HasWorkInProgress}" />
+        </StackPanel>
+      </Grid>
+      <ScrollViewer Grid.Row="1">
+        <StackPanel>
+          <TextBlock Classes="body" Margin="0,0,0,16" AutomationProperties.LiveSetting="Polite" Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <ItemsControl ItemsSource="{Binding Templates}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Columns="3" ColumnSpacing="12" RowSpacing="12" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:WidgetTemplate">
+                <Button Classes="tile"
+                        AutomationProperties.Name="{Binding Name.Value}"
+                        Command="{Binding $parent[v:WorkshopView].((vm:WorkshopViewModel)DataContext).ChooseCommand}"
+                        CommandParameter="{Binding}">
+                  <Grid RowDefinitions="152,Auto,Auto">
+                    <Border Background="{DynamicResource Hover}" CornerRadius="6">
+                      <Viewbox Margin="16" StretchDirection="DownOnly">
+                        <v:WidgetView DataContext="{Binding Preview}" IsHitTestVisible="False" />
+                      </Viewbox>
+                    </Border>
+                    <TextBlock Grid.Row="1" Classes="strong" Margin="4,12,4,0" Text="{Binding Name.Value}" />
+                    <TextBlock Grid.Row="2" Classes="small soft" Margin="4,4,4,0" Text="{Binding Help.Value}" TextWrapping="Wrap" />
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Margin="0,20,0,0" Command="{Binding StartEmptyCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Plus}" />
+              <TextBlock Text="{t:Tr workshop.empty}" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+
+    <Grid Margin="0,32,0,0" ColumnDefinitions="208,*,328" RowDefinitions="Auto,*" IsVisible="{Binding IsEditing}">
+      <Border Grid.ColumnSpan="3" Padding="16,4,16,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto">
+          <Button Classes="quiet" Command="{Binding LeaveCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Back}" />
+              <TextBlock Text="{t:Tr workshop.back}" />
+            </StackPanel>
+          </Button>
+          <Button Grid.Column="1" Classes="icon big" Margin="12,0,0,0" AutomationProperties.Name="{t:Tr workshop.undo}" ToolTip.Tip="{t:Tr workshop.undo}" Command="{Binding UndoCommand}">
+            <c:LineIcon Data="{StaticResource Icon.StepBack}" />
+          </Button>
+          <Button Grid.Column="2" Classes="icon big" AutomationProperties.Name="{t:Tr workshop.redo}" ToolTip.Tip="{t:Tr workshop.redo}" Command="{Binding RedoCommand}">
+            <c:LineIcon Data="{StaticResource Icon.StepForward}" />
+          </Button>
+          <TextBlock Grid.Column="3" Classes="small soft" Margin="12,0" Text="{t:Tr workshop.saved}" />
+          <Button Name="SaveFile" Grid.Column="5" Classes="quiet">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Export}" />
+              <TextBlock Text="{t:Tr workshop.export}" />
+            </StackPanel>
+          </Button>
+          <Button Grid.Column="6" Classes="primary" Margin="8,0,0,0" Command="{Binding UseCommand}" Content="{t:Tr workshop.use}" />
+        </Grid>
+      </Border>
+
+      <Border Grid.Row="1" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+        <Grid Margin="16,16,8,16" RowDefinitions="Auto,Auto,Auto,*,Auto">
+          <TextBlock Classes="heading" Margin="0,0,0,12" Text="{t:Tr workshop.add}" />
+          <ItemsControl Name="Tools" Grid.Row="1" ItemsSource="{Binding Tools}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Columns="2" Margin="0,0,8,0" ColumnSpacing="8" RowSpacing="8" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:BlockTool">
+                <Button Classes="tool"
+                        AutomationProperties.Name="{Binding Name.Value}"
+                        Command="{Binding $parent[v:WorkshopView].((vm:WorkshopViewModel)DataContext).AddBlockCommand}"
+                        CommandParameter="{Binding}">
+                  <StackPanel Spacing="4">
+                    <c:LineIcon Data="{Binding Icon, Converter={x:Static t:Converters.Icon}}" />
+                    <TextBlock Classes="small" HorizontalAlignment="Center" Text="{Binding Name.Value}" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Grid Grid.Row="2" Margin="0,24,8,8" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="heading" Text="{t:Tr workshop.layers}" />
+            <TextBlock Grid.Column="1" Classes="small soft" Text="{Binding CountText}" />
+          </Grid>
+          <ListBox Grid.Row="3" Classes="rows" AutomationProperties.Name="{t:Tr workshop.layers}" ItemsSource="{Binding Layers}" SelectedItem="{Binding SelectedLayer}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:LayerRow">
+                <Grid ColumnDefinitions="Auto,*">
+                  <c:LineIcon Width="16" Height="16" Data="{Binding Icon, Converter={x:Static t:Converters.Icon}}" Foreground="{DynamicResource InkSoft}" />
+                  <TextBlock Grid.Column="1" Classes="small trim" Margin="8,0,0,0" Text="{Binding Name}" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <StackPanel Grid.Row="4" Margin="0,8,0,0" Orientation="Horizontal">
+            <Button Classes="icon big" AutomationProperties.Name="{t:Tr workshop.forward}" ToolTip.Tip="{t:Tr workshop.forward}" Command="{Binding BringForwardCommand}">
+              <c:LineIcon Data="{StaticResource Icon.Up}" />
+            </Button>
+            <Button Classes="icon big" AutomationProperties.Name="{t:Tr workshop.backward}" ToolTip.Tip="{t:Tr workshop.backward}" Command="{Binding SendBackCommand}">
+              <c:LineIcon Data="{StaticResource Icon.Down}" />
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Grid Grid.Row="1" Grid.Column="1" Margin="16" RowDefinitions="Auto,*,Auto">
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <ListBox Name="States" Classes="segments" AutomationProperties.Name="{t:Tr workshop.states}" SelectedIndex="{Binding ExampleIndex}">
+            <ListBoxItem AutomationProperties.Name="{t:Tr level.calm}"><StackPanel Orientation="Horizontal" Spacing="6"><c:StateIcon Width="16" Height="16" Level="Calm" /><TextBlock Classes="small" Text="{t:Tr level.calm}" /></StackPanel></ListBoxItem>
+            <ListBoxItem AutomationProperties.Name="{t:Tr level.watch}"><StackPanel Orientation="Horizontal" Spacing="6"><c:StateIcon Width="16" Height="16" Level="Watch" /><TextBlock Classes="small" Text="{t:Tr level.watch}" /></StackPanel></ListBoxItem>
+            <ListBoxItem AutomationProperties.Name="{t:Tr level.high}"><StackPanel Orientation="Horizontal" Spacing="6"><c:StateIcon Width="16" Height="16" Level="High" /><TextBlock Classes="small" Text="{t:Tr level.high}" /></StackPanel></ListBoxItem>
+            <ListBoxItem AutomationProperties.Name="{t:Tr level.critical}"><StackPanel Orientation="Horizontal" Spacing="6"><c:StateIcon Width="16" Height="16" Level="Critical" /><TextBlock Classes="small" Text="{t:Tr level.critical}" /></StackPanel></ListBoxItem>
+          </ListBox>
+          <ListBox Classes="segments" AutomationProperties.Name="{t:Tr widget.backdrop}" SelectedIndex="{Binding BackdropIndex}">
+            <ListBoxItem><TextBlock Classes="small" Text="{t:Tr widget.backdrop.light}" /></ListBoxItem>
+            <ListBoxItem><TextBlock Classes="small" Text="{t:Tr widget.backdrop.dark}" /></ListBoxItem>
+            <ListBoxItem><TextBlock Classes="small" Text="{t:Tr widget.backdrop.image}" /></ListBoxItem>
+          </ListBox>
+          <CheckBox Content="{t:Tr workshop.grid}" IsChecked="{Binding ShowsGrid}" />
+        </WrapPanel>
+
+        <Border Name="Desk" Grid.Row="1" Margin="0,12" BorderBrush="{DynamicResource Line}" BorderThickness="1" ClipToBounds="True" CornerRadius="8">
+          <Panel>
+            <LayoutTransformControl Name="Zoom" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+              <v:WidgetView DataContext="{Binding Preview}" />
+            </LayoutTransformControl>
+            <v:WorkshopBoard Name="Board" AutomationProperties.Name="{t:Tr workshop.board}" />
+          </Panel>
+        </Border>
+
+        <Panel Grid.Row="2" MinHeight="40">
+          <Panel IsVisible="{Binding !IsHardToRead}">
+            <TextBlock Classes="body" Text="{t:Tr workshop.hint.empty}" IsVisible="{Binding !HasBlocks}" />
+            <TextBlock Classes="body soft" Text="{t:Tr workshop.hint}" IsVisible="{Binding HasBlocks}" />
+          </Panel>
+          <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding IsHardToRead}">
+            <c:StateIcon Level="Watch" />
+            <TextBlock Grid.Column="1" Classes="body" Margin="8,0" Text="{t:Tr workshop.hard}" />
+            <Button Grid.Column="2" Command="{Binding FixColorsCommand}" Content="{t:Tr workshop.hard.fix}" />
+          </Grid>
+        </Panel>
+      </Grid>
+
+      <Border Grid.Row="1" Grid.Column="2" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
+        <Panel>
+          <ScrollViewer IsVisible="{Binding !HasSelection}">
+            <StackPanel Margin="16" DataContext="{Binding Frame}">
+              <TextBlock Classes="heading" Margin="0,0,0,4" Text="{t:Tr workshop.frame}" />
+              <TextBlock Classes="body soft" Margin="0,0,0,16" Text="{t:Tr workshop.frame.help}" />
+              <StackPanel Classes="field">
+                <TextBlock Text="{t:Tr widget.background}" />
+                <v:ColorSettingView Margin="-6,0" AutomationProperties.Name="{t:Tr widget.background}" DataContext="{Binding Background}" />
+              </StackPanel>
+              <Grid Margin="0,0,0,16" ColumnDefinitions="*,12,*" RowDefinitions="Auto,8,Auto">
+                <TextBlock Text="{t:Tr block.width}" />
+                <NumericUpDown Grid.Row="2" Width="NaN" AutomationProperties.Name="{t:Tr block.width}" Increment="4" Value="{Binding Width}" />
+                <TextBlock Grid.Column="2" Text="{t:Tr block.height}" />
+                <NumericUpDown Grid.Row="2" Grid.Column="2" Width="NaN" AutomationProperties.Name="{t:Tr block.height}" Increment="4" Value="{Binding Height}" />
+              </Grid>
+              <StackPanel Classes="field">
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{t:Tr widget.rounding}" /><TextBlock Grid.Column="1" Text="{Binding RoundingText}" /></Grid>
+                <Slider AutomationProperties.Name="{t:Tr widget.rounding}" IsSnapToTickEnabled="True" Maximum="16" Minimum="0" TickFrequency="2" Value="{Binding Rounding}" />
+              </StackPanel>
+              <StackPanel Classes="field">
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{t:Tr widget.transparency}" /><TextBlock Grid.Column="1" Text="{Binding TransparencyText}" /></Grid>
+                <Slider AutomationProperties.Name="{t:Tr widget.transparency}" IsSnapToTickEnabled="True" Maximum="80" Minimum="0" TickFrequency="5" Value="{Binding Transparency}" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+
+          <ScrollViewer IsVisible="{Binding HasSelection}">
+            <StackPanel Margin="16" DataContext="{Binding Block}">
+              <Grid Margin="0,0,0,12" ColumnDefinitions="*,Auto,Auto">
+                <TextBlock Classes="heading" Text="{Binding Title}" />
+                <Button Grid.Column="1" Classes="icon big" AutomationProperties.Name="{t:Tr workshop.duplicate}" ToolTip.Tip="{t:Tr workshop.duplicate}" Command="{Binding $parent[v:WorkshopView].((vm:WorkshopViewModel)DataContext).DuplicateCommand}">
+                  <c:LineIcon Data="{StaticResource Icon.Copy}" />
+                </Button>
+                <Button Grid.Column="2" Classes="icon big" AutomationProperties.Name="{t:Tr workshop.delete}" ToolTip.Tip="{t:Tr workshop.delete}" Command="{Binding $parent[v:WorkshopView].((vm:WorkshopViewModel)DataContext).DeleteCommand}">
+                  <c:LineIcon Data="{StaticResource Icon.Trash}" />
+                </Button>
+              </Grid>
+
+              <StackPanel Classes="field" IsVisible="{Binding IsWords}">
+                <TextBlock Text="{t:Tr block.words.what}" />
+                <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="{t:Tr block.words.what}" ItemsSource="{Binding WordChoices}" SelectedIndex="{Binding WordsIndex}" />
+              </StackPanel>
+              <StackPanel Classes="field" IsVisible="{Binding IsOwnText}">
+                <TextBlock Text="{t:Tr block.words.text}" />
+                <TextBox Name="OwnText" AutomationProperties.Name="{t:Tr block.words.text}" MaxLength="60" Text="{Binding Text}" />
+              </StackPanel>
+              <StackPanel Classes="field" IsVisible="{Binding HasMeasure}">
+                <TextBlock Text="{t:Tr block.measure}" />
+                <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="{t:Tr block.measure}" ItemsSource="{Binding Measures}" SelectedIndex="{Binding MeasureIndex}" />
+              </StackPanel>
+              <StackPanel Classes="field" IsVisible="{Binding IsIcon}">
+                <TextBlock Text="{t:Tr block.icon.which}" />
+                <ListBox Name="Icons" AutomationProperties.Name="{t:Tr block.icon.which}" ItemsSource="{x:Static vm:BlockViewModel.Icons}" SelectedIndex="{Binding IconIndex}">
+                  <ListBox.Styles>
+                    <Style Selector="ListBox#Icons ListBoxItem">
+                      <Setter Property="Width" Value="40" />
+                      <Setter Property="MinHeight" Value="40" />
+                      <Setter Property="Padding" Value="0" />
+                      <Setter Property="Margin" Value="0,0,8,8" />
+                      <Setter Property="HorizontalContentAlignment" Value="Center" />
+                      <Setter Property="BorderThickness" Value="2" />
+                      <Setter Property="BorderBrush" Value="Transparent" />
+                      <Setter Property="ToolTip.Tip" Value="{ReflectionBinding Name.Value}" />
+                    </Style>
+                    <Style Selector="ListBox#Icons ListBoxItem:selected">
+                      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+                    </Style>
+                  </ListBox.Styles>
+                  <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel Margin="0,0,-8,-8" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:BlockPicture"><c:LineIcon Data="{Binding Key, Converter={x:Static t:Converters.Icon}}" /></DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </StackPanel>
+              <StackPanel Classes="field" IsVisible="{Binding IsShape}">
+                <TextBlock Text="{t:Tr block.shape.which}" />
+                <ListBox Classes="segments" AutomationProperties.Name="{t:Tr block.shape.which}" SelectedIndex="{Binding ShapeIndex}">
+                  <ListBoxItem Content="{t:Tr block.shape.rectangle}" />
+                  <ListBoxItem Content="{t:Tr block.shape.ellipse}" />
+                </ListBox>
+              </StackPanel>
+              <StackPanel Classes="field" IsVisible="{Binding IsPicture}">
+                <Button Name="PickPicture" Content="{t:Tr block.picture.choose}" />
+                <TextBlock Classes="small soft" Text="{t:Tr block.picture.help}" TextWrapping="Wrap" />
+              </StackPanel>
+
+              <StackPanel Classes="field">
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{t:Tr widget.size}" /><TextBlock Grid.Column="1" Text="{Binding SizeText}" /></Grid>
+                <Slider AutomationProperties.Name="{t:Tr widget.size}" Maximum="{Binding MaximumSize}" Minimum="{Binding MinimumSize}" Value="{Binding Size}" />
+              </StackPanel>
+              <StackPanel Classes="field" IsVisible="{Binding HasColor}">
+                <TextBlock Text="{t:Tr block.color}" />
+                <v:ColorSettingView Margin="-6,0" AutomationProperties.Name="{t:Tr block.color}" DataContext="{Binding Color}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,0,12" IsVisible="{Binding HasColor}">
+                <CheckBox Content="{t:Tr block.state}" IsChecked="{Binding FollowsState}" />
+                <TextBlock Classes="small soft" Margin="30,0,0,0" Text="{t:Tr block.state.help}" TextWrapping="Wrap" />
+              </StackPanel>
+
+              <Button Name="More" Classes="quiet" Margin="-16,0,0,8" Click="OnMore">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Right}">
+                    <c:LineIcon.RenderTransform>
+                      <RotateTransform Angle="{Binding ShowsMore, Converter={x:Static t:Converters.QuarterTurn}}" />
+                    </c:LineIcon.RenderTransform>
+                  </c:LineIcon>
+                  <TextBlock Text="{t:Tr block.more}" />
+                </StackPanel>
+              </Button>
+              <StackPanel IsVisible="{Binding ShowsMore}">
+                <Grid Margin="0,0,0,16" ColumnDefinitions="*,12,*" RowDefinitions="Auto,8,Auto,12,Auto,8,Auto">
+                  <TextBlock Text="{t:Tr block.x}" />
+                  <NumericUpDown Grid.Row="2" Width="NaN" AutomationProperties.Name="{t:Tr block.x}" Value="{Binding X}" />
+                  <TextBlock Grid.Column="2" Text="{t:Tr block.y}" />
+                  <NumericUpDown Grid.Row="2" Grid.Column="2" Width="NaN" AutomationProperties.Name="{t:Tr block.y}" Value="{Binding Y}" />
+                  <TextBlock Grid.Row="4" Text="{t:Tr block.width}" />
+                  <NumericUpDown Grid.Row="6" Width="NaN" AutomationProperties.Name="{t:Tr block.width}" Value="{Binding Width}" />
+                  <TextBlock Grid.Row="4" Grid.Column="2" Text="{t:Tr block.height}" />
+                  <NumericUpDown Grid.Row="6" Grid.Column="2" Width="NaN" AutomationProperties.Name="{t:Tr block.height}" Value="{Binding Height}" />
+                </Grid>
+                <StackPanel IsVisible="{Binding HasLetters}">
+                  <StackPanel Classes="field">
+                    <TextBlock Text="{t:Tr widget.font}" />
+                    <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="{t:Tr widget.font}" ItemsSource="{x:Static vm:BlockViewModel.Fonts}" SelectedItem="{Binding Font}" />
+                  </StackPanel>
+                  <Grid Margin="0,0,0,16" ColumnDefinitions="Auto,12,Auto">
+                    <ListBox Classes="segments" AutomationProperties.Name="{t:Tr block.weight}" SelectedIndex="{Binding WeightIndex}">
+                      <ListBoxItem Content="{t:Tr block.weight.normal}" />
+                      <ListBoxItem Content="{t:Tr block.weight.bold}" />
+                    </ListBox>
+                    <ListBox Grid.Column="2" Classes="segments" AutomationProperties.Name="{t:Tr block.side}" SelectedIndex="{Binding SideIndex}">
+                      <ListBoxItem AutomationProperties.Name="{t:Tr block.side.left}" ToolTip.Tip="{t:Tr block.side.left}"><c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Left}" /></ListBoxItem>
+                      <ListBoxItem AutomationProperties.Name="{t:Tr block.side.center}" ToolTip.Tip="{t:Tr block.side.center}"><c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Center}" /></ListBoxItem>
+                      <ListBoxItem AutomationProperties.Name="{t:Tr block.side.end}" ToolTip.Tip="{t:Tr block.side.end}"><c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.End}" /></ListBoxItem>
+                    </ListBox>
+                  </Grid>
+                </StackPanel>
+                <StackPanel Classes="field" IsVisible="{Binding HasRounding}">
+                  <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{t:Tr widget.rounding}" /><TextBlock Grid.Column="1" Text="{Binding RoundingText}" /></Grid>
+                  <Slider AutomationProperties.Name="{t:Tr widget.rounding}" IsSnapToTickEnabled="True" Maximum="60" Minimum="0" TickFrequency="2" Value="{Binding Rounding}" />
+                </StackPanel>
+                <StackPanel Classes="field">
+                  <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{t:Tr widget.transparency}" /><TextBlock Grid.Column="1" Text="{Binding TransparencyText}" /></Grid>
+                  <Slider AutomationProperties.Name="{t:Tr widget.transparency}" IsSnapToTickEnabled="True" Maximum="95" Minimum="0" TickFrequency="5" Value="{Binding Transparency}" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Panel>
+      </Border>
+
+      <Border Grid.Row="1"
+              Grid.Column="1"
+              Classes="card"
+              Margin="16,0,16,72"
+              Padding="16,12"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Bottom"
+              IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <TextBlock Classes="body" AutomationProperties.LiveSetting="Polite" Text="{Binding Message}" />
+      </Border>
+    </Grid>
+  </Panel>
+</UserControl>

@@ -29,7 +29,7 @@ public sealed class Scene : IDisposable
         Disk = disk ?? new SampleDiskActions();
         Shell = new ShellViewModel(
             new Preferences(new AppSettings { HasFinishedWelcome = !isFirstLaunch }),
-            new AppServices(Programs, Disk, Sounds, new SampleIcons(), Updates));
+            new AppServices(Programs, Disk, Sounds, new SampleIcons(), Updates, Hardware));
         if (isMeasured)
         {
             Measure();
@@ -50,6 +50,8 @@ public sealed class Scene : IDisposable
 
     public SampleUpdates Updates { get; } = new();
 
+    public SampleHardware Hardware { get; } = new();
+
     public ShellViewModel Shell { get; }
 
     public MainWindow Window { get; }
@@ -67,6 +69,14 @@ public sealed class Scene : IDisposable
     {
         Shell.Current = Shell.Navigation.Single(item => item.Page == page);
         Settle();
+    }
+
+    public WorkshopViewModel OpenWorkshop()
+    {
+        GoTo(Shell.Widget);
+        Shell.Widget.CreateCommand.Execute(null);
+        Settle();
+        return Shell.Workshop!;
     }
 
     public void ScanDisk()

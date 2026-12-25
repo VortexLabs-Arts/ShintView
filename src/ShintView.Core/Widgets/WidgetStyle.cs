@@ -9,6 +9,7 @@ public enum WidgetModel
     Normal,
     Complete,
     Numbers,
+    Created,
 }
 
 public enum WidgetDisplay
@@ -72,6 +73,8 @@ public sealed partial record WidgetStyle
 
     public bool ColorsOnlyAlerts { get; init; }
 
+    public WidgetDesign? Design { get; init; }
+
     public bool IsValid =>
         Enum.IsDefined(Model)
         && Enum.IsDefined(Display)
@@ -87,10 +90,13 @@ public sealed partial record WidgetStyle
         && IsColor(Background)
         && IsColor(Text)
         && IsColor(Bars)
-        && IsColor(PatternColor);
+        && IsColor(PatternColor)
+        && (Design is null ? Model != WidgetModel.Created : Design.IsValid);
 
     public bool LooksLike(WidgetStyle other) =>
-        (this with { Values = NoValues }) == (other with { Values = NoValues }) && Values.SequenceEqual(other.Values);
+        (this with { Values = NoValues, Design = null }) == (other with { Values = NoValues, Design = null })
+        && Values.SequenceEqual(other.Values)
+        && (Design is null ? other.Design is null : other.Design is not null && Design.LooksLike(other.Design));
 
     public static bool IsColorCode(string text) => ColorCode().IsMatch(text);
 

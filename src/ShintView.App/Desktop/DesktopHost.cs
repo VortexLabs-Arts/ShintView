@@ -62,7 +62,7 @@ public sealed class DesktopHost : IDisposable
         _preferences = new Preferences(loaded.Settings);
         _shell = new ShellViewModel(_preferences, new AppServices(
             new ProgramCloser(_meter.Programs), _disk, _sounds, new ProgramIcons(),
-            Updates.FromGitHub(() => _lifetime.Shutdown())));
+            Updates.FromGitHub(() => _lifetime.Shutdown()), new PendingHardware()));
         _shell.Settings.WasRepaired = loaded.WasRepaired;
 
         _saving = new DispatcherTimer(SaveDelay, DispatcherPriority.Background, (_, _) => Save()) { IsEnabled = false };

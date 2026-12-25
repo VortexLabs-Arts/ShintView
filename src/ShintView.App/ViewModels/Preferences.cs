@@ -21,6 +21,7 @@ public sealed partial class Preferences : ObservableObject
         ShowsWidget = settings.ShowsWidget;
         LooksForUpdates = settings.LooksForUpdates;
         Widget = settings.Widget;
+        WorkInProgress = settings.WorkInProgress;
         WidgetPlace = settings.WidgetPlace;
         SavedStyles = settings.SavedStyles;
         Thresholds = settings.Thresholds;
@@ -49,6 +50,9 @@ public sealed partial class Preferences : ObservableObject
 
     [ObservableProperty]
     public partial WidgetStyle Widget { get; set; }
+
+    [ObservableProperty]
+    public partial WidgetStyle? WorkInProgress { get; set; }
 
     [ObservableProperty]
     public partial WidgetPlace WidgetPlace { get; set; }
@@ -101,6 +105,7 @@ public sealed partial class Preferences : ObservableObject
         ShowsWidget = ShowsWidget,
         LooksForUpdates = LooksForUpdates,
         Widget = Widget,
+        WorkInProgress = WorkInProgress,
         WidgetPlace = WidgetPlace,
         SavedStyles = SavedStyles,
         Thresholds = Thresholds,

@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using ShintView.App.Theme;
 using ShintView.Core.Measures;
 using ShintView.Core.Services;
+using ShintView.Core.Widgets;
 
 namespace ShintView.App.ViewModels;
 
@@ -21,7 +22,8 @@ public sealed partial class ShellViewModel : ObservableObject
         Home = new HomeViewModel(preferences, Pictures, GoTo);
         Programs = new ProgramsViewModel(services.Programs, Pictures, AskAsync);
         Disk = new DiskViewModel(services.Disk, AskAsync);
-        Widget = new WidgetEditorViewModel(preferences);
+        Components = new ComponentsViewModel(services.Hardware);
+        Widget = new WidgetEditorViewModel(preferences, OpenWorkshop);
         Settings = new SettingsViewModel(preferences, services.Sounds);
         Update = new UpdateViewModel(preferences, services.Updates);
         Navigation =
@@ -29,6 +31,7 @@ public sealed partial class ShellViewModel : ObservableObject
             new("Icon.Home", new LiveText("nav.home"), Home),
             new("Icon.Programs", new LiveText("nav.programs"), Programs),
             new("Icon.Disk", new LiveText("nav.disk"), Disk),
+            new("Icon.Processor", new LiveText("nav.components"), Components),
             new("Icon.Widget", new LiveText("nav.widget"), Widget),
             new("Icon.Settings", new LiveText("nav.settings"), Settings),
         ];
@@ -49,6 +52,8 @@ public sealed partial class ShellViewModel : ObservableObject
 
     public DiskViewModel Disk { get; }
 
+    public ComponentsViewModel Components { get; }
+
     public WidgetEditorViewModel Widget { get; }
 
     public SettingsViewModel Settings { get; }
@@ -61,10 +66,17 @@ public sealed partial class ShellViewModel : ObservableObject
     public partial NavigationItem Current { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMainShown))]
     public partial WelcomeViewModel? Welcome { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMainShown))]
+    public partial WorkshopViewModel? Workshop { get; private set; }
+
+    [ObservableProperty]
     public partial DialogViewModel? Dialog { get; set; }
+
+    public bool IsMainShown => Welcome is null && Workshop is null;
 
     public Task<bool> AskAsync(DialogViewModel dialog)
     {
@@ -93,7 +105,14 @@ public sealed partial class ShellViewModel : ObservableObject
         {
             _ = Disk.RefreshDrivesAsync();
         }
+        else if (value.Page == Components)
+        {
+            _ = Components.LoadAsync();
+        }
     }
+
+    private void OpenWorkshop(WidgetStyle? edited) =>
+        Workshop = new WorkshopViewModel(Preferences, AskAsync, () => Workshop = null, edited);
 
     private void GoTo(Measure? cause) => Current = Navigation[cause == Measure.Disk ? 2 : 1];
 }

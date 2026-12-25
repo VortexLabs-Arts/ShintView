@@ -21,6 +21,8 @@
           <Border Name="Texture" ClipToBounds="True"><c:PatternLayer Name="Pattern" /></Border>
           <TextBlock Classes="body" Width="200" Margin="16,12" Text="{t:Tr widget.none}" IsVisible="{Binding !HasLines}" />
 
+          <c:DesignLayer Reading="{Binding Reading}" WidgetStyle="{Binding Style}" IsVisible="{Binding IsCreated}" />
+
           <ItemsControl Margin="12,8" ItemsSource="{Binding Slots}" IsVisible="{Binding IsMini}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="16" /></ItemsPanelTemplate>

@@ -13,6 +13,7 @@ using ShintView.App.ViewModels;
 using ShintView.App.Views;
 using ShintView.Core.Alerts;
 using ShintView.Core.Disk;
+using ShintView.Core.Hardware;
 using ShintView.Core.Measures;
 using ShintView.Core.Services;
 using ShintView.Core.Widgets;
@@ -44,6 +45,101 @@ public sealed class CaptureTests
         Save(scene, "01-premier-lancement-2-widget", theme, language);
         scene.Shell.Welcome.NextCommand.Execute(null);
         Save(scene, "01-premier-lancement-3-versions", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void Workshop(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        scene.GoTo(scene.Shell.Widget);
+        Save(scene, "09-atelier-01-bouton-creer", theme, language);
+        var workshop = scene.OpenWorkshop();
+        Save(scene, "09-atelier-02-modeles", theme, language);
+        for (var index = 0; index < workshop.Templates.Count; index++)
+        {
+            using var other = Open(theme, language);
+            var atelier = other.OpenWorkshop();
+            atelier.ChooseCommand.Execute(atelier.Templates[index]);
+            Save(other, $"09-atelier-{index + 3:00}-modele-{index + 1}", theme, language);
+        }
+
+        workshop.ChooseCommand.Execute(workshop.Templates[0]);
+        workshop.Select(1);
+        Save(scene, "09-atelier-09-cercle-choisi", theme, language);
+        workshop.ExampleIndex = 3;
+        workshop.BackdropIndex = 2;
+        Save(scene, "09-atelier-10-etat-critique", theme, language);
+        workshop.Select(2);
+        workshop.Block.ShowsMore = true;
+        Save(scene, "09-atelier-11-plus-d-options", theme, language);
+        workshop.Edit(workshop.Selected! with { Color = App.Theme.WidgetColors.Named("Widget.Coal"), FollowsState = false });
+        workshop.Change(workshop.Style with { Background = App.Theme.WidgetColors.Named("Widget.Navy") });
+        Save(scene, "09-atelier-12-illisible", theme, language);
+        while (workshop.Add(BlockKind.Shape) is not null)
+        {
+        }
+
+        Save(scene, "09-atelier-13-trente-blocs", theme, language);
+
+        using var empty = Open(theme, language);
+        var blank = empty.OpenWorkshop();
+        blank.StartEmptyCommand.Execute(null);
+        Save(empty, "09-atelier-14-page-vide", theme, language);
+        blank.Add(BlockKind.Words);
+        Save(empty, "09-atelier-15-texte", theme, language);
+        blank.Add(BlockKind.Icon);
+        Save(empty, "09-atelier-16-icone", theme, language);
+        blank.LeaveCommand.Execute(null);
+        empty.OpenWorkshop();
+        Save(empty, "09-atelier-17-travail-garde", theme, language);
+        empty.Shell.Workshop!.ChooseCommand.Execute(empty.Shell.Workshop.Templates[1]);
+        Save(empty, "09-atelier-18-recommencer", theme, language);
+        empty.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        empty.Shell.Workshop.UseCommand.Execute(null);
+        Save(empty, "09-atelier-19-widget-pose", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void SmallestWorkshop(string theme, string language)
+    {
+        using var scene = new Scene(ThemeOf(theme), language, 1024, 640);
+        var workshop = scene.OpenWorkshop();
+        Save(scene, "11-atelier-petite-fenetre-1-modeles", theme, language);
+        workshop.ChooseCommand.Execute(workshop.Templates[0]);
+        workshop.Select(2);
+        workshop.Block.ShowsMore = true;
+        Save(scene, "11-atelier-petite-fenetre-2-reglages", theme, language);
+        workshop.LeaveCommand.Execute(null);
+        scene.GoTo(scene.Shell.Components);
+        Save(scene, "11-composants-petite-fenetre-exemple", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void Components(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        scene.GoTo(scene.Shell.Components);
+        Save(scene, "10-composants-1-tour-exemple", theme, language);
+        scene.Shell.Components.Rows[3].IsOpen = true;
+        Save(scene, "10-composants-2-details-exemple", theme, language);
+
+        foreach (var (pc, number) in new[] { (ExamplePc.Laptop, 3), (ExamplePc.OldTower, 4) })
+        {
+            using var other = Open(theme, language);
+            other.Hardware.Pc = pc;
+            other.GoTo(other.Shell.Components);
+            Save(other, $"10-composants-{number}-{pc.Name}-exemple", theme, language);
+        }
+
+        using var waiting = Open(theme, language);
+        waiting.Hardware.Slow.UnionWith([PartKind.Graphics, PartKind.Drives]);
+        waiting.Hardware.Broken.Add(PartKind.Board);
+        waiting.GoTo(waiting.Shell.Components);
+        Save(waiting, "10-composants-5-lecture-en-cours", theme, language);
     }
 
     [AvaloniaTheory]

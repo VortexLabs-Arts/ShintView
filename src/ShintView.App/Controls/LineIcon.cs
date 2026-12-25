@@ -55,22 +55,26 @@ public class LineIcon : Control
 
     public override void Render(DrawingContext context)
     {
-        if (Data is null)
+        if (Data is not null)
         {
-            return;
+            Draw(context, new Rect(Bounds.Size), Data, Foreground, StrokeThickness, Outline);
         }
+    }
 
-        var scale = Math.Min(Bounds.Width, Bounds.Height) / DrawingSize;
-        var pen = new Pen(Foreground, StrokeThickness, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-        using (context.PushTransform(Matrix.CreateScale(scale, scale)))
+    public static void Draw(DrawingContext context, Rect area, Geometry data, IBrush? foreground, double thickness, IBrush? around = null)
+    {
+        var scale = Math.Min(area.Width, area.Height) / DrawingSize;
+        var corner = area.Center - new Point(scale * DrawingSize / 2, scale * DrawingSize / 2);
+        var pen = new Pen(foreground, thickness, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        using (context.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(corner.X, corner.Y)))
         {
-            if (Outline is { } outline)
+            if (around is { } outline)
             {
-                var wide = new Pen(outline, StrokeThickness + (3 / scale), lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-                context.DrawGeometry(outline, wide, Data);
+                var wide = new Pen(outline, thickness + (3 / scale), lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+                context.DrawGeometry(outline, wide, data);
             }
 
-            context.DrawGeometry(null, pen, Data);
+            context.DrawGeometry(null, pen, data);
         }
     }
 }

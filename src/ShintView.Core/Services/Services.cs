@@ -1,5 +1,6 @@
 using ShintView.Core.Alerts;
 using ShintView.Core.Disk;
+using ShintView.Core.Hardware;
 using ShintView.Core.Measures;
 
 namespace ShintView.Core.Services;
@@ -100,4 +101,9 @@ public interface IUpdates
     Task<bool> InstallAsync(IProgress<double> progress);
 }
 
-public sealed record AppServices(IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds, IProgramIcons Icons, IUpdates Updates);
+public interface IHardware
+{
+    Task<PcPart?> ReadAsync(PartKind kind);
+}
+
+public sealed record AppServices(IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds, IProgramIcons Icons, IUpdates Updates, IHardware Hardware);

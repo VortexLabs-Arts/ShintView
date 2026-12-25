@@ -237,3 +237,47 @@ Cases cochées en neutre, comme le bouton principal. Le bleu reste réservé à 
 ### 11.6 Surveillance de la PR
 
 Seulement pour réparer les tests qui échouent sur cette branche. Aucun commentaire appliqué sans accord. Ne pas fusionner, ne pas lancer la publication.
+
+## 12. Bêta 2 : atelier du widget et fiches des composants
+
+Demandes validées par le propriétaire. Toutes les règles de la bêta 1 restent valables : design, code propre, preuves, sécurité, anglais et français.
+
+### 12.1 L'atelier du widget
+
+- Zone de création où l'on glisse des blocs : chiffre, barre, cercle, courbe, texte, icône, image, forme simple. 30 blocs maximum, avec un message clair à la limite.
+- Par bloc : valeur affichée, taille, position, couleur, police, arrondi, transparence, option « suit la couleur d'état ».
+- Repères d'alignement, grille, calques, dupliquer, supprimer, annuler, rétablir. Tout marche aussi au clavier. Un bloc ne peut ni sortir du widget ni devenir trop petit pour être attrapé.
+- Départ d'un modèle ou d'une page vide. 6 modèles sobres et vraiment différents.
+- Aperçu en direct : états vert, jaune, orange et rouge, sur fond clair, sombre et image. Avertissement si c'est illisible.
+- Réglages simples d'abord, les autres derrière « Plus d'options ». L'écran Widget reste ; l'atelier s'ouvre avec un bouton.
+- Travail en cours sauvegardé tout seul.
+- Résultat identique dans l'aperçu et sur le bureau, à 100, 125, 150 et 200 %.
+- Images : PNG et JPEG seulement, réduites et réenregistrées par l'application, sans leurs informations cachées.
+- Exporter et importer un modèle. Le fichier contient seulement des réglages et des images : ni code, ni lien internet, ni chemin du PC. Taille limitée, tout vérifié, fichier abîmé ou piégé refusé proprement.
+- Les styles de la bêta 1 continuent de marcher.
+
+### 12.2 Les fiches des composants
+
+- Écran « Composants » : processeur, carte mère, RAM, carte graphique, disques, écran, batterie, Windows.
+- Une phrase simple par composant, puis les détails techniques derrière un bouton.
+- Carte graphique : DXGI, jamais AdapterRAM de WMI. Carte intégrée et carte dédiée distinguées.
+- RAM : quantité, type, vitesse réelle, barrettes, emplacements libres.
+- Écran : définition réelle et fréquence, sans l'effet du zoom Windows.
+- Batterie : usure seulement si Windows donne la capacité actuelle et celle d'origine.
+- Santé des disques seulement si Windows la donne sans droits administrateur.
+- Information absente ou nom vide du fabricant (« To be filled by O.E.M. », « Default string ») : « Non disponible », jamais une valeur inventée.
+- Lecture en arrière-plan ; une information qui échoue ne bloque ni la fenêtre ni les autres.
+- « Copier ma fiche », sans numéro de série, nom d'utilisateur ni adresse réseau.
+- Tests avec des exemples variés, présentés comme des exemples et pas comme de vrais PC.
+
+### 12.3 Interdit
+
+Températures, ventilateurs, pilote, IA, réseau par programme. La place des températures est prévue dans les fiches, sans rien afficher de faux.
+
+### 12.4 Réussi quand
+
+- Un débutant crée un widget simple en quelques étapes évidentes ; les clics sont comptés et réduits.
+- Un modèle exporté puis importé donne exactement le même widget.
+- 20 fichiers abîmés ou piégés sont refusés sans planter.
+- Un test prouve que « Copier ma fiche » ne contient aucune donnée personnelle.
+- Un widget de l'atelier reste sous 1 % du processeur et 150 Mo.

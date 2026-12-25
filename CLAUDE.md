@@ -2,7 +2,7 @@
 
 Application Windows (C#, .NET 10, Avalonia 12) qui explique en 10 secondes pourquoi un PC rame ou est plein. Public débutant. Le propriétaire ne code pas : lui parler en français simple, avec des captures.
 
-Référence : `docs/CAHIER_DES_CHARGES.md`. Suivi : `docs/PLAN.md`.
+Référence : `docs/CAHIER_DES_CHARGES.md`. Suivi : `docs/PLAN.md` (bêta 1), `docs/PLAN_BETA_2.md` (bêta 2).
 
 ## Commandes
 
@@ -30,7 +30,7 @@ tools/pack.ps1                          # Windows : installateur, SHA-256, shint
 
 ## Règles de travail
 
-- Branche `beta-1`, une seule PR en brouillon. Ne jamais fusionner ni lancer la publication.
+- Bêta 1 : branche `beta-1`, terminée. Bêta 2 : branche `beta-2`, partie de `beta-1`, une seule PR en brouillon. Ne jamais fusionner ni lancer la publication.
 - `gh pr` et `gh issue` sont refusés dans le cloud : utiliser `gh api`.
 - Ne jamais dire qu'une chose marche sous Windows sans exécution GitHub Actions qui le prouve.
 - Ne jamais affaiblir un test pour qu'il passe.

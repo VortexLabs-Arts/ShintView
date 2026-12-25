@@ -1,0 +1,80 @@
+using ShintView.Core.Hardware;
+using ShintView.Core.Services;
+
+namespace ShintView.Tests.Samples;
+
+public sealed record ExamplePc(string Name, params PcPart[] Parts)
+{
+    private const long Gigabyte = 1L << 30;
+    private const long DriveGigabyte = 1_000_000_000;
+
+    public static ExamplePc GamingTower { get; } = new(
+        "tour-intel-nvidia",
+        new ProcessorPart { Name = "Intel Core i7-13700K", Cores = 16, Threads = 24, Gigahertz = 3.4 },
+        new BoardPart { Maker = "ASUS", Model = "PRIME Z790-P", BiosVersion = "1661", BiosDate = new DateOnly(2024, 4, 18) },
+        new MemoryPart { Total = 32 * Gigabyte, Kind = "DDR5", Speed = 6000, Modules = 2, Slots = 4 },
+        new GraphicsPart(
+        [
+            new GraphicsCard { Name = "Intel UHD Graphics 770", IsDedicated = false, DriverVersion = "32.0.101.6078" },
+            new GraphicsCard { Name = "NVIDIA GeForce RTX 4070", IsDedicated = true, Memory = 12 * Gigabyte, DriverVersion = "32.0.15.6614" },
+        ]),
+        new DrivesPart(
+        [
+            new PhysicalDrive { Name = "Samsung SSD 990 PRO", Kind = DriveKind.NvmeSsd, Size = 1000 * DriveGigabyte, IsHealthy = true },
+            new PhysicalDrive { Name = "Seagate BarraCuda", Kind = DriveKind.HardDisk, Size = 4000 * DriveGigabyte, IsHealthy = true },
+        ]),
+        new ScreensPart(
+        [
+            new PcScreen { Name = "LG ULTRAGEAR", Width = 2560, Height = 1440, Hertz = 165 },
+            new PcScreen { Name = "DELL U2419H", Width = 1920, Height = 1080, Hertz = 60 },
+        ]),
+        new BatteryPart { IsPresent = false },
+        new WindowsPart { Edition = "Windows 11 Home", Version = "24H2", Build = "26100.2605" });
+
+    public static ExamplePc Laptop { get; } = new(
+        "portable-amd",
+        new ProcessorPart { Name = "AMD Ryzen 7 7840U", Cores = 8, Threads = 16, Gigahertz = 3.3 },
+        new BoardPart { Maker = "LENOVO", Model = "21K3", BiosVersion = "R2FET40W", BiosDate = new DateOnly(2024, 1, 9) },
+        new MemoryPart { Total = 16 * Gigabyte, Kind = "LPDDR5", Speed = 6400, Modules = 4, Slots = 4 },
+        new GraphicsPart([new GraphicsCard { Name = "AMD Radeon 780M", IsDedicated = false, DriverVersion = "31.0.24002.92" }]),
+        new DrivesPart([new PhysicalDrive { Name = "WD PC SN740", Kind = DriveKind.NvmeSsd, Size = 512 * DriveGigabyte, IsHealthy = true }]),
+        new ScreensPart([new PcScreen { Width = 1920, Height = 1200, Hertz = 60 }]),
+        new BatteryPart { DesignedCapacity = 52_500, FullCapacity = 44_100 },
+        new WindowsPart { Edition = "Windows 11 Pro", Version = "23H2", Build = "22631.4602" });
+
+    public static ExamplePc OldTower { get; } = new(
+        "vieux-pc-peu-bavard",
+        new ProcessorPart { Name = "AMD FX-6300", Cores = 6, Threads = 6, Gigahertz = 3.5 },
+        new BoardPart { Maker = MakerText.Clean("To be filled by O.E.M."), Model = MakerText.Clean("Default string"), BiosVersion = "P1.40" },
+        new MemoryPart { Total = 8 * Gigabyte, Modules = 1 },
+        new GraphicsPart([new GraphicsCard { Name = "AMD Radeon RX 560", IsDedicated = true }]),
+        new DrivesPart([new PhysicalDrive { Kind = DriveKind.HardDisk, Size = 1000 * DriveGigabyte, IsHealthy = false }]),
+        new BatteryPart { IsPresent = false },
+        new WindowsPart { Edition = "Windows 10 Home", Version = "22H2", Build = "19045.5247" });
+}
+
+public sealed class SampleHardware : IHardware
+{
+    public ExamplePc Pc { get; set; } = ExamplePc.GamingTower;
+
+    public HashSet<PartKind> Broken { get; } = [];
+
+    public HashSet<PartKind> Slow { get; } = [];
+
+    public Task<PcPart?> ReadAsync(PartKind kind) => kind switch
+    {
+        _ when Broken.Contains(kind) => throw new InvalidOperationException($"{kind} does not answer"),
+        _ when Slow.Contains(kind) => new TaskCompletionSource<PcPart?>().Task,
+        PartKind.Processor => Find<ProcessorPart>(),
+        PartKind.Board => Find<BoardPart>(),
+        PartKind.Memory => Find<MemoryPart>(),
+        PartKind.Graphics => Find<GraphicsPart>(),
+        PartKind.Drives => Find<DrivesPart>(),
+        PartKind.Screens => Find<ScreensPart>(),
+        PartKind.Battery => Find<BatteryPart>(),
+        _ => Find<WindowsPart>(),
+    };
+
+    private Task<PcPart?> Find<T>()
+        where T : PcPart => Task.FromResult<PcPart?>(Pc.Parts.OfType<T>().SingleOrDefault());
+}

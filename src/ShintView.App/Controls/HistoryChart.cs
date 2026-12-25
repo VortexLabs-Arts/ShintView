@@ -110,11 +110,7 @@ public sealed class HistoryChart : Control
             return;
         }
 
-        foreach (var (level, geometry) in Curves(points, width, height))
-        {
-            var pen = new Pen(BrushOf(level), 1.5, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-            context.DrawGeometry(null, pen, geometry);
-        }
+        Draw(context, new Size(width, height), points, LevelOf, BrushOf, 1.5);
 
         if (PointedShare is { } pointed)
         {
@@ -122,6 +118,16 @@ public sealed class HistoryChart : Control
             var x = width * index / (points.Count - 1);
             context.DrawLine(new Pen(Line, 1), new Point(x, 0), new Point(x, height));
             context.DrawEllipse(BrushOf(LevelOf(points[index])), null, new Point(x, Y(points[index], height)), 3, 3);
+        }
+    }
+
+    public static void Draw(
+        DrawingContext context, Size size, IReadOnlyList<double> points, Func<double, AlertLevel> levelOf, Func<AlertLevel, IBrush?> brushOf, double thickness)
+    {
+        foreach (var (level, geometry) in Curves(points, size.Width, size.Height, levelOf))
+        {
+            var pen = new Pen(brushOf(level), thickness, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+            context.DrawGeometry(null, pen, geometry);
         }
     }
 
@@ -140,16 +146,16 @@ public sealed class HistoryChart : Control
     private static double Y(double percent, double height) =>
         1 + ((height - 2) * (1 - (Math.Clamp(percent, 0, 100) / 100)));
 
-    private List<(AlertLevel Level, Geometry Geometry)> Curves(
-        IReadOnlyList<double> points, double width, double height)
+    private static List<(AlertLevel Level, Geometry Geometry)> Curves(
+        IReadOnlyList<double> points, double width, double height, Func<double, AlertLevel> levelOf)
     {
         var curves = new List<(AlertLevel, Geometry)>();
         var start = 0;
         while (start < points.Count - 1)
         {
-            var level = LevelOf(Math.Max(points[start], points[start + 1]));
+            var level = levelOf(Math.Max(points[start], points[start + 1]));
             var end = start + 1;
-            while (end < points.Count - 1 && LevelOf(Math.Max(points[end], points[end + 1])) == level)
+            while (end < points.Count - 1 && levelOf(Math.Max(points[end], points[end + 1])) == level)
             {
                 end++;
             }

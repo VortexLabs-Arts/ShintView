@@ -82,6 +82,7 @@ public sealed class SettingsFile(string path)
             ShowsWidget = reader.Get("showsWidget", normal.ShowsWidget),
             LooksForUpdates = reader.Get("looksForUpdates", normal.LooksForUpdates),
             Widget = reader.Get("widget", normal.Widget, style => style.IsValid),
+            WorkInProgress = reader.Get("workInProgress", normal.WorkInProgress, style => style is { IsValid: true, Design: not null }),
             WidgetPlace = reader.Get("widgetPlace", normal.WidgetPlace, place => place.IsValid),
             SavedStyles = reader.Get(
                 "savedStyles", normal.SavedStyles, styles => styles.All(style => style is { IsValid: true })),

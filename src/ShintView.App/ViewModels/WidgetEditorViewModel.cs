@@ -23,18 +23,14 @@ public sealed partial class WidgetValueRow(Measure measure, bool isShown, Action
 
 public sealed partial class WidgetEditorViewModel : PageViewModel
 {
-    private static readonly SystemSnapshot CalmExample = Example(memoryShare: 0.44);
-    private static readonly SystemSnapshot AlertExample = Example(memoryShare: 0.84);
-
-    private static readonly Verdict AlertVerdict =
-        Verdict.Of(new Diagnosis(AlertLevel.High, Measure.Memory, "memory.high.many"));
-
     private readonly Preferences _preferences;
+    private readonly Action<WidgetStyle?> _openWorkshop;
     private bool _isLoading;
     private WidgetPlace _place = WidgetPlace.Default;
 
-    public WidgetEditorViewModel(Preferences preferences)
+    public WidgetEditorViewModel(Preferences preferences, Action<WidgetStyle?> openWorkshop)
     {
+        _openWorkshop = openWorkshop;
         _preferences = preferences;
         Thresholds = new ThresholdsViewModel(preferences);
         Preview = new WidgetViewModel(preferences.Widget, preferences.Thresholds);
@@ -113,7 +109,11 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
     public partial string StyleName { get; set; } = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasFrame), nameof(HasBars), nameof(HasPattern))]
+    [NotifyPropertyChangedFor(nameof(IsCreated), nameof(IsReadyMade), nameof(HasFrame), nameof(HasBars), nameof(HasDisplay), nameof(HasPattern))]
+    public partial WidgetDesign? Design { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFrame), nameof(HasBars), nameof(HasDisplay), nameof(HasPattern))]
     public partial int ModelIndex { get; set; }
 
     [ObservableProperty]
@@ -175,9 +175,15 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
     [ObservableProperty]
     public partial WidgetPlace DraftPlace { get; private set; } = WidgetPlace.Default;
 
-    public bool HasFrame => ModelIndex != (int)WidgetModel.Numbers;
+    public bool IsCreated => Design is not null;
 
-    public bool HasBars => HasFrame && DisplayIndex != (int)WidgetDisplay.Number;
+    public bool IsReadyMade => !IsCreated;
+
+    public bool HasFrame => IsCreated || ModelIndex != (int)WidgetModel.Numbers;
+
+    public bool HasDisplay => IsReadyMade && HasFrame;
+
+    public bool HasBars => HasDisplay && DisplayIndex != (int)WidgetDisplay.Number;
 
     public bool HasPattern => HasFrame && PatternIndex != (int)WidgetPattern.Plain;
 
@@ -241,19 +247,13 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
         Update();
     }
 
-    private static SystemSnapshot Example(double memoryShare)
-    {
-        const long gigabyte = 1L << 30;
-        return new SystemSnapshot(
-            default, 23, (long)(16 * gigabyte * memoryShare), 16 * gigabyte, 8, "C:", 210 * gigabyte, 476 * gigabyte);
-    }
-
     private void Load(WidgetStyle style, WidgetPlace place)
     {
         _isLoading = true;
         _place = place;
         CornerIndex = (int)place.Corner;
-        ModelIndex = (int)style.Model;
+        Design = style.Design;
+        ModelIndex = (int)(style.Model == WidgetModel.Created ? WidgetModel.Normal : style.Model);
         Values = [.. style.Values.Select(value => new WidgetValueRow(value.Measure, value.IsShown, Update))];
         NameValues();
         ScalePercent = Math.Round(style.Scale * 100);
@@ -303,7 +303,8 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
 
         Draft = new WidgetStyle
         {
-            Model = (WidgetModel)Math.Max(0, ModelIndex),
+            Model = IsCreated ? WidgetModel.Created : (WidgetModel)Math.Max(0, ModelIndex),
+            Design = Design,
             Values = [.. Values.Select(value => new WidgetValue(value.Measure, value.IsShown))],
             Scale = ScalePercent / 100,
             Opacity = 1 - (Transparency / 100),
@@ -330,11 +331,16 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
         HasChanges = !Draft.LooksLike(_preferences.Widget) || DraftPlace != _preferences.WidgetPlace;
     }
 
-    private void ShowExample() => Preview.Show(
-        ExampleIndex == 0 ? CalmExample : AlertExample,
-        ExampleIndex == 0 ? Verdict.Fine : AlertVerdict,
-        null,
-        []);
+    private void ShowExample() => (ExampleIndex == 0 ? WidgetExample.Calm : WidgetExample.High).ShowIn(Preview);
+
+    [RelayCommand]
+    private void Create() => _openWorkshop(null);
+
+    [RelayCommand]
+    private void Modify() => _openWorkshop(Draft);
+
+    [RelayCommand]
+    private void UseReadyMade() => Load(Draft with { Model = WidgetModel.Normal, Design = null }, DraftPlace);
 
     [RelayCommand]
     private void MoveUp(WidgetValueRow row) => Move(row, IndexOf(row) - 1);
