@@ -25,8 +25,10 @@ public sealed class DesktopHost : IDisposable
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(400);
 
     private readonly IClassicDesktopStyleApplicationLifetime _lifetime;
-    private readonly SettingsFile _file = new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ShintView", "settings.json"));
+    private static readonly string Folder = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ShintView");
+
+    private readonly SettingsFile _file = new(Path.Combine(Folder, "settings.json"));
 
     private readonly DispatcherTimer _saving;
     private readonly SystemMeter _meter = new();
@@ -45,7 +47,7 @@ public sealed class DesktopHost : IDisposable
         Texts.Current.Use(loaded.Settings.Language);
         _preferences = new Preferences(loaded.Settings);
         _shell = new ShellViewModel(_preferences, new AppServices(
-            new ProgramCloser(_meter.Programs), new WindowsDisk(), _sounds, new ProgramIcons()));
+            new ProgramCloser(_meter.Programs), new WindowsDisk(Path.Combine(Folder, "scans")), _sounds, new ProgramIcons()));
         _shell.Settings.WasRepaired = loaded.WasRepaired;
 
         _saving = new DispatcherTimer(SaveDelay, DispatcherPriority.Background, (_, _) => Save()) { IsEnabled = false };

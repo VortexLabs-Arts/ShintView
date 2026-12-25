@@ -12,7 +12,8 @@
         MinHeight="640"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="32"
-        Title="ShintView">
+        Title="ShintView"
+        WindowDrawnDecorations.TitleBarDecorations="MinimizeButton,MaximizeButton,CloseButton">
   <LayoutTransformControl Name="Scaler">
     <Panel>
       <Grid Name="Main"

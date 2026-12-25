@@ -23,7 +23,7 @@ public static class SampleDisk
         return node;
     }
 
-    private static DiskTree Build()
+    public static DiskTree Build()
     {
         var random = new Random(11);
         var disk = new DiskTreeBuilder(Main.Root);
@@ -61,6 +61,8 @@ public static class SampleDisk
         File(downloads, "ubuntu-24.04-desktop-amd64.iso", 5.8, FileCategory.Archives, 610);
         File(downloads, "Sauvegarde telephone.zip", 9.6, FileCategory.Archives, 420);
         Many(downloads, "setup_", ".exe", 14, 4.1, FileCategory.Applications);
+        File(downloads, "Mariage Léa et Tom (1).mov", 14.2, FileCategory.Videos, 420);
+        File(downloads, "IMG_001 (1).jpg", 0.1, FileCategory.Images, 90);
         var documents = Folder(home, "Documents");
         Many(documents, "Rapport ", ".pdf", 45, 3.6, FileCategory.Documents);
         Many(Folder(Folder(home, "AppData"), "Local"), "cache_", ".dat", 60, 24, FileCategory.Other);

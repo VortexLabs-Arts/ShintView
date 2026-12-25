@@ -1,5 +1,15 @@
 namespace ShintView.Core.Disk;
 
+[Flags]
+public enum NodeKinds : byte
+{
+    None,
+    Folder = 1,
+    OnlineOnly = 2,
+    Link = 4,
+    Removed = 8,
+}
+
 public sealed class DiskTree
 {
     public const int Root = 0;
@@ -13,7 +23,7 @@ public sealed class DiskTree
     private readonly int[] _nameStarts;
     private readonly char[] _names;
     private readonly FileCategory[] _categories;
-    private readonly bool[] _folders;
+    private readonly NodeKinds[] _kinds;
 
     internal DiskTree(
         int[] parents,
@@ -25,7 +35,7 @@ public sealed class DiskTree
         int[] nameStarts,
         char[] names,
         FileCategory[] categories,
-        bool[] folders)
+        NodeKinds[] kinds)
     {
         _parents = parents;
         _childStarts = childStarts;
@@ -36,7 +46,7 @@ public sealed class DiskTree
         _nameStarts = nameStarts;
         _names = names;
         _categories = categories;
-        _folders = folders;
+        _kinds = kinds;
     }
 
     public int Count => _parents.Length;
@@ -49,15 +59,15 @@ public sealed class DiskTree
 
     public DateTime Modified(int node) => new(_modified[node], DateTimeKind.Utc);
 
-    public bool IsFolder(int node) => _folders[node];
+    public bool IsFolder(int node) => Is(node, NodeKinds.Folder);
+
+    public bool Is(int node, NodeKinds kind) => (_kinds[node] & kind) != 0;
 
     public FileCategory Category(int node) => _categories[node];
 
-    public string Name(int node)
-    {
-        var start = _nameStarts[node];
-        return new string(_names, start, _nameStarts[node + 1] - start);
-    }
+    public string Name(int node) => NameSpan(node).ToString();
+
+    public ReadOnlySpan<char> NameSpan(int node) => _names.AsSpan(_nameStarts[node].._nameStarts[node + 1]);
 
     public string FullPath(int node)
     {
@@ -70,5 +80,80 @@ public sealed class DiskTree
         return Name(Root) + string.Join('\\', parts);
     }
 
+    public int? Find(string path)
+    {
+        var node = Root;
+        var root = Name(Root);
+        if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        foreach (var part in path[root.Length..].Split('\\', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var next = -1;
+            foreach (var child in Children(node))
+            {
+                if (NameSpan(child).Equals(part, StringComparison.OrdinalIgnoreCase))
+                {
+                    next = child;
+                    break;
+                }
+            }
+
+            if (next < 0)
+            {
+                return null;
+            }
+
+            node = next;
+        }
+
+        return node;
+    }
+
+    public void Remove(int node)
+    {
+        if (node == Root || Is(node, NodeKinds.Removed))
+        {
+            return;
+        }
+
+        var parent = _parents[node];
+        var siblings = _children.AsSpan(_childStarts[parent], _childCounts[parent]);
+        var place = siblings.IndexOf(node);
+        siblings[(place + 1)..].CopyTo(siblings[place..]);
+        _childCounts[parent]--;
+        Mark(node);
+
+        for (var folder = parent; ; folder = _parents[folder])
+        {
+            _sizes[folder] -= _sizes[node];
+            if (folder == Root)
+            {
+                break;
+            }
+
+            var level = _children.AsSpan(_childStarts[_parents[folder]], _childCounts[_parents[folder]]);
+            for (var index = level.IndexOf(folder); index + 1 < level.Length && _sizes[level[index + 1]] > _sizes[folder]; index++)
+            {
+                (level[index], level[index + 1]) = (level[index + 1], level[index]);
+            }
+        }
+    }
+
     public string FolderPath(int node) => node == Root ? Name(Root) : FullPath(_parents[node]);
+
+    private void Mark(int node)
+    {
+        var waiting = new Stack<int>([node]);
+        while (waiting.TryPop(out var current))
+        {
+            _kinds[current] |= NodeKinds.Removed;
+            foreach (var child in Children(current))
+            {
+                waiting.Push(child);
+            }
+        }
+    }
 }

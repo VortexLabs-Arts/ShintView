@@ -10,6 +10,6 @@ public sealed partial class DialogView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        CancelButton.Focus();
+        (CancelButton.IsVisible ? CancelButton : ConfirmButton).Focus();
     }
 }

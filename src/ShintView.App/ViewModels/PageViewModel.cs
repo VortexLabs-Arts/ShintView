@@ -36,4 +36,7 @@ public abstract partial class PageViewModel : ObservableObject
     protected virtual void OnLanguageChanged() => OnPropertyChanged(new PropertyChangedEventArgs(null));
 }
 
-public sealed record Choice<T>(T Value, string Label);
+public sealed record Choice<T>(T Value, string Label)
+{
+    public override string ToString() => Label;
+}

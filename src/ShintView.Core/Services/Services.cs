@@ -40,7 +40,32 @@ public enum DiskFilter
     Grown,
 }
 
-public sealed record FoundItem(string Name, string Location, long Size, DateTime? Modified, FileCategory Category, string? ApplicationId = null);
+public sealed record CopyOf(int Group, int Number, int Count);
+
+public sealed record FoundItem(string Name, string Location, long Size, DateTime? Modified, FileCategory Category)
+{
+    public int? Node { get; init; }
+
+    public string? ApplicationId { get; init; }
+
+    public long? Growth { get; init; }
+
+    public CopyOf? Copy { get; init; }
+}
+
+public sealed record FoundItems(IReadOnlyList<FoundItem> Items, DateTime? ComparedWith = null);
+
+public enum RecycleResult
+{
+    Done,
+    Locked,
+    NotThere,
+    TooBigForTheBin,
+    NoBinOnThisDrive,
+    InUse,
+    LastCopy,
+    Refused,
+}
 
 public interface IDiskActions
 {
@@ -48,13 +73,13 @@ public interface IDiskActions
 
     Task<DiskTree> ScanAsync(DiskDrive drive, bool readsProtected, IProgress<ScanProgress> progress, CancellationToken cancellation);
 
-    Task<IReadOnlyList<FoundItem>> FindAsync(DiskTree tree, DiskFilter filter, CancellationToken cancellation);
+    Task<FoundItems> FindAsync(DiskTree tree, DiskFilter filter, IProgress<double> progress, CancellationToken cancellation);
 
-    Task RecycleAsync(string path, CancellationToken cancellation);
+    Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies);
 
     void ShowInFolder(string path);
 
-    void Uninstall(string applicationId);
+    bool Uninstall(string applicationId);
 }
 
 public interface ISoundPlayer

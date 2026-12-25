@@ -690,8 +690,8 @@
                       Data="{TemplateBinding Icon}"
                       Foreground="{DynamicResource InkSoft}"
                       StrokeThickness="1.5" />
-          <TextBlock Classes="title" Text="{TemplateBinding Title}" TextAlignment="Center" TextWrapping="Wrap" />
-          <TextBlock Classes="body soft" Text="{TemplateBinding Text}" TextAlignment="Center" />
+          <TextBlock Classes="title" AutomationProperties.AccessibilityView="Content" Text="{TemplateBinding Title}" TextAlignment="Center" TextWrapping="Wrap" />
+          <TextBlock Classes="body soft" AutomationProperties.AccessibilityView="Content" Text="{TemplateBinding Text}" TextAlignment="Center" />
         </StackPanel>
       </ControlTemplate>
     </Setter>
@@ -725,7 +725,7 @@
         <Border Classes="card" Padding="16,8,8,8">
           <Grid ColumnDefinitions="Auto,*,Auto,Auto">
             <c:LineIcon Data="{StaticResource Icon.Info}" Foreground="{DynamicResource InkSoft}" />
-            <TextBlock Grid.Column="1" Classes="body" Margin="12,0,16,0" Text="{TemplateBinding Text}" />
+            <TextBlock Grid.Column="1" Classes="body" Margin="12,0,16,0" AutomationProperties.AccessibilityView="Content" Text="{TemplateBinding Text}" />
             <ContentPresenter Name="PART_ContentPresenter"
                               Grid.Column="2"
                               Content="{TemplateBinding Content}"

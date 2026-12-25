@@ -46,42 +46,89 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
             progress.Report(reached);
         }
 
-        return PendingScan is { } pending ? await pending.Task.WaitAsync(cancellation) : SampleDisk.Tree;
+        return PendingScan is { } pending ? await pending.Task.WaitAsync(cancellation) : SampleDisk.Build();
     }
 
-    public Task<IReadOnlyList<FoundItem>> FindAsync(DiskTree tree, DiskFilter filter, CancellationToken cancellation)
+    public TaskCompletionSource? PendingSearch { get; set; }
+
+    public RecycleResult RecycleResult { get; set; }
+
+    public bool Uninstalls { get; set; } = true;
+
+    public List<string> Uninstalled { get; } = [];
+
+    public List<IReadOnlyList<string>> OtherCopies { get; } = [];
+
+    public async Task<FoundItems> FindAsync(
+        DiskTree tree, DiskFilter filter, IProgress<double> progress, CancellationToken cancellation)
     {
-        IEnumerable<int> files = Enumerable.Range(1, tree.Count - 1)
-            .Where(node => !tree.IsFolder(node))
-            .OrderByDescending(tree.Size);
-        var found = filter switch
+        if (PendingSearch is { } pending)
         {
-            DiskFilter.Largest => files.Take(20),
-            DiskFilter.LargeAndOld => files.Where(node =>
-                tree.Size(node) > 1L << 30 && tree.Modified(node) < SamplePc.Now.AddYears(-1)),
-            DiskFilter.Downloads => files.Where(node => tree.FolderPath(node).EndsWith("Downloads", StringComparison.Ordinal)),
-            _ => [],
+            await pending.Task.WaitAsync(cancellation);
+        }
+
+        return filter switch
+        {
+            DiskFilter.Largest => new(DiskFinder.Largest(tree)),
+            DiskFilter.LargeAndOld => new(DiskFinder.LargeAndOld(tree, SamplePc.Now)),
+            DiskFilter.Downloads => new(DiskFinder.Inside(tree, @"C:\Users\Camille\Downloads")),
+            DiskFilter.Duplicates => new(
+            [
+                Copy(1, 1, 2, "Users", "Camille", "Videos", "Mariage Léa et Tom.mov"),
+                Copy(1, 2, 2, "Users", "Camille", "Downloads", "Mariage Léa et Tom (1).mov"),
+                Copy(2, 1, 2, "Users", "Camille", "Pictures", "Camera", "IMG_001.jpg") with { Size = 102 << 20 },
+                Copy(2, 2, 2, "Users", "Camille", "Downloads", "IMG_001 (1).jpg") with { Size = 102 << 20 },
+            ]),
+            DiskFilter.Applications => new(
+            [
+                Application("Baldur's Gate 3", FileCategory.Games, 75, "Program Files (x86)", "Steam", "steamapps", "common", "Baldurs Gate 3"),
+                Application("Hogwarts Legacy", FileCategory.Games, 210, "Program Files (x86)", "Steam", "steamapps", "common", "Hogwarts Legacy"),
+                Application("Adobe Photoshop 2025", FileCategory.Applications, 300, "Program Files", "Adobe"),
+                Application("Microsoft Office", FileCategory.Applications, 640, "Program Files", "Microsoft Office"),
+                Application("Blender 4.5", FileCategory.Applications, 45, "Program Files", "Blender"),
+            ]),
+            DiskFilter.Grown => new(
+                [Grown(9.1, "Users", "Camille", "AppData", "Local"), Grown(6.4, "Users", "Camille", "Videos", "Captures")],
+                SamplePc.Now.AddDays(-12)),
+            _ => new([]),
         };
-        IReadOnlyList<FoundItem> items =
-        [
-            .. found.Select(node => new FoundItem(
-                tree.Name(node), tree.FolderPath(node), tree.Size(node), tree.Modified(node), tree.Category(node))),
-        ];
-        return Task.FromResult(items);
+
+        FoundItem Item(params string[] path) => DiskFinder.Describe(tree, SampleDisk.Find(tree, path));
+
+        FoundItem Copy(int group, int number, int count, params string[] path) =>
+            Item(path) with { Copy = new CopyOf(group, number, count) };
+
+        FoundItem Application(string name, FileCategory category, int days, params string[] path) => Item(path) with
+        {
+            Name = name,
+            Location = tree.FullPath(SampleDisk.Find(tree, path)),
+            Category = category,
+            Modified = SamplePc.Now.AddDays(-days),
+            ApplicationId = name,
+        };
+
+        FoundItem Grown(double gigabytes, params string[] path) => Item(path) with { Growth = (long)(gigabytes * (1L << 30)) };
     }
 
-    public Task RecycleAsync(string path, CancellationToken cancellation)
+    public Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies)
     {
-        Recycled.Add(path);
-        return Task.CompletedTask;
+        if (RecycleResult == RecycleResult.Done)
+        {
+            Recycled.Add(path);
+            OtherCopies.Add(otherCopies);
+        }
+
+        return Task.FromResult(RecycleResult);
     }
 
     public void ShowInFolder(string path)
     {
     }
 
-    public void Uninstall(string applicationId)
+    public bool Uninstall(string applicationId)
     {
+        Uninstalled.Add(applicationId);
+        return Uninstalls;
     }
 }
 

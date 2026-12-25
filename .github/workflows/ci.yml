@@ -56,6 +56,7 @@ jobs:
         part:
           - { id: mesures, filter: "FullyQualifiedName~MeasureTests|FullyQualifiedName~ProgramTests" }
           - { id: application, filter: "FullyQualifiedName~AppTests" }
+          - { id: disque, filter: "FullyQualifiedName~DiskTests" }
           - { id: widget, filter: "FullyQualifiedName~WidgetTests" }
     runs-on: windows-latest
     timeout-minutes: 30

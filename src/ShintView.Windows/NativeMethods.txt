@@ -98,3 +98,4 @@ SetLayeredWindowAttributes
 SetWindowLongPtr
 GetWindowLongPtr
 GetShellWindow
+INVALID_FILE_SIZE

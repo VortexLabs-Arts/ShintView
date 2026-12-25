@@ -5,7 +5,7 @@ namespace ShintView.App.ViewModels;
 
 public sealed record DialogFact(string Label, string Value);
 
-public sealed partial class DialogViewModel(string title, string text, string confirm, string cancel) : ObservableObject
+public sealed partial class DialogViewModel(string title, string text, string confirm, string? cancel = null) : ObservableObject
 {
     private readonly TaskCompletionSource<bool> _answer = new();
 
@@ -15,7 +15,9 @@ public sealed partial class DialogViewModel(string title, string text, string co
 
     public string ConfirmText { get; } = confirm;
 
-    public string CancelText { get; } = cancel;
+    public string? CancelText { get; } = cancel;
+
+    public bool HasCancel => CancelText is not null;
 
     public IReadOnlyList<DialogFact> Facts { get; init; } = [];
 

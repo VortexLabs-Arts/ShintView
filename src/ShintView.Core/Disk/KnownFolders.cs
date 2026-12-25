@@ -25,6 +25,19 @@ public static class KnownFolders
         "System Volume Information", "Recovery", "Boot", "pagefile.sys", "hiberfil.sys", "swapfile.sys",
     ];
 
+    private static readonly string[] LockedWithTheirContent =
+    [
+        @"AppData\Local\Microsoft", @"AppData\Local\Packages", @"AppData\Local\Programs", @"AppData\Roaming\Microsoft",
+    ];
+
+    private static readonly string[] LockedInPersonalFolders =
+    [
+        @"AppData", @"AppData\Local", @"AppData\LocalLow", @"AppData\Roaming", .. LockedWithTheirContent,
+    ];
+
+    private static readonly string[] GameStores =
+        ["steamapps", "Epic Games", "XboxGames", "WindowsApps", "Riot Games", "GOG Games"];
+
     public static IReadOnlyCollection<string> TextKeys => Keys.Values;
 
     public static string? TextKeyOf(string path) => Keys.GetValueOrDefault(WithoutDrive(path));
@@ -38,8 +51,21 @@ public static class KnownFolders
         }
 
         var parts = relative.Split('\\', StringSplitOptions.RemoveEmptyEntries);
-        var isPersonalFolderItself = parts[0].Equals("Users", StringComparison.OrdinalIgnoreCase) && parts.Length <= 2;
-        return isPersonalFolderItself || Locked.Contains(parts[0], StringComparer.OrdinalIgnoreCase);
+        return Locked.Contains(parts[0], StringComparer.OrdinalIgnoreCase)
+            || parts.Any(part => GameStores.Contains(part, StringComparer.OrdinalIgnoreCase))
+            || (parts[0].Equals("Users", StringComparison.OrdinalIgnoreCase) && IsLockedAmongUsers(parts));
+    }
+
+    private static bool IsLockedAmongUsers(string[] parts)
+    {
+        if (parts.Length <= 2 || (parts.Length == 3 && parts[2].StartsWith("NTUSER", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        var inside = string.Join('\\', parts[2..]);
+        return LockedInPersonalFolders.Contains(inside, StringComparer.OrdinalIgnoreCase)
+            || LockedWithTheirContent.Any(folder => inside.StartsWith(folder + '\\', StringComparison.OrdinalIgnoreCase));
     }
 
     private static string WithoutDrive(string path) => path.Length >= 3 && path[1] == ':' ? path[3..] : path;

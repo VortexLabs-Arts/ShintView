@@ -19,8 +19,8 @@
       </ItemsControl>
       <TextBlock Classes="body" Text="{Binding Text}" />
       <StackPanel Margin="0,8,0,0" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
-        <Button Name="CancelButton" Command="{Binding CancelCommand}" Content="{Binding CancelText}" IsCancel="True" />
-        <Button Classes="primary" Command="{Binding ConfirmCommand}" Content="{Binding ConfirmText}" />
+        <Button Name="CancelButton" Command="{Binding CancelCommand}" Content="{Binding CancelText}" IsCancel="True" IsVisible="{Binding HasCancel}" />
+        <Button Name="ConfirmButton" Classes="primary" Command="{Binding ConfirmCommand}" Content="{Binding ConfirmText}" IsCancel="{Binding !HasCancel}" />
       </StackPanel>
     </StackPanel>
   </Border>

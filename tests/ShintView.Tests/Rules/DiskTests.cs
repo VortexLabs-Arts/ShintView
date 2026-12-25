@@ -38,6 +38,120 @@ public sealed class DiskTests
     }
 
     [Fact]
+    public void AnElementIsFoundByItsPath()
+    {
+        Assert.Equal(DiskTree.Root, SampleDisk.Tree.Find(@"C:\"));
+        Assert.Equal(SampleDisk.Find(SampleDisk.Tree, "Users", "Camille"), SampleDisk.Tree.Find(@"c:\users\CAMILLE\"));
+        Assert.Null(SampleDisk.Tree.Find(@"C:\Nothing"));
+        Assert.Null(SampleDisk.Tree.Find(@"D:\Users"));
+    }
+
+    [Fact]
+    public void RemovingAFolderLightensEverythingAboveAndKeepsTheOrder()
+    {
+        var tree = SampleDisk.Build();
+        var users = SampleDisk.Find(tree, "Users");
+        var home = SampleDisk.Find(tree, "Users", "Camille");
+        var videos = SampleDisk.Find(tree, "Users", "Camille", "Videos");
+        var (whole, removed) = (tree.Size(DiskTree.Root), tree.Size(videos));
+        tree.Remove(videos);
+        tree.Remove(videos);
+        Assert.Equal(whole - removed, tree.Size(DiskTree.Root));
+        Assert.DoesNotContain(videos, tree.Children(home).ToArray());
+        foreach (var folder in new[] { DiskTree.Root, users, home })
+        {
+            var sizes = tree.Children(folder).ToArray().Select(tree.Size).ToArray();
+            Assert.Equal(sizes.OrderDescending(), sizes);
+            Assert.Equal(sizes.Sum(), tree.Size(folder));
+        }
+
+        Assert.DoesNotContain(DiskFinder.Largest(tree), item => item.Location.Contains("Videos", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AFileWithSeveralNamesCountsOnceAlwaysAtTheSamePlace()
+    {
+        foreach (var isReversed in new[] { false, true })
+        {
+            var disk = new DiskTreeBuilder(@"C:\");
+            var folders = new[] { "WinSxS", "System32" };
+            var names = (isReversed ? folders.Reverse() : folders)
+                .Select(name => disk.AddFile(disk.AddFolder(DiskTree.Root, name, default), "a.dll", 100, default, FileCategory.System))
+                .ToArray();
+            disk.CountOnce(names);
+            var tree = disk.Build();
+            Assert.Equal(100, tree.Size(DiskTree.Root));
+            Assert.Equal(100, tree.Size(tree.Find(@"C:\System32")!.Value));
+            Assert.True(tree.Is(tree.Find(@"C:\WinSxS\a.dll")!.Value, NodeKinds.Link));
+        }
+    }
+
+    [Theory]
+    [InlineData(@"Users\Me\film.MKV", FileCategory.Videos)]
+    [InlineData(@"Users\Me\photo.heic", FileCategory.Images)]
+    [InlineData(@"Users\Me\noextension", FileCategory.Other)]
+    [InlineData(@"Users\Me\setup.exe", FileCategory.Applications)]
+    [InlineData(@"Users\Me\Windows\film.mkv", FileCategory.Videos)]
+    [InlineData(@"Windows\Media\film.mkv", FileCategory.System)]
+    [InlineData(@"Program Files\Tool\help.pdf", FileCategory.Applications)]
+    [InlineData(@"Program Files (x86)\Steam\steamapps\common\Game\intro.mp4", FileCategory.Games)]
+    [InlineData(@"Games\SteamLibrary\steamapps\common\Game\data.bin", FileCategory.Games)]
+    public void AFileIsClassifiedByItsPlaceThenByItsExtension(string path, FileCategory expected)
+    {
+        var parts = path.Split('\\');
+        FileCategory? folder = null;
+        for (var index = 0; index < parts.Length - 1; index++)
+        {
+            folder = FileClassifier.OfFolder(parts[index], folder, isAtRoot: index == 0);
+        }
+
+        Assert.Equal(expected, FileClassifier.OfFile(parts[^1], folder));
+    }
+
+    [Fact]
+    public void WhatHasGrownIsNamedPreciselyAndSurvivesAFile()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        try
+        {
+            var before = Build(1000, 500, 0);
+            ScanMemory.Save(path, before, SamplePc.Now);
+            Assert.DoesNotContain("Users", File.ReadAllText(path), StringComparison.Ordinal);
+            var past = ScanMemory.Load(path)!;
+            Assert.Equal(SamplePc.Now.ToUniversalTime(), past.Time);
+            Assert.Empty(ScanMemory.Grown(before, past));
+            Assert.False(ScanMemory.IsWorthReplacing(past, past.Time.AddMinutes(59)));
+            Assert.True(ScanMemory.IsWorthReplacing(past, past.Time.AddHours(1)));
+
+            var after = Build(1000, 900, 300);
+            Assert.Equal(
+                [(@"C:\Users\film.mp4", 400L << 20), (@"C:\Users\New", 300L << 20)],
+                ScanMemory.Grown(after, past).Select(item => (after.FullPath(item.Node), item.Growth)));
+
+            File.WriteAllText(path, "damaged");
+            Assert.Null(ScanMemory.Load(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        static DiskTree Build(int still, int growing, int added)
+        {
+            var disk = new DiskTreeBuilder(@"C:\");
+            var users = disk.AddFolder(DiskTree.Root, "Users", default);
+            disk.AddFile(users, "still.zip", (long)still << 20, default, FileCategory.Archives);
+            disk.AddFile(users, "film.mp4", (long)growing << 20, default, FileCategory.Videos);
+            if (added > 0)
+            {
+                disk.AddFile(disk.AddFolder(users, "New", default), "a.bin", (long)added << 20, default, FileCategory.Other);
+            }
+
+            return disk.Build();
+        }
+    }
+
+    [Fact]
     public void AFileCannotContainAnything()
     {
         var disk = new DiskTreeBuilder(@"C:\");
@@ -102,12 +216,21 @@ public sealed class DiskTests
     [InlineData(@"C:\Users")]
     [InlineData(@"C:\Users\Camille")]
     [InlineData(@"C:\pagefile.sys")]
+    [InlineData(@"C:\Users\Camille\AppData")]
+    [InlineData(@"C:\Users\Camille\AppData\Local")]
+    [InlineData(@"C:\Users\Camille\AppData\Local\Microsoft\Edge")]
+    [InlineData(@"C:\Users\Camille\AppData\Roaming\microsoft\Windows")]
+    [InlineData(@"C:\Users\Camille\ntuser.dat")]
+    [InlineData(@"D:\SteamLibrary\SteamApps\common\Game")]
+    [InlineData(@"D:\XboxGames\Game")]
     public void WindowsAndProgramsAreLocked(string path) => Assert.True(KnownFolders.IsLocked(path));
 
     [Theory]
     [InlineData(@"C:\Users\Camille\Videos")]
     [InlineData(@"C:\Windows.old.zip")]
     [InlineData(@"C:\Backup\Windows")]
+    [InlineData(@"C:\Users\Camille\AppData\Local\OldTool\cache.bin")]
+    [InlineData(@"C:\Users\Camille\AppData\Local\Microsoftish")]
     public void PersonalFilesAreNotLocked(string path) => Assert.False(KnownFolders.IsLocked(path));
 
     private static bool Overlap(TileBounds first, TileBounds second) =>

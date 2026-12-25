@@ -19,6 +19,9 @@ public sealed class DiskMap : Control
     public static readonly StyledProperty<int> FolderProperty =
         AvaloniaProperty.Register<DiskMap, int>(nameof(Folder));
 
+    public static readonly StyledProperty<int> RevisionProperty =
+        AvaloniaProperty.Register<DiskMap, int>(nameof(Revision));
+
     public static readonly StyledProperty<int?> SelectedProperty =
         AvaloniaProperty.Register<DiskMap, int?>(nameof(Selected), defaultBindingMode: Avalonia.Data.BindingMode.TwoWay);
 
@@ -55,6 +58,12 @@ public sealed class DiskMap : Control
     {
         get => GetValue(FolderProperty);
         set => SetValue(FolderProperty, value);
+    }
+
+    public int Revision
+    {
+        get => GetValue(RevisionProperty);
+        set => SetValue(RevisionProperty, value);
     }
 
     public int? Selected
@@ -122,7 +131,7 @@ public sealed class DiskMap : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == TreeProperty || change.Property == FolderProperty)
+        if (change.Property == TreeProperty || change.Property == FolderProperty || change.Property == RevisionProperty)
         {
             _pointed = null;
             Arrange(Bounds.Size);

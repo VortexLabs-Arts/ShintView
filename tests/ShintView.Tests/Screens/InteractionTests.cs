@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -149,7 +150,7 @@ public sealed class InteractionTests
         Assert.Equal(videos, disk.Selected);
         Assert.Equal(videos, disk.SelectedRow?.Node);
 
-        var windows = disk.Rows.Single(row => row.Name == "Windows");
+        var windows = disk.Rows!.Single(row => row.Name == "Windows");
         Click(scene, Find<ListBoxItem>(scene, item => Equals(item.DataContext, windows)));
         Assert.Equal(windows.Node, map.Selected);
     }
@@ -191,6 +192,111 @@ public sealed class InteractionTests
         scene.Shell.Dialog!.ConfirmCommand.Execute(null);
         Scene.Settle();
         Assert.Equal([@"C:\Users\Camille\Videos"], scene.Disk.Recycled);
+        Assert.Null(disk.Selected);
+        Assert.Null(disk.Tree!.Find(@"C:\Users\Camille\Videos"));
+        Assert.DoesNotContain(Find<DiskMap>(scene, _ => true).Tiles, tile => disk.Tree.Name(tile.Node) == "Videos");
+    }
+
+    [AvaloniaFact]
+    public void ARefusalOfTheRecycleBinIsExplainedAndNothingMoves()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        disk.Selected = SampleDisk.Find(SampleDisk.Tree, "Users", "Camille", "Videos");
+        scene.Disk.RecycleResult = RecycleResult.TooBigForTheBin;
+        disk.RecycleCommand.Execute(null);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.StartsWith("This item is too big for the Recycle Bin.", scene.Shell.Dialog!.Text, StringComparison.Ordinal);
+        Press(scene, PhysicalKey.Escape);
+        Assert.Null(scene.Shell.Dialog);
+        Assert.NotNull(disk.Tree!.Find(@"C:\Users\Camille\Videos"));
+    }
+
+    [AvaloniaFact]
+    public void TheLastCopyOfAFileIsNeverOfferedForDeletion()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        disk.FilterIndex = (int)DiskFilter.Duplicates;
+        Scene.Settle();
+        Assert.Equal(4, disk.Found.Count);
+        disk.RecycleFoundCommand.Execute(disk.Found[1]);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal([@"C:\Users\Camille\Videos\Mariage Léa et Tom.mov"], Assert.Single(scene.Disk.OtherCopies));
+        Assert.Equal(["IMG_001.jpg", "IMG_001 (1).jpg"], disk.Found.Select(row => row.Name));
+    }
+
+    [AvaloniaFact]
+    public void AProgramIsUninstalledByItsOwnUninstallerAfterAYes()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        disk.FilterIndex = (int)DiskFilter.Applications;
+        Scene.Settle();
+        Assert.All(disk.Found, row => Assert.True(row is { CanUninstall: true, CanRecycle: false }));
+        disk.UninstallCommand.Execute(disk.Found[0]);
+        scene.Shell.Dialog!.CancelCommand.Execute(null);
+        Assert.Empty(scene.Disk.Uninstalled);
+        scene.Disk.Uninstalls = false;
+        disk.UninstallCommand.Execute(disk.Found[0]);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal(["Baldur's Gate 3"], scene.Disk.Uninstalled);
+        Assert.Equal("The uninstaller did not open", scene.Shell.Dialog!.Title);
+    }
+
+    [AvaloniaFact]
+    public void ChangingTabStopsTheSearchThatWasRunning()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        scene.Disk.PendingSearch = new TaskCompletionSource();
+        disk.FilterIndex = (int)DiskFilter.Duplicates;
+        Assert.True(disk is { IsSearching: true, HasFound: false, FindsNothing: false });
+        scene.Disk.PendingSearch = null;
+        disk.FilterIndex = (int)DiskFilter.Largest;
+        Scene.Settle();
+        Assert.False(disk.IsSearching);
+        Assert.Equal(20, disk.Found.Count);
+    }
+
+    [AvaloniaFact]
+    public void EveryLineOfAListHasASpokenName()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        Check();
+        disk.FilterIndex = (int)DiskFilter.Largest;
+        Check();
+        scene.GoTo(scene.Shell.Programs);
+        Check();
+        scene.GoTo(scene.Shell.Widget);
+        Check();
+
+        void Check()
+        {
+            Scene.Settle();
+            var lines = scene.Window.GetVisualDescendants().OfType<ListBoxItem>().Where(line => line.IsEffectivelyVisible).ToArray();
+            Assert.NotEmpty(lines);
+            Assert.All(lines, line => Assert.Matches("^[^{]+$", ControlAutomationPeer.CreatePeerForElement(line).GetName()));
+        }
+    }
+
+    [AvaloniaFact]
+    public void MessagesCanBeReadByAScreenReader()
+    {
+        using var scene = new Scene();
+        scene.Shell.Settings.WasRepaired = true;
+        scene.GoTo(scene.Shell.Settings);
+        var message = Find<TextBlock>(scene, text => text.Text?.StartsWith("Your settings file was damaged", StringComparison.Ordinal) == true);
+        Assert.True(ControlAutomationPeer.CreatePeerForElement(message).IsControlElement());
     }
 
     [AvaloniaFact]

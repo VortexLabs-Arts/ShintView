@@ -116,6 +116,7 @@
                      AutomationProperties.Name="{t:Tr disk.map}"
                      Description="{Binding MapDescription}"
                      Folder="{Binding Folder}"
+                     Revision="{Binding Revision}"
                      Selected="{Binding Selected}"
                      SizeText="{Binding MapSize}"
                      SmallItemsText="{Binding SmallItems}"
@@ -204,13 +205,14 @@
 
       <Grid Grid.Row="1" RowDefinitions="Auto,*" IsVisible="{Binding ShowsList}">
         <TextBlock Classes="body soft" Margin="0,16" Text="{Binding FoundNote}" />
-        <TextBlock Grid.Row="1" Classes="soft" HorizontalAlignment="Center" Text="{t:Tr disk.found.empty}" IsVisible="{Binding !HasFound}" />
+        <TextBlock Grid.Row="1" Classes="soft" HorizontalAlignment="Center" Text="{t:Tr disk.found.empty}" IsVisible="{Binding FindsNothing}" />
+        <TextBlock Grid.Row="1" Classes="soft" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite" Text="{Binding SearchText}" IsVisible="{Binding IsSearching}" />
         <Border Grid.Row="1" Classes="card" ClipToBounds="True" VerticalAlignment="Top" IsVisible="{Binding HasFound}">
           <Grid RowDefinitions="Auto,*">
             <Grid Margin="20,0" Height="36" ColumnDefinitions="*,96,120,200">
               <TextBlock Classes="small soft" Text="{t:Tr column.name}" />
-              <TextBlock Grid.Column="1" Classes="small soft number" Text="{t:Tr column.size}" />
-              <TextBlock Grid.Column="2" Classes="small soft number" Text="{t:Tr column.modified}" />
+              <TextBlock Grid.Column="1" Classes="small soft number" Text="{Binding SizeColumn}" />
+              <TextBlock Grid.Column="2" Classes="small soft number" Text="{Binding DateColumn}" />
             </Grid>
             <ListBox Grid.Row="1" Classes="rows" AutomationProperties.Name="{Binding FoundNote}" ItemsSource="{Binding Found}">
               <ListBox.ItemTemplate>
@@ -221,7 +223,7 @@
                       <TextBlock Classes="small soft trim" Text="{Binding Location}" />
                     </StackPanel>
                     <TextBlock Grid.Column="1" Classes="number" Text="{Binding Size}" />
-                    <TextBlock Grid.Column="2" Classes="number" Text="{Binding Modified}" />
+                    <TextBlock Grid.Column="2" Classes="number" Text="{Binding Date}" />
                     <Button Grid.Column="3"
                             Classes="small"
                             HorizontalAlignment="Right"

@@ -108,7 +108,7 @@ public sealed class CaptureTests
         Scene.Settle();
 
         disk.Selected = SampleDisk.Find(SampleDisk.Tree, "Users", "Camille", "Videos");
-        disk.ToggleCommand.Execute(disk.Rows.Single(row => row.Node == disk.Selected));
+        disk.ToggleCommand.Execute(disk.Rows!.Single(row => row.Node == disk.Selected));
         Save(scene, "04-disque-3-carte", theme, language);
 
         disk.RecycleCommand.Execute(null);
@@ -124,6 +124,21 @@ public sealed class CaptureTests
 
         disk.FilterIndex = (int)DiskFilter.LargeAndOld;
         Save(scene, "04-disque-6-gros-et-anciens", theme, language);
+        disk.FilterIndex = (int)DiskFilter.Duplicates;
+        Save(scene, "04-disque-9-doublons", theme, language);
+        disk.FilterIndex = (int)DiskFilter.Applications;
+        Save(scene, "04-disque-10-applications", theme, language);
+        disk.UninstallCommand.Execute(disk.Found[0]);
+        Save(scene, "04-disque-11-desinstaller", theme, language);
+        scene.Shell.Dialog!.CancelCommand.Execute(null);
+        disk.FilterIndex = (int)DiskFilter.Grown;
+        Save(scene, "04-disque-12-ce-qui-a-grossi", theme, language);
+
+        scene.Disk.RecycleResult = RecycleResult.TooBigForTheBin;
+        disk.RecycleFoundCommand.Execute(disk.Found[1]);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Save(scene, "04-disque-13-corbeille-refusee", theme, language);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
 
         scene.Disk.PendingScan = new TaskCompletionSource<DiskTree>();
         scene.Disk.PendingScan.SetException(new IOException());

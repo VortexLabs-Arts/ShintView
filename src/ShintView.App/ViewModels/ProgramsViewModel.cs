@@ -32,7 +32,10 @@ public sealed record ProgramRow(
     bool IsLocked,
     bool IsClosing,
     string LockReason,
-    string CloseLabel);
+    string CloseLabel)
+{
+    public override string ToString() => $"{Name}, {Processor}, {Memory}";
+}
 
 public sealed class ProgramSlot(string key, ProgramRow row) : Slot<ProgramRow>(key, row);
 
