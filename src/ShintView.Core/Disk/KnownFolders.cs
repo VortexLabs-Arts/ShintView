@@ -21,7 +21,7 @@ public static class KnownFolders
 
     private static readonly string[] Locked =
     [
-        "Windows", "Program Files", "Program Files (x86)", "ProgramData", "$Recycle.Bin",
+        "Windows", "Program Files", "Program Files (x86)", "ProgramData",
         "System Volume Information", "Recovery", "Boot", "pagefile.sys", "hiberfil.sys", "swapfile.sys",
     ];
 
@@ -52,7 +52,8 @@ public static class KnownFolders
         }
 
         var parts = relative.Split('\\', StringSplitOptions.RemoveEmptyEntries);
-        return Locked.Contains(parts[0], StringComparer.OrdinalIgnoreCase)
+        return parts[0].StartsWith('$')
+            || Locked.Contains(parts[0], StringComparer.OrdinalIgnoreCase)
             || parts.Any(part => GameStores.Contains(part, StringComparer.OrdinalIgnoreCase))
             || (parts[0].Equals("Users", StringComparison.OrdinalIgnoreCase) && IsLockedAmongUsers(parts));
     }

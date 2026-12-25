@@ -216,6 +216,8 @@ public sealed class DiskTests
     [InlineData(@"C:\Users")]
     [InlineData(@"C:\Users\Camille")]
     [InlineData(@"C:\pagefile.sys")]
+    [InlineData(@"C:\$MFT")]
+    [InlineData(@"C:\$Recycle.Bin\S-1-5\$R1.txt")]
     [InlineData(@"C:\Users\Camille\Videos")]
     [InlineData(@"C:\Users\Camille\AppData")]
     [InlineData(@"C:\Users\Camille\AppData\Local")]

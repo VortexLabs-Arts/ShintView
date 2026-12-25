@@ -35,6 +35,7 @@ internal static class RecycleBin
 
     private static RecycleResult Explain(HRESULT error)
     {
+        System.Diagnostics.Trace.WriteLine($"Recycle bin answered {error.Value:X8}");
         if (error == HRESULT.COPYENGINE_E_SHARING_VIOLATION_SRC
             || error == HRESULT.COPYENGINE_E_SHARING_VIOLATION_DEST
             || error.Value is SharingViolation or LockViolation)
@@ -83,6 +84,7 @@ internal static class RecycleBin
 
         public void PreDeleteItem(uint dwFlags, IShellItem psiItem)
         {
+            System.Diagnostics.Trace.WriteLine($"Recycle bin before {dwFlags:X8}");
             if ((dwFlags & GoesToTheBin) == 0)
             {
                 Result = RecycleResult.TooBigForTheBin;
@@ -92,6 +94,7 @@ internal static class RecycleBin
 
         public void PostDeleteItem(uint dwFlags, IShellItem psiItem, HRESULT hrDelete, IShellItem psiNewlyCreated)
         {
+            System.Diagnostics.Trace.WriteLine($"Recycle bin after {dwFlags:X8} {hrDelete.Value:X8}");
             if (Result is not null)
             {
                 return;

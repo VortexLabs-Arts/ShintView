@@ -12,6 +12,10 @@ dotnet test
 SHINTVIEW_CAPTURES=docs/captures dotnet test --filter "FullyQualifiedName~CaptureTests"
 python3 tools/compress-captures.py docs/captures
 node tools/generate-icons.mjs <dossier lucide-static>
+python3 tools/generate-sounds.py        # les 8 sons
+tools/generate-ntfs-sample.sh           # petit disque NTFS des tests
+tools/build.ps1                         # Windows : application finale
+tools/pack.ps1                          # Windows : installateur, SHA-256, shint.json
 ```
 
 ## Organisation
@@ -21,6 +25,8 @@ node tools/generate-icons.mjs <dossier lucide-static>
 - `tests/ShintView.Tests` : tests et fausses données (`Samples/`). Les fausses données ne vont jamais dans `src/`.
 - `src/ShintView.Windows` : mesures, programmes, disque, Corbeille, widget natif. Compile sous Linux, tourne sous Windows seulement.
 - `src/ShintView.Scanner` : lecture administrateur de la `$MFT`, lecture seule.
+- `tests/ShintView.Windows.Tests` : vraie application sur la machine Windows de GitHub, captures dans les artefacts `bureau-*`.
+- `.github/workflows` : `ci.yml` (chaque envoi), `mesures.yml` (30 minutes, si le message du commit contient `[mesures]`), `publication.yml` (à la main, jamais par Claude).
 
 ## Règles de travail
 

@@ -27,7 +27,8 @@ public sealed class InstallerTests(ITestOutputHelper output)
         var installer = Environment.GetEnvironmentVariable("SHINTVIEW_INSTALLER");
         var next = Environment.GetEnvironmentVariable("SHINTVIEW_NEXT");
         Assert.SkipWhen(installer is null || next is null, "The installer is only built by the installer job.");
-        Assert.Empty(Traces());
+        var before = Traces();
+        output.WriteLine($"Left there by the build: {string.Join(", ", before)}");
 
         var watch = Stopwatch.StartNew();
         Run(installer!, "--silent");
@@ -74,7 +75,7 @@ public sealed class InstallerTests(ITestOutputHelper output)
 
         RunningApp.WaitFor("the end of the removal", () => Directory.Exists(Installed) ? null : "removed", seconds: 30);
         RunningApp.Capture("4 desinstallee");
-        Assert.Empty(Traces());
+        Assert.Empty(Traces().Except(before));
     }
 
     [Fact]

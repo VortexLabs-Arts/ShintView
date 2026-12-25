@@ -2,6 +2,7 @@ using System.Runtime.Versioning;
 using System.Security.Principal;
 using System.Text;
 using FlaUI.Core.Definitions;
+using Microsoft.Win32;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
 using ShintView.Windows.Disk;
@@ -44,8 +45,27 @@ public sealed class RecycleTests(ITestOutputHelper output) : IDisposable
     {
         using var drive = new TestDrive();
         var file = drive.Reserve(@"Videos\huge.mkv", 7L << 30, DateTime.UtcNow);
-        Assert.Equal(RecycleResult.TooBigForTheBin, await Recycle(file));
+        var answer = await Recycle(file);
         Assert.Equal(7L << 30, new FileInfo(file).Length);
+        Assert.Equal(RecycleResult.TooBigForTheBin, answer);
+    }
+
+    [Fact]
+    public async Task WhenTheBinIsTurnedOffNothingIsErased()
+    {
+        using var drive = new TestDrive();
+        Assert.Equal(RecycleResult.Done, await Recycle(drive.Write("first.txt", 100, 1)));
+        using (var settings = Registry.CurrentUser.CreateSubKey(
+            $@"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\{drive.VolumeId}"))
+        {
+            output.WriteLine(string.Join(", ", settings.GetValueNames().Select(name => $"{name} = {settings.GetValue(name)}")));
+            settings.SetValue("NukeOnDelete", 1);
+        }
+
+        var file = drive.Write("second.txt", 100, 2);
+        var answer = await Recycle(file);
+        Assert.True(File.Exists(file));
+        Assert.Equal(RecycleResult.NoBinOnThisDrive, answer);
     }
 
     [Fact]

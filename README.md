@@ -1,9 +1,49 @@
 # ShintView
 
-Comprendre en 10 secondes pourquoi votre PC rame ou est plein. Gratuit, sans publicité et sans compte.
+[Français](README.fr.md)
 
-La bêta 1 est en construction : il n'y a encore rien à installer. L'avancement est dans [docs/PLAN.md](docs/PLAN.md).
+Understand in 10 seconds why your PC is slow or full. Free, no ads, no account.
 
-![Accueil de ShintView](docs/captures/sombre-fr/02-accueil-3-orange.png)
+![Home screen: what is slowing the PC down and what to do](docs/captures/sombre-en/02-accueil-3-orange.png)
 
-Licence [MIT](LICENSE). Éléments utilisés : [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Home**: one plain sentence, one cause, one piece of advice.
+- **Programs**: what uses your PC, and a button to close it.
+- **Disk**: a map of what takes space, duplicates, big old files, games and apps, what grew.
+- **Widget**: a small display on the desktop, with your colors.
+
+![Map of the disk](docs/captures/clair-en/04-disque-3-carte.png)
+
+## Install
+
+1. Download `ShintView-Setup.exe` from the [releases page](https://github.com/VortexLabs-Arts/ShintView/releases).
+2. Open it. No administrator rights are needed.
+
+Windows may say "Windows protected your PC". This happens with new programs that have no paid signature. Click **More info**, then **Run anyway**. The file `ShintView-Setup.exe.sha256` lets you check that the download is the right one.
+
+Windows 10 (1809 or later) or Windows 11, 64-bit. To remove ShintView, use Windows Settings, Apps: nothing stays behind.
+
+## Your files and your privacy
+
+- Nothing about you or your PC is ever sent. The only connection looks for new versions on GitHub, and you can refuse it.
+- ShintView never erases a file for good. It moves it to the Recycle Bin, after asking. If that is impossible, it refuses.
+- Windows and program folders are locked.
+- Only "Read everything" asks for administrator rights, when you click it. It only reads names and sizes, then stops.
+
+## Not tested yet
+
+Every change is tested on a real Windows machine at GitHub (Windows Server 2025). These have not been tested:
+
+- Windows 10 and Windows 11 on a home PC;
+- the widget above a real game;
+- a PC that really goes to sleep, several screens, a real OneDrive folder.
+
+## Build
+
+```bash
+dotnet build
+dotnet test
+```
+
+On Windows, `tools/pack.ps1` builds the installer.
+
+[MIT](LICENSE) license. Other people's work used here: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

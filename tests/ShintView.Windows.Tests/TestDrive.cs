@@ -35,6 +35,16 @@ public sealed partial class TestDrive : IDisposable
         }
     }
 
+    public string VolumeId
+    {
+        get
+        {
+            var name = new char[64];
+            Assert.True(GetVolumeNameForVolumeMountPoint(Root, name, name.Length));
+            return new string(name)[@"\\?\Volume".Length..].TrimEnd('\0', '\\');
+        }
+    }
+
     public static void Run(string program, params string[] arguments)
     {
         using var process = Process.Start(new ProcessStartInfo(program, arguments) { RedirectStandardOutput = true, RedirectStandardError = true })!;
@@ -92,6 +102,10 @@ public sealed partial class TestDrive : IDisposable
         Run("diskpart.exe", "/s", script);
         File.Delete(script);
     }
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetVolumeNameForVolumeMountPointW", StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetVolumeNameForVolumeMountPoint(string root, [Out] char[] name, int length);
 
     [LibraryImport("kernel32.dll", EntryPoint = "CreateHardLinkW", StringMarshalling = StringMarshalling.Utf16)]
     [return: MarshalAs(UnmanagedType.Bool)]

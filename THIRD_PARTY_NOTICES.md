@@ -5,6 +5,9 @@ ShintView uses the work listed below. Each license text follows.
 | Component | Used for | License |
 |---|---|---|
 | [Avalonia](https://github.com/AvaloniaUI/Avalonia) 12.2.2 | Windows and controls | MIT |
+| [.NET](https://github.com/dotnet/runtime) 10 | Runtime, installed with ShintView | MIT |
+| [Velopack](https://github.com/velopack/velopack) 1.2.161 | Installer and updates | MIT |
+| [ANGLE](https://chromium.googlesource.com/angle/angle) | Drawing with the graphics card, used by Avalonia | BSD-3-Clause |
 | [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) 8.4.2 | Link between screens and data | MIT |
 | [MicroCom](https://github.com/kekekeks/MicroCom) 0.11.7 | Used by Avalonia | MIT |
 | [SkiaSharp](https://github.com/mono/SkiaSharp), [HarfBuzzSharp](https://github.com/mono/SkiaSharp) | Drawing | MIT |
@@ -13,11 +16,13 @@ ShintView uses the work listed below. Each license text follows.
 | [Inter](https://github.com/rsms/inter) 4.1 | Font | SIL Open Font License 1.1 |
 | [Lucide](https://github.com/lucide-icons/lucide) 1.96.0 | Icons | ISC, and MIT for the icons that come from Feather |
 
-xUnit (Apache-2.0) and Microsoft.NET.Test.Sdk (MIT) are used only to test ShintView. They are not part of the application.
+xUnit (Apache-2.0), Microsoft.NET.Test.Sdk (MIT) and FlaUI (MIT) are used only to test ShintView. Microsoft.Windows.CsWin32 (MIT) is used only to build it. They are not part of the application.
 
 ## MIT License
 
 - Avalonia: Copyright 2013-2026 © The AvaloniaUI Project
+- .NET: Copyright © .NET Foundation and Contributors. Its own notices are installed beside ShintView, in `DOTNET_NOTICES.txt`.
+- Velopack: Copyright © Velopack Ltd.
 - CommunityToolkit.Mvvm: Copyright © .NET Foundation and Contributors
 - MicroCom: Copyright © 2021 Nikita Tsukanov
 - SkiaSharp and HarfBuzzSharp: Copyright © 2015-2016 Xamarin, Inc., 2017-2018 Microsoft Corporation
@@ -267,4 +272,41 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+## ANGLE
+
+```text
+// Copyright 2018 The ANGLE Project Authors.
+// All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions
+// are met:
+//
+//     Redistributions of source code must retain the above copyright
+//     notice, this list of conditions and the following disclaimer.
+//
+//     Redistributions in binary form must reproduce the above
+//     copyright notice, this list of conditions and the following
+//     disclaimer in the documentation and/or other materials provided
+//     with the distribution.
+//
+//     Neither the name of TransGaming Inc., Google Inc., 3DLabs Inc.
+//     Ltd., nor the names of their contributors may be used to endorse
+//     or promote products derived from this software without specific
+//     prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+// "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+// LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
+// FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+// COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+// INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
+// BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+// LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+// CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+// LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
+// ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+// POSSIBILITY OF SUCH DAMAGE.
 ```

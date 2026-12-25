@@ -11,5 +11,8 @@ $fingerprint = (Get-FileHash $scanner -Algorithm SHA256).Hash
 if (Test-Path artifacts/ShintView) { Remove-Item artifacts/ShintView -Recurse }
 dotnet publish src/ShintView.App -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -p:DebugType=none "-p:Version=$Version" "-p:ScannerFingerprint=$fingerprint" -o artifacts/ShintView
 Copy-Item $scanner, LICENSE, THIRD_PARTY_NOTICES.md artifacts/ShintView
+$runtime = dotnet msbuild src/ShintView.App -getProperty:BundledNETCoreAppPackageVersion
+$packages = (dotnet nuget locals global-packages --list) -replace '^global-packages: '
+Copy-Item "$packages/microsoft.netcore.app.runtime.win-x64/$runtime/THIRD-PARTY-NOTICES.TXT" artifacts/ShintView/DOTNET_NOTICES.txt
 Remove-Item artifacts/ShintView/*.pdb
 Get-ChildItem artifacts/ShintView -Recurse -File | Measure-Object Length -Sum | ForEach-Object { "{0} files, {1:N0} MB" -f $_.Count, ($_.Sum / 1MB) }
