@@ -94,3 +94,13 @@ jobs:
           path: captures
           if-no-files-found: ignore
           retention-days: 7
+      - name: Installateur à essayer
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: matrix.part.id == 'installateur'
+        with:
+          name: ShintView-Setup
+          path: |
+            artifacts/release/ShintView-Setup.exe
+            artifacts/release/ShintView-Setup.exe.sha256
+          if-no-files-found: error
+          retention-days: 30
