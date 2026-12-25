@@ -1,0 +1,46 @@
+name: Vérification
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.part.name }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        part:
+          - name: Écrans
+            id: ecrans
+            filter: FullyQualifiedName~CaptureTests
+          - name: Règles et clics
+            id: regles
+            filter: FullyQualifiedName!~CaptureTests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - run: dotnet restore --locked-mode
+      - run: dotnet build --no-restore
+      - run: dotnet test --no-build --filter "${{ matrix.part.filter }}"
+        env:
+          SHINTVIEW_CAPTURES: captures
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: matrix.part.id == 'ecrans'
+        with:
+          name: captures-${{ matrix.os }}
+          path: captures
+          retention-days: 7
