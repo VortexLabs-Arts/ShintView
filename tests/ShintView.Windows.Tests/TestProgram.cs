@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 
 namespace ShintView.Windows.Tests;
 
@@ -10,8 +9,7 @@ public sealed class TestProgram : IDisposable
         Process = Process.Start(Location, arguments);
     }
 
-    public static string Location { get; } = Path.GetFullPath(typeof(TestProgram).Assembly
-        .GetCustomAttributes<AssemblyMetadataAttribute>().Single(data => data.Key == "TestProgram").Value!);
+    public static string Location => Places.TestProgram;
 
     public Process Process { get; }
 

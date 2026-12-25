@@ -1,3 +1,4 @@
+using Avalonia.Headless.XUnit;
 using ShintView.App.ViewModels;
 using ShintView.Core.Alerts;
 using ShintView.Core.Measures;
@@ -51,6 +52,39 @@ public sealed class AlertTests
         Assert.Equal(isStillQuiet, preferences.IsQuietNow());
         Assert.Equal(isStillQuiet, restarted.IsQuietNow());
         Assert.Equal(isStillQuiet ? quiet : Quiet.Off, preferences.Quiet);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AlertSound.SmallBell)]
+    [InlineData(AlertSound.Chime)]
+    [InlineData(AlertSound.LowTwice)]
+    [InlineData(AlertSound.Drop)]
+    [InlineData(AlertSound.Wood)]
+    [InlineData(AlertSound.Rising)]
+    [InlineData(AlertSound.Glass)]
+    [InlineData(AlertSound.Pulse)]
+    public void EverySoundIsShortAndFollowsTheVolume(AlertSound sound)
+    {
+        using var file = Avalonia.Platform.AssetLoader.Open(new Uri($"avares://ShintView/Assets/Sounds/{sound}.wav"));
+        using var copy = new MemoryStream();
+        file.CopyTo(copy);
+        var wave = copy.ToArray();
+        var seconds = (wave.Length - 44) / 2d / 22050;
+        Assert.InRange(seconds, 0.2, 1.5);
+        Assert.InRange(Loudest(wave), 20_000, 25_000);
+        Assert.InRange(Loudest(SoundFile.AtVolume(wave, 50)), 10_000, 12_500);
+        Assert.Equal(0, Loudest(SoundFile.AtVolume(wave, 0)));
+    }
+
+    private static int Loudest(byte[] wave)
+    {
+        var loudest = 0;
+        for (var index = 44; index < wave.Length; index += 2)
+        {
+            loudest = Math.Max(loudest, Math.Abs((int)BitConverter.ToInt16(wave, index)));
+        }
+
+        return loudest;
     }
 
     private static Verdict Memory(AlertLevel level) => level == AlertLevel.Calm

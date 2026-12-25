@@ -1,22 +1,30 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>false</IsPackable>
     <IsTestProject Condition="!$([MSBuild]::IsOSPlatform('Windows'))">false</IsTestProject>
+    <App>$(MSBuildThisFileDirectory)../../src/ShintView.App/</App>
+    <Program>$(MSBuildThisFileDirectory)../ShintView.TestProgram/</Program>
   </PropertyGroup>
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="FlaUI.UIA3" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/ShintView.Windows/ShintView.Windows.csproj" />
-    <ProjectReference Include="../ShintView.TestProgram/ShintView.TestProgram.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="$(App)ShintView.App.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="$(Program)ShintView.TestProgram.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
   <ItemGroup>
-    <AssemblyMetadata Include="TestProgram" Value="$(MSBuildThisFileDirectory)../ShintView.TestProgram/bin/$(Configuration)/net10.0-windows/ShintView.TestProgram.exe" />
+    <AssemblyMetadata Include="App" Value="$(App)bin/$(Configuration)/net10.0/ShintView.exe" />
+    <AssemblyMetadata Include="TestProgram" Value="$(Program)bin/$(Configuration)/net10.0-windows/ShintView.TestProgram.exe" />
   </ItemGroup>
 </Project>

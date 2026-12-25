@@ -67,6 +67,11 @@
           "xunit.v3.mtp-v1": "[3.2.2]"
         }
       },
+      "Avalonia.Angle.Windows.Natives": {
+        "type": "Transitive",
+        "resolved": "2.1.27548.20260419",
+        "contentHash": "l17nI3XVDN3oMnpjf2pnmJg0YTwK4m6NLsn/itAjDMdObTFxN77D5F1M9sRMSfViSY3KKcse1ROczwgoWLJsnA=="
+      },
       "Avalonia.Fonts.Inter": {
         "type": "Transitive",
         "resolved": "12.2.2",
@@ -283,18 +288,28 @@
           "xunit.v3.runner.common": "[3.2.2]"
         }
       },
-      "shintview.app": {
+      "ShintView": {
         "type": "Project",
         "dependencies": {
           "Avalonia": "[12.2.2, )",
           "Avalonia.BuildServices": "[12.0.0, )",
+          "Avalonia.HarfBuzz": "[12.2.2, )",
+          "Avalonia.Skia": "[12.2.2, )",
           "Avalonia.Themes.Simple": "[12.2.2, )",
+          "Avalonia.Win32": "[12.2.2, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
-          "ShintView.Core": "[0.1.0-beta.1, )"
+          "ShintView.Core": "[0.1.0-beta.1, )",
+          "ShintView.Windows": "[0.1.0-beta.1, )"
         }
       },
       "shintview.core": {
         "type": "Project"
+      },
+      "shintview.windows": {
+        "type": "Project",
+        "dependencies": {
+          "ShintView.Core": "[0.1.0-beta.1, )"
+        }
       },
       "Avalonia": {
         "type": "CentralTransitive",
@@ -314,6 +329,16 @@
         "contentHash": "04xHpIGoA7sVKNe4Xb0DIHiw+kdb18haLPgSURtygKOHGZsjACP44LIJQ9JCf2X7XL8KNPYkD3ArNyHnN0TpbQ==",
         "dependencies": {
           "Avalonia": "12.2.2"
+        }
+      },
+      "Avalonia.Win32": {
+        "type": "CentralTransitive",
+        "requested": "[12.2.2, )",
+        "resolved": "12.2.2",
+        "contentHash": "Hw5xSljFSFpvMM9eS4KDb5SyYIfUVhsHX4acsx0S1pyOZq+53Vvr2Mu3F0OPzoKsR22KVtK/vcKYjefuh6OO6A==",
+        "dependencies": {
+          "Avalonia": "12.2.2",
+          "Avalonia.Angle.Windows.Natives": "2.1.27548.20260419"
         }
       },
       "CommunityToolkit.Mvvm": {

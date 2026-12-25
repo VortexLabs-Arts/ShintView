@@ -135,6 +135,8 @@
   "history.later": "Plus tard",
   "history.now": "Maintenant",
   "history.note": "Gardé en mémoire seulement, effacé à la fermeture de ShintView.",
+  "tray.open": "Ouvrir ShintView",
+  "tray.quit": "Quitter ShintView",
   "column.program": "Programme",
   "column.processor": "Processeur",
   "column.memory": "Mémoire",

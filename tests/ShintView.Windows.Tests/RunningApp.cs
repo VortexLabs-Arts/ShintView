@@ -1,0 +1,125 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Capturing;
+using FlaUI.Core.Definitions;
+using FlaUI.UIA3;
+
+namespace ShintView.Windows.Tests;
+
+public sealed partial class RunningApp : IDisposable
+{
+    private const uint TrayMessage = 0x0400 + 1;
+    private const nint ContextMenu = 0x007B;
+
+    private readonly UIA3Automation _automation = new();
+
+    public RunningApp(bool isFirstLaunch = true, params string[] arguments)
+    {
+        Assert.SkipUnless(
+            Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true", "These tests replace the settings of ShintView.");
+        if (isFirstLaunch && Directory.Exists(Places.Settings))
+        {
+            Directory.Delete(Places.Settings, recursive: true);
+        }
+
+        Watch = Stopwatch.StartNew();
+        Process = Process.Start(Places.App, arguments);
+    }
+
+    public Stopwatch Watch { get; }
+
+    public Process Process { get; }
+
+    public Window Window => WaitFor("the window", FindWindow);
+
+    public bool HasWindow => FindWindow() is not null;
+
+    public static T WaitFor<T>(string what, Func<T?> find, int seconds = 20)
+        where T : class
+    {
+        var watch = Stopwatch.StartNew();
+        while (watch.Elapsed.TotalSeconds < seconds)
+        {
+            if (find() is { } found)
+            {
+                return found;
+            }
+
+            Thread.Sleep(50);
+        }
+
+        Capture($"echec {what}");
+        throw new TimeoutException($"Never seen: {what}");
+    }
+
+    public static void Capture(string name)
+    {
+        if (Environment.GetEnvironmentVariable("SHINTVIEW_CAPTURES") is { Length: > 0 } folder)
+        {
+            Directory.CreateDirectory(folder);
+            using var image = FlaUI.Core.Capturing.Capture.Screen();
+            image.ToFile(Path.Combine(folder, $"{name}.png"));
+        }
+    }
+
+    public AutomationElement Find(string name, ControlType? type = null) => WaitFor(name, () => Window
+        .FindAllDescendants(condition => condition.ByName(name))
+        .FirstOrDefault(element => !element.IsOffscreen && (type is null || element.ControlType == type)));
+
+    public bool Shows(string name) => FindWindow()?.FindFirstDescendant(condition => condition.ByName(name)) is { IsOffscreen: false };
+
+    public void Click(string name, ControlType? type = null)
+    {
+        Find(name, type).Click();
+        Thread.Sleep(300);
+    }
+
+    public void SkipWelcome()
+    {
+        Click("Skip", ControlType.Button);
+        Find("Home");
+    }
+
+    public void ChooseInTray(string name)
+    {
+        var tray = FindWindowEx(0, 0, "ShintView.Tray", null);
+        Assert.NotEqual(0, tray);
+        PostMessage(tray, TrayMessage, (300 << 16) | 300, ContextMenu);
+        var item = WaitFor($"menu {name}", () => _automation.GetDesktop()
+            .FindFirstDescendant(condition => condition.Menu())?
+            .FindFirstDescendant(condition => condition.ByName(name)));
+        Capture("menu de l'icone");
+        item.Click();
+        Thread.Sleep(300);
+    }
+
+    public void Quit()
+    {
+        ChooseInTray("Quit ShintView");
+        Assert.True(Process.WaitForExit(10_000));
+        Assert.Equal(0, Process.ExitCode);
+    }
+
+    public void Dispose()
+    {
+        if (!Process.HasExited)
+        {
+            Process.Kill();
+            Process.WaitForExit();
+        }
+
+        Process.Dispose();
+        _automation.Dispose();
+    }
+
+    private Window? FindWindow() => _automation.GetDesktop()
+        .FindFirstChild(condition => condition.ByName("ShintView").And(condition.ByProcessId(Process.Id)))?.AsWindow();
+
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindowEx(nint parent, nint after, string kind, string? title);
+
+    [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PostMessage(nint window, uint message, nint first, nint second);
+}
