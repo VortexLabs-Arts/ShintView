@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using System.Text.Json;
 using FlaUI.Core.Definitions;
 using Microsoft.Win32;
@@ -6,6 +7,7 @@ using ShintView.Windows.Programs;
 
 namespace ShintView.Windows.Tests;
 
+[SupportedOSPlatform("windows10.0.17763")]
 public sealed class InstallerTests(ITestOutputHelper output)
 {
     private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShintView";
