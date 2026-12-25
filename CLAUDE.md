@@ -1,0 +1,48 @@
+# ShintView
+
+Application Windows (C#, .NET 10, Avalonia 12) qui explique en 10 secondes pourquoi un PC rame ou est plein. Public débutant. Le propriétaire ne code pas : lui parler en français simple, avec des captures.
+
+Référence : `docs/CAHIER_DES_CHARGES.md`. Suivi : `docs/PLAN.md`.
+
+## Commandes
+
+```bash
+dotnet build
+dotnet test
+SHINTVIEW_CAPTURES=docs/captures dotnet test --filter "FullyQualifiedName~CaptureTests"
+python3 tools/compress-captures.py docs/captures
+node tools/generate-icons.mjs <dossier lucide-static>
+```
+
+## Organisation
+
+- `src/ShintView.Core` : modèles, règles, langues, arbre du disque, calcul de la carte. Aucune API Windows.
+- `src/ShintView.App` : interface Avalonia. Compile sous Linux.
+- `tests/ShintView.Tests` : tests et fausses données (`Samples/`). Les fausses données ne vont jamais dans `src/`.
+- À venir à l'étape 2 : `ShintView.Windows`, `ShintView.Scanner`.
+
+## Règles de travail
+
+- Branche `beta-1`, une seule PR en brouillon. Ne jamais fusionner ni lancer la publication.
+- `gh pr` et `gh issue` sont refusés dans le cloud : utiliser `gh api`.
+- Ne jamais dire qu'une chose marche sous Windows sans exécution GitHub Actions qui le prouve.
+- Ne jamais affaiblir un test pour qu'il passe.
+- Versions figées dans `Directory.Packages.props`. xUnit reste en 3.2.x : Avalonia.Headless.XUnit 12 refuse la version 4.
+- `Avalonia.Controls.TreeDataGrid` est sous licence commerciale : ne pas l'utiliser.
+- Pas de commentaire dans le code sauf s'il évite une vraie erreur. Pas de code mort. Avertissements = erreurs.
+
+## Design
+
+- Couleurs seulement dans `src/ShintView.App/Theme/Palette.axaml`. Un test échoue si une couleur est écrite ailleurs.
+- Bleu : sélection, focus clavier et liens uniquement.
+- Couleurs d'état : icônes, barres, points et courbes uniquement, toujours avec une icône et un texte. Jamais sur du texte.
+- Sans alerte, barres et courbes en gris neutre.
+- Tailles 12, 14, 16, 20, 28. Graisses normale et semi-grasse. Espacements multiples de 4. Arrondi 8 (cartes), 6 (boutons).
+- Un seul bouton principal par écran. Pas de carte dans une carte.
+- Icônes Lucide au trait, générées dans `Theme/Icons.axaml`.
+
+## Textes
+
+- `src/ShintView.Core/Languages/en.json` et `fr.json`, mêmes clés et mêmes trous.
+- Phrases courtes, mots de tous les jours : « mémoire » plutôt que « allocation ».
+- Un texte peut être raccourci par « … » seulement s'il porte la classe `trim` (noms de fichiers et de programmes).
