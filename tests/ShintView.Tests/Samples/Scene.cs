@@ -29,7 +29,7 @@ public sealed class Scene : IDisposable
         Disk = disk ?? new SampleDiskActions();
         Shell = new ShellViewModel(
             new Preferences(new AppSettings { HasFinishedWelcome = !isFirstLaunch }),
-            new AppServices(Programs, Disk, Sounds, new SampleIcons()));
+            new AppServices(Programs, Disk, Sounds, new SampleIcons(), Updates));
         if (isMeasured)
         {
             Measure();
@@ -47,6 +47,8 @@ public sealed class Scene : IDisposable
     public SampleDiskActions Disk { get; }
 
     public SampleSounds Sounds { get; } = new();
+
+    public SampleUpdates Updates { get; } = new();
 
     public ShellViewModel Shell { get; }
 

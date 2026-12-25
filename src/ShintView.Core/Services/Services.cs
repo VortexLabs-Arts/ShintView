@@ -89,7 +89,14 @@ public interface IDiskActions
 
 public interface ISoundPlayer
 {
-    void Play(AlertSound sound, double volume);
+    void Play(AlertSound sound, double percent);
 }
 
-public sealed record AppServices(IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds, IProgramIcons Icons);
+public interface IUpdates
+{
+    Task<string?> FindAsync();
+
+    Task<bool> InstallAsync(IProgress<double> progress);
+}
+
+public sealed record AppServices(IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds, IProgramIcons Icons, IUpdates Updates);

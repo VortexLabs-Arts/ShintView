@@ -4,12 +4,13 @@ on:
   push:
     branches: [master]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -56,6 +57,7 @@ jobs:
         part:
           - { id: mesures, filter: "FullyQualifiedName~MeasureTests|FullyQualifiedName~ProgramTests" }
           - { id: application, filter: "FullyQualifiedName~AppTests" }
+          - { id: installateur, filter: "FullyQualifiedName~InstallerTests" }
           - { id: disque, filter: "FullyQualifiedName~DiskTests|FullyQualifiedName~RecycleTests|FullyQualifiedName~InstalledTests" }
           - { id: disque-systeme, filter: "FullyQualifiedName~SystemDriveTests" }
           - { id: widget, filter: "FullyQualifiedName~WidgetTests" }
@@ -69,10 +71,17 @@ jobs:
       - run: dotnet restore --locked-mode
       - run: dotnet build --no-restore
       - name: ShintView et Scanner comme dans l'installateur
-        if: startsWith(matrix.part.id, 'disque')
+        if: matrix.part.id != 'mesures' && matrix.part.id != 'installateur'
         run: |
           tools/build.ps1
           "SHINTVIEW_APP=${{ github.workspace }}/artifacts/ShintView/ShintView.exe" >> $env:GITHUB_ENV
+      - name: Installateur de cette version et de la suivante
+        if: matrix.part.id == 'installateur'
+        run: |
+          tools/pack.ps1
+          tools/pack.ps1 -Version 9.9.9 -Output artifacts/next
+          "SHINTVIEW_INSTALLER=${{ github.workspace }}/artifacts/release/ShintView-Setup.exe" >> $env:GITHUB_ENV
+          "SHINTVIEW_NEXT=${{ github.workspace }}/artifacts/next" >> $env:GITHUB_ENV
       - name: Écran de taille courante
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - run: dotnet test tests/ShintView.Windows.Tests --no-build --filter "${{ matrix.part.filter }}" --logger "console;verbosity=detailed" --blame-hang-timeout 20m

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using ShintView.App.Desktop;
 using ShintView.Windows.Desktop;
+using Velopack;
 
 namespace ShintView.App;
 
@@ -13,9 +14,16 @@ internal static class Program
     {
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763))
         {
+            VelopackApp.Build()
+                .OnBeforeUninstallFastCallback(ForgetEverything)
+                .SetAutoApplyOnStartup(false)
+                .Run();
             Run(arguments);
         }
     }
+
+    [SupportedOSPlatform("windows10.0.17763")]
+    private static void ForgetEverything(SemanticVersion version) => WindowsPreferences.ForgetEverything(DesktopHost.Folder);
 
     [SupportedOSPlatform("windows10.0.17763")]
     private static void Run(string[] arguments)

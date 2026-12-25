@@ -15,6 +15,12 @@ public sealed partial class RunningApp : IDisposable
 
     private readonly UIA3Automation _automation = new();
 
+    public RunningApp(Process process)
+    {
+        Watch = Stopwatch.StartNew();
+        Process = process;
+    }
+
     public RunningApp(bool isFirstLaunch = true, AppSettings? settings = null, params string[] arguments)
     {
         Assert.SkipUnless(

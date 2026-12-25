@@ -19,6 +19,15 @@ public static class WindowsPreferences
         return isOn;
     }
 
+    public static void ForgetEverything(string settingsFolder)
+    {
+        StartWithWindows(false);
+        if (Directory.Exists(settingsFolder))
+        {
+            Directory.Delete(settingsFolder, recursive: true);
+        }
+    }
+
     public static void StartWithWindows(bool isWanted)
     {
         using var key = Registry.CurrentUser.CreateSubKey(RunKey);

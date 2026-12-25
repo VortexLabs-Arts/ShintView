@@ -88,8 +88,8 @@ public sealed class RecycleTests(ITestOutputHelper output) : IDisposable
     {
         var first = Write("a.txt");
         var second = Write("b.txt");
-        var different = Write("c.txt", "something longer");
-        Assert.Equal(RecycleResult.LastCopy, await _disk.RecycleAsync(first, [different, Path.Combine(_folder, "gone.txt")]));
+        var different = Write("c.txt", "same size, other");
+        Assert.Equal(RecycleResult.LastCopy, await _disk.RecycleAsync(first, [different, first, Path.Combine(_folder, "gone.txt")]));
         Assert.True(File.Exists(first));
         Assert.Equal(RecycleResult.Done, await _disk.RecycleAsync(first, [second]));
         Assert.False(File.Exists(first));

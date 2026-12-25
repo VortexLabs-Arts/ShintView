@@ -25,16 +25,20 @@ public sealed class DesktopHost : IDisposable
 {
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(400);
 
-    private readonly IClassicDesktopStyleApplicationLifetime _lifetime;
-    private static readonly string Folder = Path.Combine(
+    private static readonly TimeSpan BeforeFirstLook = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan BetweenLooks = TimeSpan.FromHours(24);
+
+    public static readonly string Folder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ShintView");
 
     private static readonly string? ScannerFingerprint = typeof(DesktopHost).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>().SingleOrDefault(data => data.Key == nameof(ScannerFingerprint))?.Value;
 
+    private readonly IClassicDesktopStyleApplicationLifetime _lifetime;
     private readonly SettingsFile _file = new(Path.Combine(Folder, "settings.json"));
 
     private readonly DispatcherTimer _saving;
+    private readonly DispatcherTimer _looking;
     private readonly SystemMeter _meter = new();
     private readonly WindowsDisk _disk = new(
         Path.Combine(Folder, "scans"),
@@ -55,7 +59,8 @@ public sealed class DesktopHost : IDisposable
         Texts.Current.Use(loaded.Settings.Language);
         _preferences = new Preferences(loaded.Settings);
         _shell = new ShellViewModel(_preferences, new AppServices(
-            new ProgramCloser(_meter.Programs), _disk, _sounds, new ProgramIcons()));
+            new ProgramCloser(_meter.Programs), _disk, _sounds, new ProgramIcons(),
+            Updates.FromGitHub(() => _lifetime.Shutdown())));
         _shell.Settings.WasRepaired = loaded.WasRepaired;
 
         _saving = new DispatcherTimer(SaveDelay, DispatcherPriority.Background, (_, _) => Save()) { IsEnabled = false };
@@ -76,6 +81,9 @@ public sealed class DesktopHost : IDisposable
         _watcher.Alerted += Alert;
         _watcher.Start();
 
+        _looking = new DispatcherTimer(BeforeFirstLook, DispatcherPriority.Background, OnTimeToLook);
+        _looking.Start();
+
         instance.WhenStartedAgain(() => Dispatcher.UIThread.Post(OpenWindow));
         if (!_preferences.HasFinishedWelcome || lifetime.Args?.Contains(WindowsPreferences.BackgroundArgument) != true)
         {
@@ -85,6 +93,7 @@ public sealed class DesktopHost : IDisposable
 
     public void Dispose()
     {
+        _looking.Stop();
         _watcher.Dispose();
         _widget.Close();
         _tray.Dispose();
@@ -122,6 +131,12 @@ public sealed class DesktopHost : IDisposable
                 WindowsPreferences.StartWithWindows(_preferences.StartsWithWindows);
                 break;
         }
+    }
+
+    private async void OnTimeToLook(object? sender, EventArgs e)
+    {
+        _looking.Interval = BetweenLooks;
+        await _shell.Update.LookAsync();
     }
 
     private void Save()

@@ -26,6 +26,16 @@
               <c:Logo Width="24" Height="24" />
               <TextBlock Classes="heading" Text="ShintView" />
             </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom"
+                        Margin="12,0,0,0"
+                        DataContext="{Binding Update}"
+                        IsVisible="{Binding IsVisible}"
+                        Spacing="4">
+              <TextBlock Classes="small soft" Text="{Binding Message}" TextWrapping="Wrap" />
+              <Button Classes="link" Command="{Binding InstallCommand}" IsVisible="{Binding !IsInstalling}">
+                <TextBlock Text="{t:Tr update.install}" />
+              </Button>
+            </StackPanel>
             <ListBox Classes="navigation"
                      AutomationProperties.Name="{t:Tr nav.label}"
                      ItemsSource="{Binding Navigation}"

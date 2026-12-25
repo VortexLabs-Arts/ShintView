@@ -72,19 +72,48 @@ public static class DuplicateFinder
                     return null;
                 }
 
-                using var stream = new FileStream(
-                    path,
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.ReadWrite | FileShare.Delete,
-                    bufferSize: 0,
-                    FileOptions.SequentialScan);
+                using var stream = Open(path);
                 return read(stream);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 return null;
             }
+        }
+    }
+
+    public static bool AreSame(string first, string second)
+    {
+        try
+        {
+            if (OnlineFiles.IsOnlineOnly(File.GetAttributes(first)) || OnlineFiles.IsOnlineOnly(File.GetAttributes(second)))
+            {
+                return false;
+            }
+
+            using var one = Open(first);
+            using var other = Open(second);
+            if (one.Length != other.Length)
+            {
+                return false;
+            }
+
+            var left = new byte[BufferLength];
+            var right = new byte[BufferLength];
+            for (int length; (length = one.ReadAtLeast(left, BufferLength, throwOnEndOfStream: false)) > 0;)
+            {
+                if (other.ReadAtLeast(right, length, throwOnEndOfStream: false) != length
+                    || !left.AsSpan(0, length).SequenceEqual(right.AsSpan(0, length)))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 
@@ -106,6 +135,9 @@ public static class DuplicateFinder
             }),
         ];
     }
+
+    private static FileStream Open(string path) => new(
+        path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0, FileOptions.SequentialScan);
 
     private static List<List<int>> Split(IReadOnlyList<int> nodes, Func<int, string?> key) => Split([nodes], key);
 

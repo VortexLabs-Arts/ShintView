@@ -11,11 +11,8 @@ namespace ShintView.Windows.Disk;
 internal static class RecycleBin
 {
     private const uint GoesToTheBin = 0x80;
-
-    private static readonly HashSet<int> InUse =
-    [
-        unchecked((int)0x80270027), unchecked((int)0x80270028), unchecked((int)0x80070020), unchecked((int)0x80070021),
-    ];
+    private const int SharingViolation = unchecked((int)0x80070020);
+    private const int LockViolation = unchecked((int)0x80070021);
 
     public static Task<RecycleResult> MoveAsync(string path)
     {
@@ -26,18 +23,28 @@ internal static class RecycleBin
             {
                 answer.SetResult(Move(path));
             }
-            catch (COMException error)
-            {
-                answer.SetResult(InUse.Contains(error.HResult) ? RecycleResult.InUse : RecycleResult.Refused);
-            }
             catch (Exception error)
             {
-                answer.SetException(error);
+                answer.SetResult(Explain((HRESULT)error.HResult));
             }
         }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         return answer.Task;
+    }
+
+    private static RecycleResult Explain(HRESULT error)
+    {
+        if (error == HRESULT.COPYENGINE_E_SHARING_VIOLATION_SRC
+            || error == HRESULT.COPYENGINE_E_SHARING_VIOLATION_DEST
+            || error.Value is SharingViolation or LockViolation)
+        {
+            return RecycleResult.InUse;
+        }
+
+        return error == HRESULT.COPYENGINE_E_RECYCLE_SIZE_TOO_BIG || error == HRESULT.COPYENGINE_E_RECYCLE_FORCE_NUKE
+            ? RecycleResult.TooBigForTheBin
+            : RecycleResult.Refused;
     }
 
     private static unsafe RecycleResult Move(string path)
@@ -91,8 +98,7 @@ internal static class RecycleBin
             }
 
             Result = hrDelete.Succeeded && psiNewlyCreated is not null ? RecycleResult.Done
-                : InUse.Contains(hrDelete.Value) ? RecycleResult.InUse
-                : RecycleResult.Refused;
+                : Explain(hrDelete);
         }
 
         public void StartOperations()

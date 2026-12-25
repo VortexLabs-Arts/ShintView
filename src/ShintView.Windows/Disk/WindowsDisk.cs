@@ -59,7 +59,7 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
             return answer;
         }
 
-        return otherCopies.Count > 0 && !otherCopies.Any(copy => IsStillACopy(copy, realPath))
+        return otherCopies.Count > 0 && !otherCopies.Any(copy => RecycleGuard.RealPath(copy) != realPath && DuplicateFinder.AreSame(copy, realPath))
             ? RecycleResult.LastCopy
             : await RecycleBin.MoveAsync(realPath);
     });
@@ -74,18 +74,6 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
     }
 
     public bool Uninstall(string applicationId) => InstalledPrograms.Uninstall(applicationId);
-
-    private static bool IsStillACopy(string path, string original)
-    {
-        try
-        {
-            return new FileInfo(path) is { Exists: true } copy && copy.Length == new FileInfo(original).Length;
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
 
     private FoundItems Find(DiskTree tree, DiskFilter filter, IProgress<double> progress, CancellationToken cancellation) => filter switch
     {

@@ -21,6 +21,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Disk = new DiskViewModel(services.Disk, AskAsync);
         Widget = new WidgetEditorViewModel(preferences);
         Settings = new SettingsViewModel(preferences, services.Sounds);
+        Update = new UpdateViewModel(preferences, services.Updates);
         Navigation =
         [
             new("Icon.Home", new LiveText("nav.home"), Home),
@@ -49,6 +50,8 @@ public sealed partial class ShellViewModel : ObservableObject
     public WidgetEditorViewModel Widget { get; }
 
     public SettingsViewModel Settings { get; }
+
+    public UpdateViewModel Update { get; }
 
     public IReadOnlyList<NavigationItem> Navigation { get; }
 

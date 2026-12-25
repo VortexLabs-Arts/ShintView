@@ -577,7 +577,34 @@ public sealed class InteractionTests
         scene.Shell.Preferences.Volume = 25;
         settings.PlayCommand.Execute(settings.CriticalSound);
         settings.PlayCommand.Execute(settings.SoundChoices.Single(choice => choice.Value == AlertSound.None));
-        Assert.Equal([(AlertSound.LowTwice, 0.25)], scene.Sounds.Played);
+        Assert.Equal([(AlertSound.LowTwice, 25)], scene.Sounds.Played);
+    }
+
+    [AvaloniaFact]
+    public async Task ANewVersionIsOnlySearchedAndInstalledWithAgreement()
+    {
+        using var scene = new Scene();
+        var update = scene.Shell.Update;
+        scene.Updates.Newer = "0.2.0";
+        await update.LookAsync();
+        Assert.Equal(0, scene.Updates.Looks);
+        Assert.False(update.IsVisible);
+
+        scene.Shell.Preferences.LooksForUpdates = true;
+        Assert.Equal((1, "Version 0.2.0 is available."), (scene.Updates.Looks, update.Message));
+        Assert.Null(scene.Updates.Progress);
+
+        update.InstallCommand.Execute(null);
+        scene.Updates.Progress!.Report(42);
+        Scene.Settle();
+        Assert.Equal("Downloading: 42%", update.Message);
+        scene.Updates.Install.SetResult(false);
+        Scene.Settle();
+        Assert.Equal("The download did not finish. Check your connection.", update.Message);
+
+        scene.Shell.Preferences.LooksForUpdates = false;
+        Assert.False(update.IsVisible);
+        Assert.Equal(1, scene.Updates.Looks);
     }
 
     [AvaloniaTheory]

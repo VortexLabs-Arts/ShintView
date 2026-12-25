@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using Microsoft.Win32.SafeHandles;
 using ShintView.Core.Disk;
 using ShintView.Core.Services;
 using ShintView.Windows.Programs;
@@ -44,14 +45,7 @@ public static class RecycleGuard
             return RecycleResult.NoBinOnThisDrive;
         }
 
-        using var handle = PInvoke.CreateFile(
-            LongPath + path,
-            ReadAttributes,
-            FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE,
-            null,
-            FILE_CREATION_DISPOSITION.OPEN_EXISTING,
-            FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_OPEN_REPARSE_POINT,
-            null);
+        using var handle = Open(path);
         if (handle.IsInvalid)
         {
             return (WIN32_ERROR)Marshal.GetLastPInvokeError() is WIN32_ERROR.ERROR_FILE_NOT_FOUND or WIN32_ERROR.ERROR_PATH_NOT_FOUND
@@ -88,6 +82,21 @@ public static class RecycleGuard
 
         return attributes.HasFlag(FileAttributes.Directory) ? CheckContent(real) : RecycleResult.Done;
     }
+
+    public static string? RealPath(string path)
+    {
+        using var handle = Open(path);
+        return handle.IsInvalid ? null : RealPathOf(handle);
+    }
+
+    private static SafeFileHandle Open(string path) => PInvoke.CreateFile(
+        LongPath + path,
+        ReadAttributes,
+        FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE,
+        null,
+        FILE_CREATION_DISPOSITION.OPEN_EXISTING,
+        FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_OPEN_REPARSE_POINT,
+        null);
 
     private static bool IsLocked(string path)
     {

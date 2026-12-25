@@ -151,5 +151,29 @@ public sealed class SampleSounds : ISoundPlayer
 {
     public List<(AlertSound Sound, double Volume)> Played { get; } = [];
 
-    public void Play(AlertSound sound, double volume) => Played.Add((sound, volume));
+    public void Play(AlertSound sound, double percent) => Played.Add((sound, percent));
+}
+
+public sealed class SampleUpdates : IUpdates
+{
+    public string? Newer { get; set; }
+
+    public int Looks { get; private set; }
+
+    public TaskCompletionSource<bool> Install { get; private set; } = new();
+
+    public IProgress<double>? Progress { get; private set; }
+
+    public Task<string?> FindAsync()
+    {
+        Looks++;
+        return Task.FromResult(Newer);
+    }
+
+    public Task<bool> InstallAsync(IProgress<double> progress)
+    {
+        Progress = progress;
+        Install = new TaskCompletionSource<bool>();
+        return Install.Task;
+    }
 }

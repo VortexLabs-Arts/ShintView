@@ -7,4 +7,7 @@
     <IsPackable>false</IsPackable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/ShintView.Windows/ShintView.Windows.csproj" />
+  </ItemGroup>
 </Project>

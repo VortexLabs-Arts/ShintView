@@ -1,4 +1,8 @@
 using System.Runtime.InteropServices;
+using ShintView.Windows.Desktop;
+using Velopack;
+using Velopack.Locators;
+using Velopack.Sources;
 
 namespace ShintView.TestProgram;
 
@@ -32,12 +36,31 @@ internal static class Program
             case "fullscreen":
                 Application.Run(FullScreen(isTopmost: arguments.Contains("topmost")));
                 break;
+            case "update":
+                Update(arguments[1], arguments[2], arguments[3]).Wait();
+                break;
             case "stubborn":
                 var stubborn = new Form { Text = "ShintView stubborn test" };
                 stubborn.FormClosing += (_, closing) => closing.Cancel = true;
                 Application.Run(stubborn);
                 break;
         }
+    }
+
+    private static async Task Update(string installed, string version, string source)
+    {
+        var place = new TestVelopackLocator(
+            "ShintView",
+            version,
+            Path.Combine(installed, "packages"),
+            Path.Combine(installed, "current"),
+            installed,
+            Path.Combine(installed, "Update.exe"),
+            channel: "win");
+        var updates = new Updates(
+            new UpdateManager(new SimpleFileSource(new DirectoryInfo(source)), null, place), () => Environment.Exit(0));
+        File.WriteAllText(Path.Combine(source, "found.txt"), await updates.FindAsync());
+        Environment.Exit(await updates.InstallAsync(new Progress<double>()) ? 0 : 1);
     }
 
     private static Form FullScreen(bool isTopmost)

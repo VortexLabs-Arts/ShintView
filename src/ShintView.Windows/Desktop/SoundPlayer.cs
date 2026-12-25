@@ -8,11 +8,11 @@ namespace ShintView.Windows.Desktop;
 
 public sealed class SoundPlayer(Func<AlertSound, byte[]> load) : ISoundPlayer
 {
-    public void Play(AlertSound sound, double volume)
+    public void Play(AlertSound sound, double percent)
     {
-        if (sound != AlertSound.None && volume > 0)
+        if (sound != AlertSound.None && percent > 0)
         {
-            _ = Task.Run(() => PlayNow(SoundFile.AtVolume(load(sound), volume)));
+            _ = Task.Run(() => PlayNow(SoundFile.AtVolume(load(sound), percent)));
         }
     }
 

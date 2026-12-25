@@ -145,7 +145,7 @@
             <c:Logo Width="48" Height="48" />
             <StackPanel VerticalAlignment="Center" Spacing="2">
               <TextBlock Classes="title" Text="ShintView" />
-              <TextBlock Classes="soft" Text="{t:Tr about.version}" />
+              <TextBlock Classes="soft" Text="{Binding VersionText}" />
             </StackPanel>
           </StackPanel>
           <TextBlock Classes="lead" Margin="0,12,0,0" Text="{t:Tr about.promise}" />

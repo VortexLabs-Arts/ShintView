@@ -62,6 +62,11 @@ public sealed class CaptureTests
             }
         }
 
+        using var newer = new Scene(ThemeOf(theme), language, state: SamplePc.States[0]);
+        newer.Updates.Newer = "0.2.0";
+        newer.Shell.Preferences.LooksForUpdates = true;
+        Save(newer, "02-accueil-8-nouvelle-version", theme, language);
+
         using var waiting = new Scene(ThemeOf(theme), language, isMeasured: false);
         Save(waiting, "02-accueil-6-chargement", theme, language);
         waiting.Shell.Home.State = PageState.Failed;

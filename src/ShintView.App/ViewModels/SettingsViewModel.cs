@@ -1,3 +1,4 @@
+using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ShintView.Core.Alerts;
@@ -9,6 +10,9 @@ namespace ShintView.App.ViewModels;
 
 public sealed partial class SettingsViewModel : PageViewModel
 {
+    private static readonly string ProductVersion = typeof(SettingsViewModel).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+
     private readonly ISoundPlayer _sounds;
 
     public SettingsViewModel(Preferences preferences, ISoundPlayer sounds)
@@ -77,6 +81,8 @@ public sealed partial class SettingsViewModel : PageViewModel
         set => Preferences.CriticalSound = value?.Value ?? Preferences.CriticalSound;
     }
 
+    public string VersionText => Text.Format("about.version", ("version", ProductVersion));
+
     public string VolumeText => Format.Percent(Preferences.Volume);
 
     protected override void OnLanguageChanged()
@@ -108,7 +114,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         if (choice is not null and not { Value: AlertSound.None })
         {
-            _sounds.Play(choice.Value, Preferences.Volume / 100);
+            _sounds.Play(choice.Value, Preferences.Volume);
         }
     }
 
