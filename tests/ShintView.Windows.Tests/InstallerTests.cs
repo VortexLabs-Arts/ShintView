@@ -82,7 +82,13 @@ public sealed class InstallerTests(ITestOutputHelper output)
         RunningApp.WaitFor("the end of the removal", () => Directory.Exists(Installed) ? null : "removed", seconds: 30);
         output.WriteLine("Nothing left in " + Installed);
         RunningApp.Capture("4 desinstallee");
-        Assert.Empty(Traces().Except(before));
+        var left = Traces().Except(before).ToArray();
+        foreach (var file in left.Where(Directory.Exists).SelectMany(folder => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)))
+        {
+            output.WriteLine($"Left behind: {file}");
+        }
+
+        Assert.Empty(left);
     }
 
     [Fact]

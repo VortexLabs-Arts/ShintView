@@ -44,3 +44,13 @@ Un commit par fonction testée.
 | 15 | Mesures de performance | Vrais chiffres dans la PR : ouverture, 30 minutes de widget, 1 million de fichiers |
 | 16 | Workflow de publication, README, notices | Workflow prêt, non lancé |
 | 17 | Relecture par un sous-agent neuf, corrections, CI complète, captures regardées | Remarques et réponses dans la PR |
+
+**Tâches 1 à 17 faites.** Chiffres relevés sur la machine Windows de GitHub, 4 cœurs :
+
+| Mesure | Objectif | Résultat |
+|---|---|---|
+| Widget seul, 30 minutes, processeur | moins de 1 % | 0,11 % en moyenne |
+| Widget seul, 30 minutes, mémoire | moins de 150 Mo, sans monter | 67 Mo en moyenne, 70 Mo au plus |
+| Ouverture | moins de 2 s | 2,2 s la première fois, 1,6 à 2,0 s ensuite |
+| 1 million de petits fichiers | moins de 15 s | 0,7 s sans droits, 4,4 s avec |
+| Disque C: réel, 1,45 million d'éléments | | 11 s avec droits ; sans droits, 382 s la première fois, 8 s ensuite |

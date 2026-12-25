@@ -26,6 +26,30 @@ public static class WindowsPreferences
         {
             Directory.Delete(settingsFolder, recursive: true);
         }
+
+        ForgetInstallerLogs();
+    }
+
+    // Other programs installed with Velopack keep their own logs in the same folder.
+    private static void ForgetInstallerLogs()
+    {
+        var logs = new DirectoryInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "velopack"));
+        try
+        {
+            foreach (var log in logs.Exists ? logs.GetFiles("velopack_ShintView*") : [])
+            {
+                log.Delete();
+            }
+
+            if (logs.Exists && !logs.EnumerateFileSystemInfos().Any())
+            {
+                logs.Delete();
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Trace.TraceWarning("The installer logs stay: {0}", error.Message);
+        }
     }
 
     public static void StartWithWindows(bool isWanted)
