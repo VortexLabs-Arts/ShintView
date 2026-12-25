@@ -49,8 +49,9 @@ Un commit par fonction testée.
 
 | Mesure | Objectif | Résultat |
 |---|---|---|
-| Widget seul, 30 minutes, processeur | moins de 1 % | 0,11 % en moyenne |
-| Widget seul, 30 minutes, mémoire | moins de 150 Mo, sans monter | 67 Mo en moyenne, 70 Mo au plus |
-| Ouverture | moins de 2 s | 2,2 s la première fois, 1,6 à 2,0 s ensuite |
-| 1 million de petits fichiers | moins de 15 s | 0,7 s sans droits, 4,4 s avec |
+| Widget seul, 30 minutes, processeur | moins de 1 % | 0,07 et 0,11 % en moyenne (deux mesures) |
+| Widget seul, 30 minutes, mémoire | moins de 150 Mo, sans monter | 67 Mo en moyenne, 73 Mo au plus, stable (deux mesures) |
+| Fenêtre ouverte sur l'accueil, 5 minutes, processeur | moins de 3 % | 0,68 % en moyenne, 1,29 % au plus sur 10 s |
+| Ouverture | moins de 2 s | 1,4 et 2,2 s la première fois, 0,9 à 2,0 s ensuite (deux mesures) |
+| 1 million de petits fichiers | moins de 15 s | 0,4 et 0,7 s sans droits, 4,4 et 6,7 s avec (deux mesures) |
 | Disque C: réel, 1,45 million d'éléments | | 11 s avec droits ; sans droits, 382 s la première fois, 8 s ensuite |
