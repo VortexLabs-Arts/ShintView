@@ -506,7 +506,7 @@
   "workshop.undo": "Undo",
   "workshop.redo": "Redo",
   "workshop.saved": "Saved as you go",
-  "workshop.count": "{count} of {limit} pieces",
+  "workshop.count": "Pieces: {count} of {limit}",
   "workshop.full": "{limit} pieces is the limit. Delete one to add another.",
   "workshop.duplicate": "Duplicate",
   "workshop.delete": "Delete",

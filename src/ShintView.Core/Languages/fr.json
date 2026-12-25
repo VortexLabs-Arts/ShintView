@@ -506,7 +506,7 @@
   "workshop.undo": "Annuler la dernière action",
   "workshop.redo": "Refaire l'action",
   "workshop.saved": "Enregistré au fur et à mesure",
-  "workshop.count": "{count} pièces sur {limit}",
+  "workshop.count": "Pièces : {count} sur {limit}",
   "workshop.full": "{limit} pièces, c'est le maximum. Supprimez-en une pour en ajouter.",
   "workshop.duplicate": "Dupliquer",
   "workshop.delete": "Supprimer",
