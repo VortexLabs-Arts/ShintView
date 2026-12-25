@@ -50,6 +50,26 @@ public sealed class RecycleTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(RecycleResult.TooBigForTheBin, answer);
     }
 
+    [Theory]
+    [InlineData(0x4000u, 0u)]
+    [InlineData(0x4000u, 0x10u)]
+    [InlineData(0u, 0x10u)]
+    [InlineData(0x4000u, 0x410u)]
+    [InlineData(0x4000u, 0x414u)]
+    [InlineData(0u, 0x80000u)]
+    [InlineData(0x4000u, 0x80000u)]
+    [InlineData(0x4000u, 0x80010u)]
+    public async Task Explore(uint more, uint less)
+    {
+        using var drive = new TestDrive();
+        var file = drive.Reserve(@"Videos\huge.mkv", 7L << 30, DateTime.UtcNow);
+        var flags = (global::Windows.Win32.UI.Shell.FILEOPERATION_FLAGS)(((uint)RecycleBin.Flags & ~0x4000u | more) & ~less);
+        var move = RecycleBin.MoveAsync(file, flags);
+        var first = await Task.WhenAny(move, Task.Delay(8000, TestContext.Current.CancellationToken));
+        RunningApp.Capture($"explore {more:X} {less:X}");
+        output.WriteLine($"{more:X} {less:X}: {(first == move ? await move : "waits")}, file {(File.Exists(file) ? "kept" : "ERASED")}");
+    }
+
     [Fact]
     public async Task WhenTheBinIsTurnedOffNothingIsErased()
     {

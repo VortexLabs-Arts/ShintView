@@ -14,14 +14,21 @@ internal static class RecycleBin
     private const int SharingViolation = unchecked((int)0x80070020);
     private const int LockViolation = unchecked((int)0x80070021);
 
-    public static Task<RecycleResult> MoveAsync(string path)
+    internal const FILEOPERATION_FLAGS Flags = FILEOPERATION_FLAGS.FOFX_RECYCLEONDELETE
+        | FILEOPERATION_FLAGS.FOF_ALLOWUNDO
+        | FILEOPERATION_FLAGS.FOF_NO_UI
+        | FILEOPERATION_FLAGS.FOF_WANTNUKEWARNING
+        | FILEOPERATION_FLAGS.FOF_NO_CONNECTED_ELEMENTS
+        | FILEOPERATION_FLAGS.FOFX_EARLYFAILURE;
+
+    public static Task<RecycleResult> MoveAsync(string path, FILEOPERATION_FLAGS flags = Flags)
     {
         var answer = new TaskCompletionSource<RecycleResult>();
         var thread = new Thread(() =>
         {
             try
             {
-                answer.SetResult(Move(path));
+                answer.SetResult(Move(path, flags));
             }
             catch (Exception error)
             {
@@ -48,15 +55,10 @@ internal static class RecycleBin
             : RecycleResult.Refused;
     }
 
-    private static unsafe RecycleResult Move(string path)
+    private static unsafe RecycleResult Move(string path, FILEOPERATION_FLAGS flags)
     {
         var operation = (IFileOperation)new FileOperation();
-        operation.SetOperationFlags(
-            FILEOPERATION_FLAGS.FOFX_RECYCLEONDELETE
-            | FILEOPERATION_FLAGS.FOF_ALLOWUNDO
-            | FILEOPERATION_FLAGS.FOF_NO_UI
-            | FILEOPERATION_FLAGS.FOF_NO_CONNECTED_ELEMENTS
-            | FILEOPERATION_FLAGS.FOFX_EARLYFAILURE);
+        operation.SetOperationFlags(flags);
         var kind = typeof(IShellItem).GUID;
         object item;
         fixed (char* name = path)

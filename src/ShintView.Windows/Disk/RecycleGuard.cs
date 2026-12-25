@@ -15,6 +15,7 @@ public static class RecycleGuard
 {
     private const uint Fixed = 3;
     private const uint ReadAttributes = 0x80;
+    private const int LongestPath = 240;
     private const string LongPath = @"\\?\";
 
     private static readonly Environment.SpecialFolder[] ClosedPlaces =
@@ -80,7 +81,15 @@ public static class RecycleGuard
             return RecycleResult.NoBinOnThisDrive;
         }
 
-        return attributes.HasFlag(FileAttributes.Directory) ? CheckContent(real) : RecycleResult.Done;
+        var bin = BinSettings.Of(Path.GetPathRoot(real)!);
+        if (!bin.IsOn)
+        {
+            return RecycleResult.NoBinOnThisDrive;
+        }
+
+        return attributes.HasFlag(FileAttributes.Directory) ? CheckContent(real, bin.Capacity)
+            : new FileInfo(LongPath + real).Length < bin.Capacity ? RecycleResult.Done
+            : RecycleResult.TooBigForTheBin;
     }
 
     public static string? RealPath(string path)
@@ -119,7 +128,7 @@ public static class RecycleGuard
             || kept.Any(place => IsSameOrInside(place, path));
     }
 
-    private static RecycleResult CheckContent(string folder)
+    private static RecycleResult CheckContent(string folder, long capacity)
     {
         try
         {
@@ -129,8 +138,15 @@ public static class RecycleGuard
                 IgnoreInaccessible = false,
                 RecurseSubdirectories = true,
             });
+            long size = 0;
             foreach (var item in everything)
             {
+                size += item is FileInfo file ? file.Length : 0;
+                if (size >= capacity || item.FullName.Length - LongPath.Length > LongestPath)
+                {
+                    return RecycleResult.TooBigForTheBin;
+                }
+
                 if (OnlineFiles.IsOnlineOnly(item.Attributes))
                 {
                     return RecycleResult.OnlyOnline;

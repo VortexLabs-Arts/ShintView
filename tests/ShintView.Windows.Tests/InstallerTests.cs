@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using FlaUI.Core.Definitions;
 using Microsoft.Win32;
+using ShintView.Windows.Programs;
 
 namespace ShintView.Windows.Tests;
 
@@ -70,7 +71,8 @@ public sealed class InstallerTests(ITestOutputHelper output)
 
             var command = (string)Registry.CurrentUser.OpenSubKey(UninstallKey)!.GetValue("QuietUninstallString")!;
             output.WriteLine($"Removed by {command}");
-            Run("cmd.exe", "/c", command);
+            var (file, arguments) = InstalledPrograms.Split(command)!.Value;
+            Run(file, arguments.Split(' '));
         }
 
         RunningApp.WaitFor("the end of the removal", () => Directory.Exists(Installed) ? null : "removed", seconds: 30);
