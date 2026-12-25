@@ -6,18 +6,18 @@ namespace ShintView.App.ViewModels;
 
 public sealed record DiagnosisText(string Title, string Cause, string Advice)
 {
-    public static DiagnosisText From(Diagnosis diagnosis, SystemSnapshot snapshot, ProgramUsage? program)
+    public static DiagnosisText From(Diagnosis diagnosis, SystemSnapshot snapshot)
     {
         var format = Texts.Format;
         (string, string)[] values =
         [
-            ("program", diagnosis.Program ?? ""),
-            ("used", format.Size(program?.MemoryBytes ?? snapshot.MemoryUsed)),
+            ("program", diagnosis.Program?.Name ?? "Windows"),
+            ("used", format.Size(diagnosis.Program?.MemoryBytes ?? snapshot.MemoryUsed)),
             ("total", format.Size(snapshot.MemoryTotal)),
             ("disk", snapshot.DiskName),
             ("percent", format.Percent(diagnosis.Cause is { } cause ? snapshot.PercentOf(cause) ?? 0 : 0)),
             ("free", format.Size(snapshot.DiskTotal - snapshot.DiskUsed)),
-            ("duration", format.Minutes((int)diagnosis.Duration.TotalMinutes)),
+            ("duration", format.Minutes(Math.Max(1, (int)diagnosis.Duration.TotalMinutes))),
         ];
         var key = $"diagnosis.{diagnosis.Message}";
         return new DiagnosisText(

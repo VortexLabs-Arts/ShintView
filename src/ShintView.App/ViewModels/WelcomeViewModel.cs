@@ -87,7 +87,7 @@ public sealed partial class WelcomeViewModel : PageViewModel
     private static WidgetModelChoice Choice(WidgetModel model, string nameKey)
     {
         var preview = new WidgetViewModel(WidgetStyle.Default with { Model = model }, MeasureThresholds.Defaults);
-        preview.Show(Example, Diagnosis.Fine, null, []);
+        preview.Show(Example, Verdict.Fine, null, []);
         return new WidgetModelChoice(model, new LiveText(nameKey), preview);
     }
 
@@ -110,7 +110,7 @@ public sealed partial class WelcomeViewModel : PageViewModel
         }
 
         KeepStep();
-        _finished();
+        Finish();
     }
 
     [RelayCommand]
@@ -125,6 +125,12 @@ public sealed partial class WelcomeViewModel : PageViewModel
             return;
         }
 
+        Finish();
+    }
+
+    private void Finish()
+    {
+        _preferences.HasFinishedWelcome = true;
         _finished();
     }
 

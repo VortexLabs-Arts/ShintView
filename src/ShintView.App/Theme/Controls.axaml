@@ -137,8 +137,8 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Ink}" />
     </Style>
     <Style Selector="^:checked /template/ Border#Box">
-      <Setter Property="Background" Value="{DynamicResource Accent}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+      <Setter Property="Background" Value="{DynamicResource Ink}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Ink}" />
     </Style>
     <Style Selector="^:checked /template/ c|LineIcon#Mark">
       <Setter Property="IsVisible" Value="True" />
@@ -176,8 +176,8 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Ink}" />
     </Style>
     <Style Selector="^:checked /template/ Border#Track">
-      <Setter Property="Background" Value="{DynamicResource Accent}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+      <Setter Property="Background" Value="{DynamicResource Ink}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Ink}" />
     </Style>
     <Style Selector="^:checked /template/ Ellipse#Knob">
       <Setter Property="Margin" Value="22,0,0,0" />

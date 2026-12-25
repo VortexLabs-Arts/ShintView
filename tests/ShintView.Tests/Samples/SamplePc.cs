@@ -3,7 +3,7 @@ using ShintView.Core.Measures;
 
 namespace ShintView.Tests.Samples;
 
-public sealed record SampleState(string Name, SystemSnapshot Snapshot, Diagnosis Diagnosis, IReadOnlyList<ProgramUsage> Programs);
+public sealed record SampleState(string Name, SystemSnapshot Snapshot, Verdict Verdict, IReadOnlyList<ProgramUsage> Programs);
 
 public static class SamplePc
 {
@@ -15,25 +15,31 @@ public static class SamplePc
     public static SampleState Calm { get; } = new(
         "vert",
         Snapshot(processor: 12, memoryUsed: 7.1, graphics: 4, diskUsed: 212),
-        Diagnosis.Fine,
+        Verdict.Fine,
         Programs(browserMemory: 1480, encoderProcessor: 0));
 
     public static SampleState Watch { get; } = new(
         "jaune",
         Snapshot(processor: 9, memoryUsed: 7.6, graphics: 3, diskUsed: 395),
-        new Diagnosis(AlertLevel.Watch, Measure.Disk, "disk.watch"),
+        Verdict.Of(new Diagnosis(AlertLevel.Watch, Measure.Disk, "disk.watch")),
         Programs(browserMemory: 1640, encoderProcessor: 0));
 
     public static SampleState High { get; } = new(
         "orange",
         Snapshot(processor: 34, memoryUsed: 13.5, graphics: 11, diskUsed: 212),
-        new Diagnosis(AlertLevel.High, Measure.Memory, "memory.high", "Google Chrome"),
+        Verdict.Of(new Diagnosis(
+            AlertLevel.High, Measure.Memory, "memory.high.browser", Programs(browserMemory: 6350, encoderProcessor: 0)[0])),
         Programs(browserMemory: 6350, encoderProcessor: 0));
 
     public static SampleState Critical { get; } = new(
         "rouge",
         Snapshot(processor: 99, memoryUsed: 9.4, graphics: null, diskUsed: 212),
-        new Diagnosis(AlertLevel.Critical, Measure.Processor, "processor.critical", "HandBrake", TimeSpan.FromMinutes(12)),
+        Verdict.Of(new Diagnosis(
+            AlertLevel.Critical,
+            Measure.Processor,
+            "processor.critical.program",
+            Programs(browserMemory: 1480, encoderProcessor: 91)[^1],
+            TimeSpan.FromMinutes(12))),
         Programs(browserMemory: 1480, encoderProcessor: 91));
 
     public static IReadOnlyList<SampleState> States { get; } = [Calm, Watch, High, Critical];

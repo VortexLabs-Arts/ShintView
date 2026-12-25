@@ -74,7 +74,7 @@ public sealed class Scene : IDisposable
 
     private void Measure()
     {
-        Shell.Home.Show(State.Snapshot, State.Diagnosis, State.Programs, SamplePc.LastHour(State));
+        Shell.Home.Show(State.Snapshot, State.Verdict, State.Programs, SamplePc.LastHour(State));
         Shell.Programs.Show(State.Programs);
     }
 }

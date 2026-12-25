@@ -342,6 +342,25 @@ public sealed class InteractionTests
         Assert.Equal([(AlertSound.LowTwice, 0.25)], scene.Sounds.Played);
     }
 
+    [AvaloniaTheory]
+    [InlineData("Dark")]
+    [InlineData("Light")]
+    public void TickedBoxesAreNeutralLikeTheMainButton(string theme)
+    {
+        using var scene = new Scene(new Avalonia.Styling.ThemeVariant(theme, null));
+        foreach (var page in (PageViewModel[])[scene.Shell.Widget, scene.Shell.Settings])
+        {
+            scene.GoTo(page);
+            var parts = scene.Window.GetVisualDescendants().OfType<CheckBox>()
+                .Where(box => box is { IsChecked: true, IsEffectivelyVisible: true })
+                .SelectMany(box => box.GetVisualDescendants().OfType<Border>().Where(border => border.Name is "Box" or "Track"))
+                .ToArray();
+            Assert.NotEmpty(parts);
+            scene.Window.TryFindResource("Ink", scene.Window.ActualThemeVariant, out var ink);
+            Assert.All(parts, part => Assert.Equal(ink, part.Background));
+        }
+    }
+
     [AvaloniaFact]
     public void HistoryZoomsAndMovesInsideTheLastHour()
     {

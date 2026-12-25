@@ -12,15 +12,13 @@ public sealed partial class HomeViewModel : PageViewModel
 {
     private const int GreediestCount = 5;
 
-    private readonly Preferences _preferences;
     private readonly Action<Measure?> _goTo;
     private SystemSnapshot? _snapshot;
-    private Diagnosis _diagnosis = Core.Alerts.Diagnosis.Fine;
+    private Verdict _verdict = Verdict.Fine;
     private IReadOnlyList<ProgramUsage> _programs = [];
 
     public HomeViewModel(Preferences preferences, Action<Measure?> goTo)
     {
-        _preferences = preferences;
         _goTo = goTo;
         History = new HistoryViewModel(preferences);
         preferences.PropertyChanged += (_, _) => Refresh();
@@ -63,15 +61,15 @@ public sealed partial class HomeViewModel : PageViewModel
 
     public void Show(
         SystemSnapshot snapshot,
-        Diagnosis diagnosis,
+        Verdict verdict,
         IReadOnlyList<ProgramUsage> programs,
         IReadOnlyList<SystemSnapshot> history)
     {
         _snapshot = snapshot;
-        _diagnosis = diagnosis;
+        _verdict = verdict;
         _programs = programs;
         Refresh();
-        History.Show(history, diagnosis);
+        History.Show(history, verdict);
         State = PageState.Ready;
     }
 
@@ -88,17 +86,12 @@ public sealed partial class HomeViewModel : PageViewModel
             return;
         }
 
-        Level = _diagnosis.Level;
+        Level = _verdict.Main.Level;
         LevelText = Text[MeasureViewModel.LevelKey(Level)];
-        Diagnosis = DiagnosisText.From(
-            _diagnosis, snapshot, _programs.FirstOrDefault(program => program.Name == _diagnosis.Program));
+        Diagnosis = DiagnosisText.From(_verdict.Main, snapshot);
         HasAction = Level != AlertLevel.Calm;
-        ActionText = Text[_diagnosis.Cause == Measure.Disk ? "home.action.disk" : "home.action.programs"];
-        Measures =
-        [
-            .. Enum.GetValues<Measure>()
-                .Select(measure => MeasureViewModel.From(measure, snapshot, _diagnosis, _preferences.Thresholds)),
-        ];
+        ActionText = Text[_verdict.Main.Cause == Measure.Disk ? "home.action.disk" : "home.action.programs"];
+        Measures = [.. Enum.GetValues<Measure>().Select(measure => MeasureViewModel.From(measure, snapshot, _verdict))];
         Greediest =
         [
             .. ProgramRanking.Greediest(_programs, snapshot.MemoryTotal, GreediestCount).Select(program => new ProgramLine(
@@ -111,7 +104,7 @@ public sealed partial class HomeViewModel : PageViewModel
     }
 
     [RelayCommand]
-    private void Act() => _goTo(_diagnosis.Cause);
+    private void Act() => _goTo(_verdict.Main.Cause);
 
     [RelayCommand]
     private void SeePrograms() => _goTo(null);

@@ -36,8 +36,7 @@ public sealed record MeasureViewModel(
         _ => "measure.disk",
     };
 
-    public static MeasureViewModel From(
-        Measure measure, SystemSnapshot snapshot, Diagnosis diagnosis, IReadOnlyList<MeasureThresholds> thresholds)
+    public static MeasureViewModel From(Measure measure, SystemSnapshot snapshot, Verdict verdict)
     {
         var percent = snapshot.PercentOf(measure);
         var text = Texts.Current;
@@ -58,21 +57,7 @@ public sealed record MeasureViewModel(
             percent is { } value ? format.Percent(value) : text["measure.unavailable"],
             detail,
             percent ?? 0,
-            LevelOf(measure, percent, diagnosis, thresholds),
+            verdict.LevelOf(measure),
             percent is not null);
-    }
-
-    private static AlertLevel LevelOf(
-        Measure measure, double? percent, Diagnosis diagnosis, IReadOnlyList<MeasureThresholds> thresholds)
-    {
-        if (diagnosis.Cause == measure)
-        {
-            return diagnosis.Level;
-        }
-
-        var isInstant = measure == Measure.Disk;
-        return isInstant && percent is { } value
-            ? thresholds.First(threshold => threshold.Measure == measure).LevelOf(value)
-            : AlertLevel.Calm;
     }
 }

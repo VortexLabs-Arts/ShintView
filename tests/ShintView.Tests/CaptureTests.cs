@@ -170,7 +170,7 @@ public sealed class CaptureTests
             {
                 var widget = new WidgetViewModel(WidgetStyle.Default with { Model = model }, scene.Shell.Preferences.Thresholds);
                 var greediest = ProgramRanking.Greediest(state.Programs, state.Snapshot.MemoryTotal, 1)[0];
-                widget.Show(state.Snapshot, state.Diagnosis, greediest, SamplePc.LastHour(state));
+                widget.Show(state.Snapshot, state.Verdict, greediest, SamplePc.LastHour(state));
                 var view = new WidgetView
                 {
                     DataContext = widget,

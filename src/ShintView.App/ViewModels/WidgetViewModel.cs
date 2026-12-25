@@ -18,7 +18,7 @@ public sealed partial class WidgetViewModel : ObservableObject
     private const int LastMinute = 60;
 
     private SystemSnapshot? _snapshot;
-    private Diagnosis _diagnosis = Diagnosis.Fine;
+    private Verdict _verdict = Verdict.Fine;
     private ProgramUsage? _greediest;
     private IReadOnlyList<SystemSnapshot> _history = [];
 
@@ -58,10 +58,10 @@ public sealed partial class WidgetViewModel : ObservableObject
     public bool IsComplete => Style.Model == WidgetModel.Complete;
 
     public void Show(
-        SystemSnapshot snapshot, Diagnosis diagnosis, ProgramUsage? greediest, IReadOnlyList<SystemSnapshot> history)
+        SystemSnapshot snapshot, Verdict verdict, ProgramUsage? greediest, IReadOnlyList<SystemSnapshot> history)
     {
         _snapshot = snapshot;
-        _diagnosis = diagnosis;
+        _verdict = verdict;
         _greediest = greediest;
         _history = history;
         Refresh();
@@ -82,13 +82,13 @@ public sealed partial class WidgetViewModel : ObservableObject
         Lines =
         [
             .. Style.Values.Where(value => value.IsShown).Select(value => new WidgetLine(
-                WithoutYellow(MeasureViewModel.From(value.Measure, snapshot, _diagnosis, Thresholds)),
+                WithoutYellow(MeasureViewModel.From(value.Measure, snapshot, _verdict)),
                 [.. lastMinute.Select(past => past.PercentOf(value.Measure) ?? 0)],
                 Thresholds.FirstOrDefault(threshold => threshold.Measure == value.Measure))),
         ];
         HasLines = Lines.Count > 0;
-        Level = _diagnosis.Level == AlertLevel.Watch ? AlertLevel.Calm : _diagnosis.Level;
-        Title = Texts.Current[Level == AlertLevel.Calm ? "widget.calm" : $"diagnosis.{_diagnosis.Message}.short"];
+        Level = _verdict.Main.Level == AlertLevel.Watch ? AlertLevel.Calm : _verdict.Main.Level;
+        Title = Texts.Current[Level == AlertLevel.Calm ? "widget.calm" : $"diagnosis.{_verdict.Main.Message}.short"];
         GreediestText = _greediest is { } program
             ? Texts.Current.Format("widget.greediest", ("program", program.Name))
             : "";

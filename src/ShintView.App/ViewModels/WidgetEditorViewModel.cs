@@ -30,6 +30,9 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
     private static readonly SystemSnapshot CalmExample = Example(memoryShare: 0.44);
     private static readonly SystemSnapshot AlertExample = Example(memoryShare: 0.84);
 
+    private static readonly Verdict AlertVerdict =
+        Verdict.Of(new Diagnosis(AlertLevel.High, Measure.Memory, "memory.high.many"));
+
     private readonly Preferences _preferences;
     private bool _isLoading;
 
@@ -41,16 +44,16 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
         Fonts = [WidgetStyle.DefaultFont, "Segoe UI", "Arial", "Consolas"];
         preferences.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(Preferences.Widget))
+            if (e.PropertyName is nameof(Preferences.Widget) or nameof(Preferences.WidgetPlace))
             {
-                Load(preferences.Widget);
+                Load(preferences.Widget, preferences.WidgetPlace);
             }
             else if (e.PropertyName == nameof(Preferences.Thresholds))
             {
                 Preview.Thresholds = preferences.Thresholds;
             }
         };
-        Load(preferences.Widget);
+        Load(preferences.Widget, preferences.WidgetPlace);
         ShowExample();
         State = PageState.Ready;
     }
@@ -126,6 +129,9 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
     [ObservableProperty]
     public partial WidgetStyle Draft { get; private set; } = WidgetStyle.Default;
 
+    [ObservableProperty]
+    public partial WidgetPlace DraftPlace { get; private set; } = WidgetPlace.Default;
+
     public string ScaleText => Format.Percent(ScalePercent);
 
     public string TransparencyText => Format.Percent(Transparency);
@@ -172,14 +178,14 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
             default, 23, (long)(16 * gigabyte * memoryShare), 16 * gigabyte, 8, "C:", 210 * gigabyte, 476 * gigabyte);
     }
 
-    private void Load(WidgetStyle style)
+    private void Load(WidgetStyle style, WidgetPlace place)
     {
         _isLoading = true;
+        CornerIndex = (int)place.Corner;
         ModelIndex = (int)style.Model;
         Values = [.. style.Values.Select(value => new WidgetValueRow(value.Measure, value.IsShown, Update))];
         NameValues();
         ScalePercent = Math.Round(style.Scale * 100);
-        CornerIndex = (int)style.Corner;
         Transparency = Math.Round((1 - style.Opacity) * 100);
         Background = Backgrounds.FirstOrDefault(choice => choice.Color == style.Background);
         TextColor = TextColors.FirstOrDefault(choice => choice.Color == style.Text);
@@ -204,27 +210,26 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
             return;
         }
 
-        Draft = new WidgetStyle(
-            (WidgetModel)Math.Max(0, ModelIndex),
-            [.. Values.Select(value => new WidgetValue(value.Measure, value.IsShown))],
-            ScalePercent / 100,
-            (WidgetCorner)Math.Max(0, CornerIndex),
-            1 - (Transparency / 100),
-            Background?.Color,
-            TextColor?.Color,
-            Font,
-            Rounding);
+        Draft = new WidgetStyle
+        {
+            Model = (WidgetModel)Math.Max(0, ModelIndex),
+            Values = [.. Values.Select(value => new WidgetValue(value.Measure, value.IsShown))],
+            Scale = ScalePercent / 100,
+            Opacity = 1 - (Transparency / 100),
+            Background = Background?.Color,
+            Text = TextColor?.Color,
+            Font = Font,
+            Rounding = Rounding,
+        };
+        DraftPlace = _preferences.WidgetPlace with { Corner = (WidgetCorner)Math.Max(0, CornerIndex) };
         Preview.Style = Draft;
         IsHardToRead = !WidgetColors.AreReadable(Draft);
-        HasChanges = !IsSame(Draft, _preferences.Widget);
+        HasChanges = !Draft.LooksLike(_preferences.Widget) || DraftPlace != _preferences.WidgetPlace;
     }
-
-    private static bool IsSame(WidgetStyle first, WidgetStyle second) =>
-        first with { Values = [] } == second with { Values = [] } && first.Values.SequenceEqual(second.Values);
 
     private void ShowExample() => Preview.Show(
         ExampleIndex == 0 ? CalmExample : AlertExample,
-        ExampleIndex == 0 ? Diagnosis.Fine : new Diagnosis(AlertLevel.High, Measure.Memory, "memory.high"),
+        ExampleIndex == 0 ? Verdict.Fine : AlertVerdict,
         null,
         []);
 
@@ -237,15 +242,17 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
     [RelayCommand(CanExecute = nameof(HasChanges))]
     private void Save()
     {
+        var place = DraftPlace;
         _preferences.Widget = Draft;
+        _preferences.WidgetPlace = place;
         Update();
     }
 
     [RelayCommand(CanExecute = nameof(HasChanges))]
-    private void Cancel() => Load(_preferences.Widget);
+    private void Cancel() => Load(_preferences.Widget, _preferences.WidgetPlace);
 
     [RelayCommand]
-    private void Reset() => Load(WidgetStyle.Default);
+    private void Reset() => Load(WidgetStyle.Default, WidgetPlace.Default);
 
     [RelayCommand]
     private void FixColors()

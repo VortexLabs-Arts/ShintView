@@ -33,7 +33,7 @@ public sealed partial class WidgetEditorView : UserControl
 
     private void OnEditorChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(WidgetEditorViewModel.Draft))
+        if (e.PropertyName == nameof(WidgetEditorViewModel.DraftPlace))
         {
             PlacePreview();
         }
@@ -41,7 +41,7 @@ public sealed partial class WidgetEditorView : UserControl
 
     private void PlacePreview()
     {
-        if (_editor?.Draft.Corner is not { } corner)
+        if (_editor?.DraftPlace.Corner is not { } corner)
         {
             return;
         }

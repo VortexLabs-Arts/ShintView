@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ShintView.Core.Measures;
 
 namespace ShintView.Core.Widgets;
@@ -7,44 +8,94 @@ public enum WidgetModel
     Mini,
     Normal,
     Complete,
+    Numbers,
 }
 
-public enum WidgetCorner
+public enum WidgetDisplay
 {
-    TopLeft,
-    TopRight,
-    BottomLeft,
-    BottomRight,
+    Bar,
+    Ring,
+    Number,
+}
+
+public enum WidgetPattern
+{
+    Plain,
+    Dots,
+    Lines,
+    Grid,
 }
 
 public sealed record WidgetValue(Measure Measure, bool IsShown);
 
-public sealed record WidgetStyle(
-    WidgetModel Model,
-    IReadOnlyList<WidgetValue> Values,
-    double Scale,
-    WidgetCorner Corner,
-    double Opacity,
-    string? Background,
-    string? Text,
-    string Font,
-    double Rounding)
+public sealed partial record WidgetStyle
 {
     public const string DefaultFont = "Inter";
+    public const double MinimumScale = 0.8;
+    public const double MaximumScale = 1.6;
+    public const double MinimumOpacity = 0.2;
+    public const double MaximumRounding = 16;
+    public const double MaximumPatternStrength = 0.5;
 
-    public static WidgetStyle Default { get; } = new(
-        WidgetModel.Normal,
-        [
-            new(Measure.Processor, true),
-            new(Measure.Memory, true),
-            new(Measure.Graphics, true),
-            new(Measure.Disk, true),
-        ],
-        Scale: 1,
-        WidgetCorner.TopRight,
-        Opacity: 1,
-        Background: null,
-        Text: null,
-        DefaultFont,
-        Rounding: 8);
+    private static readonly WidgetValue[] NoValues = [];
+
+    public static WidgetStyle Default { get; } = new();
+
+    public WidgetModel Model { get; init; } = WidgetModel.Normal;
+
+    public IReadOnlyList<WidgetValue> Values { get; init; } =
+        [.. Enum.GetValues<Measure>().Select(measure => new WidgetValue(measure, true))];
+
+    public WidgetDisplay Display { get; init; }
+
+    public double Scale { get; init; } = 1;
+
+    public double Opacity { get; init; } = 1;
+
+    public string? Background { get; init; }
+
+    public string? Text { get; init; }
+
+    public string? Bars { get; init; }
+
+    public WidgetPattern Pattern { get; init; }
+
+    public string? PatternColor { get; init; }
+
+    public double PatternStrength { get; init; } = 0.16;
+
+    public string Font { get; init; } = DefaultFont;
+
+    public double Rounding { get; init; } = 8;
+
+    public bool IsColumn { get; init; }
+
+    public bool ColorsOnlyAlerts { get; init; }
+
+    public bool IsValid =>
+        Enum.IsDefined(Model)
+        && Enum.IsDefined(Display)
+        && Enum.IsDefined(Pattern)
+        && Values is not null
+        && Values.All(value => value is not null)
+        && Values.Select(value => value.Measure).Order().SequenceEqual(Enum.GetValues<Measure>())
+        && Scale is >= MinimumScale and <= MaximumScale
+        && Opacity is >= MinimumOpacity and <= 1
+        && Rounding is >= 0 and <= MaximumRounding
+        && PatternStrength is >= 0 and <= MaximumPatternStrength
+        && Font is { Length: > 0 and < 100 }
+        && IsColor(Background)
+        && IsColor(Text)
+        && IsColor(Bars)
+        && IsColor(PatternColor);
+
+    public bool LooksLike(WidgetStyle other) =>
+        (this with { Values = NoValues }) == (other with { Values = NoValues }) && Values.SequenceEqual(other.Values);
+
+    public static bool IsColorCode(string text) => ColorCode().IsMatch(text);
+
+    private static bool IsColor(string? color) => color is null || IsColorCode(color);
+
+    [GeneratedRegex("^#[0-9A-Fa-f]{6}$")]
+    private static partial Regex ColorCode();
 }

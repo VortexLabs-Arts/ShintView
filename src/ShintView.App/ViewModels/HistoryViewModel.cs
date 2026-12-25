@@ -42,7 +42,7 @@ public sealed partial class HistoryViewModel : PageViewModel
 
     private readonly Preferences _preferences;
     private IReadOnlyList<SystemSnapshot> _history = [];
-    private Diagnosis _diagnosis = Diagnosis.Fine;
+    private Verdict _verdict = Verdict.Fine;
     private TimeSpan _offset;
 
     public HistoryViewModel(Preferences preferences) => _preferences = preferences;
@@ -70,10 +70,10 @@ public sealed partial class HistoryViewModel : PageViewModel
 
     private bool CanGoLater => _offset > TimeSpan.Zero;
 
-    public void Show(IReadOnlyList<SystemSnapshot> history, Diagnosis diagnosis)
+    public void Show(IReadOnlyList<SystemSnapshot> history, Verdict verdict)
     {
         _history = history;
-        _diagnosis = diagnosis;
+        _verdict = verdict;
         Refresh();
     }
 
@@ -119,9 +119,7 @@ public sealed partial class HistoryViewModel : PageViewModel
         foreach (var curve in Curves)
         {
             var isPresent = PointedShare is null && _offset == TimeSpan.Zero;
-            var measure = isPresent
-                ? MeasureViewModel.From(curve.Measure, pointed, _diagnosis, _preferences.Thresholds)
-                : MeasureViewModel.From(curve.Measure, pointed, Diagnosis.Fine, _preferences.Thresholds);
+            var measure = MeasureViewModel.From(curve.Measure, pointed, isPresent ? _verdict : Verdict.Fine);
             curve.Name = measure.Name;
             curve.Value = measure.Value;
             curve.Level = measure.Level;

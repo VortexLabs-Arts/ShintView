@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ShintView.Core.Alerts;
 using ShintView.Core.Languages;
+using ShintView.Core.Settings;
 
 namespace ShintView.App.ViewModels;
 
