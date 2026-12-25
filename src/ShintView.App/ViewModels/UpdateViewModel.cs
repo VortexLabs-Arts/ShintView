@@ -49,13 +49,16 @@ public sealed partial class UpdateViewModel : PageViewModel
     {
         if (!IsInstalling)
         {
-            Version = _preferences.LooksForUpdates ? await _updates.FindAsync() : null;
+            var version = _preferences.LooksForUpdates ? await _updates.FindAsync() : null;
+            HasFailed &= version == Version;
+            Version = version;
         }
     }
 
     [RelayCommand]
     private async Task InstallAsync()
     {
+        HasFailed = false;
         IsInstalling = true;
         Progress = 0;
         HasFailed = !await _updates.InstallAsync(new Progress<double>(percent => Progress = percent));

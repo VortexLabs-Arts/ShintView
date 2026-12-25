@@ -50,24 +50,25 @@ public sealed class RecycleTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(RecycleResult.TooBigForTheBin, answer);
     }
 
-    [Theory]
-    [InlineData(0x4000u, 0u)]
-    [InlineData(0x4000u, 0x10u)]
-    [InlineData(0u, 0x10u)]
-    [InlineData(0x4000u, 0x410u)]
-    [InlineData(0x4000u, 0x414u)]
-    [InlineData(0u, 0x80000u)]
-    [InlineData(0x4000u, 0x80000u)]
-    [InlineData(0x4000u, 0x80010u)]
-    public async Task Explore(uint more, uint less)
+    [Fact]
+    public async Task EvenWithoutTheFirstCheckWindowsErasesNothing()
     {
         using var drive = new TestDrive();
         var file = drive.Reserve(@"Videos\huge.mkv", 7L << 30, DateTime.UtcNow);
-        var flags = (global::Windows.Win32.UI.Shell.FILEOPERATION_FLAGS)(((uint)RecycleBin.Flags & ~0x4000u | more) & ~less);
-        var move = RecycleBin.MoveAsync(file, flags);
-        var first = await Task.WhenAny(move, Task.Delay(8000, TestContext.Current.CancellationToken));
-        RunningApp.Capture($"explore {more:X} {less:X}");
-        output.WriteLine($"{more:X} {less:X}: {(first == move ? await move : "waits")}, file {(File.Exists(file) ? "kept" : "ERASED")}");
+        var folder = Path.GetDirectoryName(file)!;
+        foreach (var path in new[] { file, folder })
+        {
+            var move = RecycleBin.MoveAsync(path);
+            if (await Task.WhenAny(move, Task.Delay(15_000, TestContext.Current.CancellationToken)) != move)
+            {
+                RunningApp.Capture("question de Windows");
+                output.WriteLine(RunningApp.DescribeWindows());
+                Assert.Fail("Windows still waits for an answer.");
+            }
+
+            Assert.True(File.Exists(file));
+            Assert.Equal(RecycleResult.TooBigForTheBin, await move);
+        }
     }
 
     [Fact]
@@ -111,6 +112,33 @@ public sealed class RecycleTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(RecycleResult.Link, await Recycle(junction));
         Assert.True(File.Exists(Path.Combine(target, "kept.txt")));
         Directory.Delete(junction);
+    }
+
+    [Fact]
+    public void AFolderThatLinksToItselfIsCheckedOnce()
+    {
+        var folder = Path.GetDirectoryName(Write(@"Loop\a.txt"))!;
+        var junction = Path.Combine(folder, "Again");
+        TestDrive.Run("cmd.exe", "/c", "mklink", "/J", junction, folder);
+        var online = Write(@"Elsewhere\film.mp4");
+        File.SetAttributes(online, FileAttributes.Offline);
+        var other = Path.Combine(folder, "Other");
+        TestDrive.Run("cmd.exe", "/c", "mklink", "/J", other, Path.GetDirectoryName(online)!);
+        Assert.Equal(RecycleResult.Done, RecycleGuard.Check(folder, out _));
+        Directory.Delete(junction);
+        Directory.Delete(other);
+    }
+
+    [Fact]
+    public async Task ANameThatWindowsWouldMisreadIsLeftAlone()
+    {
+        var kept = Write(@"Photos\kept.txt");
+        var misread = $@"\\?\{Path.Combine(_folder, "Photos ")}";
+        Directory.CreateDirectory(misread);
+        Assert.Equal(RecycleResult.Refused, await Recycle(Path.Combine(_folder, "Photos ")));
+        Assert.True(Directory.Exists(misread));
+        Assert.True(File.Exists(kept));
+        Directory.Delete(misread);
     }
 
     [Fact]

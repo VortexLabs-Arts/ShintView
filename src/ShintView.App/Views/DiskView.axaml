@@ -178,7 +178,8 @@
         <Border Grid.Row="3" Margin="0,12,0,0" Padding="0,12,0,0" MinHeight="84" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
           <Panel>
             <TextBlock Classes="body soft" Text="{t:Tr disk.select}" IsVisible="{Binding !HasSelection}" />
-            <Grid ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding HasSelection}">
+            <TextBlock Classes="body soft" AutomationProperties.LiveSetting="Polite" Text="{t:Tr recycle.moving}" IsVisible="{Binding IsMoving}" />
+            <Grid ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding ShowsSelection}">
               <StackPanel VerticalAlignment="Center" Spacing="4">
                 <StackPanel Orientation="Horizontal" Spacing="12">
                   <TextBlock Classes="heading" Text="{Binding Selection.Name}" />
@@ -204,7 +205,8 @@
       </Grid>
 
       <Grid Grid.Row="1" RowDefinitions="Auto,*" IsVisible="{Binding ShowsList}">
-        <TextBlock Classes="body soft" Margin="0,16" Text="{Binding FoundNote}" />
+        <TextBlock Classes="body soft" Margin="0,16" Text="{Binding FoundNote}" IsVisible="{Binding !IsMoving}" />
+        <TextBlock Classes="body soft" Margin="0,16" AutomationProperties.LiveSetting="Polite" Text="{t:Tr recycle.moving}" IsVisible="{Binding IsMoving}" />
         <TextBlock Grid.Row="1" Classes="soft" HorizontalAlignment="Center" Text="{t:Tr disk.found.empty}" IsVisible="{Binding FindsNothing}" />
         <TextBlock Grid.Row="1" Classes="soft" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite" Text="{Binding SearchText}" IsVisible="{Binding IsSearching}" />
         <Border Grid.Row="1" Classes="card" ClipToBounds="True" VerticalAlignment="Top" IsVisible="{Binding HasFound}">

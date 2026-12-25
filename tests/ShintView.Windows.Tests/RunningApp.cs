@@ -85,6 +85,15 @@ public sealed partial class RunningApp : IDisposable
         }
     }
 
+    public static string DescribeWindows()
+    {
+        using var automation = new UIA3Automation();
+        return string.Join('\n', automation.GetDesktop().FindAllChildren()
+            .Where(window => window.Properties.ProcessId.ValueOrDefault == Environment.ProcessId)
+            .SelectMany(window => window.FindAllDescendants().Prepend(window))
+            .Select(part => $"{part.Properties.ControlType.ValueOrDefault} {part.Properties.ClassName.ValueOrDefault} {part.Properties.Name.ValueOrDefault}"));
+    }
+
     public AutomationElement Find(string name, ControlType? type = null) => WaitFor(name, () => Window
         .FindAllDescendants(condition => condition.ByName(name))
         .FirstOrDefault(element => !element.IsOffscreen && (type is null || element.ControlType == type)));

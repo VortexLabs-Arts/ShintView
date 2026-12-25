@@ -27,7 +27,13 @@ public sealed class SamplePrograms : IProgramActions
 
 public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
 {
-    public IReadOnlyList<DiskDrive> Drives { get; } = drives.Length > 0 ? drives : [SampleDisk.Main];
+    public IReadOnlyList<DiskDrive> Drives { get; set; } = drives.Length > 0 ? drives : [SampleDisk.Main];
+
+    public Task<IReadOnlyList<DiskDrive>> FindDrivesAsync() => Task.FromResult(Drives);
+
+    public List<string> ScannedRoots { get; } = [];
+
+    public TaskCompletionSource? PendingRecycle { get; set; }
 
     public TaskCompletionSource<DiskTree>? PendingScan { get; set; }
 
@@ -41,6 +47,7 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
         DiskDrive drive, bool readsProtected, IProgress<ScanProgress> progress, CancellationToken cancellation)
     {
         Scans.Add(readsProtected);
+        ScannedRoots.Add(drive.Root);
         if (readsProtected && !CanReadProtected)
         {
             throw new IOException();
@@ -120,15 +127,20 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
         FoundItem Grown(double gigabytes, params string[] path) => Item(path) with { Growth = (long)(gigabytes * (1L << 30)) };
     }
 
-    public Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies)
+    public async Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies)
     {
+        if (PendingRecycle is { } pending)
+        {
+            await pending.Task;
+        }
+
         if (RecycleResult == RecycleResult.Done)
         {
             Recycled.Add(path);
             OtherCopies.Add(otherCopies);
         }
 
-        return Task.FromResult(RecycleResult);
+        return RecycleResult;
     }
 
     public void ShowInFolder(string path)

@@ -25,7 +25,7 @@ public sealed class SystemDriveTests(ITestOutputHelper output) : IDisposable
     {
         var disk = new WindowsDisk(
             _memory, new ProtectedScan(Places.Scanner, Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Places.Scanner)))));
-        var drive = disk.Drives.Single(drive => drive.Root == @"C:\");
+        var drive = WindowsDisk.Drives.Single(drive => drive.Root == @"C:\");
         output.WriteLine($"{drive.Used / 1e9:0.0} GB used for Windows");
 
         var whole = await Scan("With rights", true);

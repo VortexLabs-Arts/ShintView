@@ -14,21 +14,14 @@ internal static class RecycleBin
     private const int SharingViolation = unchecked((int)0x80070020);
     private const int LockViolation = unchecked((int)0x80070021);
 
-    internal const FILEOPERATION_FLAGS Flags = FILEOPERATION_FLAGS.FOFX_RECYCLEONDELETE
-        | FILEOPERATION_FLAGS.FOF_ALLOWUNDO
-        | FILEOPERATION_FLAGS.FOF_NO_UI
-        | FILEOPERATION_FLAGS.FOF_WANTNUKEWARNING
-        | FILEOPERATION_FLAGS.FOF_NO_CONNECTED_ELEMENTS
-        | FILEOPERATION_FLAGS.FOFX_EARLYFAILURE;
-
-    public static Task<RecycleResult> MoveAsync(string path, FILEOPERATION_FLAGS flags = Flags)
+    public static Task<RecycleResult> MoveAsync(string path)
     {
         var answer = new TaskCompletionSource<RecycleResult>();
         var thread = new Thread(() =>
         {
             try
             {
-                answer.SetResult(Move(path, flags));
+                answer.SetResult(Move(path));
             }
             catch (Exception error)
             {
@@ -42,7 +35,6 @@ internal static class RecycleBin
 
     private static RecycleResult Explain(HRESULT error)
     {
-        System.Diagnostics.Trace.WriteLine($"Recycle bin answered {error.Value:X8}");
         if (error == HRESULT.COPYENGINE_E_SHARING_VIOLATION_SRC
             || error == HRESULT.COPYENGINE_E_SHARING_VIOLATION_DEST
             || error.Value is SharingViolation or LockViolation)
@@ -55,10 +47,16 @@ internal static class RecycleBin
             : RecycleResult.Refused;
     }
 
-    private static unsafe RecycleResult Move(string path, FILEOPERATION_FLAGS flags)
+    private static unsafe RecycleResult Move(string path)
     {
         var operation = (IFileOperation)new FileOperation();
-        operation.SetOperationFlags(flags);
+        operation.SetOperationFlags(
+            FILEOPERATION_FLAGS.FOFX_RECYCLEONDELETE
+            | FILEOPERATION_FLAGS.FOF_ALLOWUNDO
+            | FILEOPERATION_FLAGS.FOF_NO_UI
+            | FILEOPERATION_FLAGS.FOF_WANTNUKEWARNING
+            | FILEOPERATION_FLAGS.FOF_NO_CONNECTED_ELEMENTS
+            | FILEOPERATION_FLAGS.FOFX_EARLYFAILURE);
         var kind = typeof(IShellItem).GUID;
         object item;
         fixed (char* name = path)
@@ -68,25 +66,62 @@ internal static class RecycleBin
 
         var watcher = new Watcher();
         operation.DeleteItem((IShellItem)item, watcher);
+        using var guard = new NoToEveryQuestion();
         try
         {
             operation.PerformOperations();
         }
-        catch (Exception error) when (watcher.Result is not null && error is COMException or OperationCanceledException)
+        catch (Exception error) when (error is COMException or OperationCanceledException)
         {
+            watcher.Fail((HRESULT)error.HResult);
         }
 
-        return watcher.Result ?? RecycleResult.Refused;
+        return guard.WasAsked && watcher.Result != RecycleResult.Done && File.Exists(path) | Directory.Exists(path)
+            ? RecycleResult.TooBigForTheBin
+            : watcher.Result ?? RecycleResult.Refused;
     }
 
-    // Windows erases for good what does not fit in the bin. It says so just before, and only then.
+    // When the bin cannot keep an item, Windows offers to erase it for good. The answer is always no.
+    private sealed class NoToEveryQuestion : IDisposable
+    {
+        private const string Dialog = "#32770";
+        private const string FileDialog = "OperationStatusWindow";
+        private const int No = 7;
+        private static readonly TimeSpan Pace = TimeSpan.FromMilliseconds(50);
+
+        private readonly Timer _timer;
+        private volatile bool _wasAsked;
+
+        public NoToEveryQuestion() => _timer = new Timer(_ => PInvoke.EnumWindows(Answer, default), null, Pace, Pace);
+
+        public bool WasAsked => _wasAsked;
+
+        public void Dispose() => _timer.Dispose();
+
+        private unsafe BOOL Answer(HWND window, LPARAM parameter)
+        {
+            uint process;
+            Span<char> name = stackalloc char[64];
+            if (PInvoke.GetWindowThreadProcessId(window, &process) != 0
+                && process == Environment.ProcessId
+                && PInvoke.IsWindowVisible(window)
+                && name[..PInvoke.GetClassName(window, name)] is Dialog or FileDialog)
+            {
+                _wasAsked = true;
+                PInvoke.PostMessage(window, PInvoke.WM_COMMAND, No, default);
+                PInvoke.PostMessage(window, PInvoke.WM_CLOSE, default, default);
+            }
+
+            return true;
+        }
+    }
+
     private sealed class Watcher : IFileOperationProgressSink
     {
         public RecycleResult? Result { get; private set; }
 
         public void PreDeleteItem(uint dwFlags, IShellItem psiItem)
         {
-            System.Diagnostics.Trace.WriteLine($"Recycle bin before {dwFlags:X8}");
             if ((dwFlags & GoesToTheBin) == 0)
             {
                 Result = RecycleResult.TooBigForTheBin;
@@ -96,15 +131,17 @@ internal static class RecycleBin
 
         public void PostDeleteItem(uint dwFlags, IShellItem psiItem, HRESULT hrDelete, IShellItem psiNewlyCreated)
         {
-            System.Diagnostics.Trace.WriteLine($"Recycle bin after {dwFlags:X8} {hrDelete.Value:X8}");
             if (Result is not null)
             {
                 return;
             }
 
-            Result = hrDelete.Succeeded && psiNewlyCreated is not null ? RecycleResult.Done
-                : Explain(hrDelete);
+            Result = hrDelete.Failed ? Explain(hrDelete)
+                : psiNewlyCreated is null ? RecycleResult.Erased
+                : RecycleResult.Done;
         }
+
+        public void Fail(HRESULT error) => Result ??= Explain(error);
 
         public void StartOperations()
         {

@@ -13,24 +13,20 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly ConcurrentDictionary<string, PastScan?> _past = new();
 
-    public IReadOnlyList<DiskDrive> Drives =>
-    [
-        .. DriveInfo.GetDrives()
-            .Where(drive => drive.DriveType is DriveType.Fixed or DriveType.Removable && drive.IsReady)
-            .Select(drive => new DiskDrive(drive.Name, drive.VolumeLabel, drive.TotalSize - drive.TotalFreeSpace, drive.TotalSize)
-            {
-                IsNtfs = drive.DriveFormat == "NTFS",
-            }),
-    ];
+    public static IReadOnlyList<DiskDrive> Drives => [.. DriveInfo.GetDrives().Select(Describe).OfType<DiskDrive>()];
+
+    public Task<IReadOnlyList<DiskDrive>> FindDrivesAsync() => Task.Run(() => Drives);
 
     internal static string DownloadsFolder
     {
         get
         {
-            PInvoke.SHGetKnownFolderPath(PInvoke.FOLDERID_Downloads, 0, null, out var path).ThrowOnFailure();
+            var answer = PInvoke.SHGetKnownFolderPath(PInvoke.FOLDERID_Downloads, 0, null, out var path);
             using (path)
             {
-                return path.DangerousValue.ToString();
+                return answer.Succeeded
+                    ? path.DangerousValue.ToString()
+                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
             }
         }
     }
@@ -42,7 +38,7 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
         () =>
         {
             var tree = readsProtected ? protectedScan.Run(drive, progress, cancellation) : FolderScan.Run(drive, progress, cancellation);
-            Remember(tree, $"{drive.Root[0]}-{(readsProtected ? "all" : "normal")}.scan");
+            Remember(tree, $"{drive.Root[0]}-{SerialOf(drive.Root):X8}-{(readsProtected ? "all" : "normal")}.scan");
             return tree;
         },
         cancellation);
@@ -74,6 +70,26 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
     }
 
     public bool Uninstall(string applicationId) => InstalledPrograms.Uninstall(applicationId);
+
+    private static DiskDrive? Describe(DriveInfo drive)
+    {
+        try
+        {
+            return drive.DriveType is DriveType.Fixed or DriveType.Removable && drive.IsReady
+                ? new DiskDrive(drive.Name, drive.VolumeLabel, drive.TotalSize - drive.TotalFreeSpace, drive.TotalSize)
+                {
+                    IsNtfs = drive.DriveFormat == "NTFS",
+                }
+                : null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static uint SerialOf(string root) =>
+        PInvoke.GetVolumeInformation(root, null, out var serial, out _, out _, null) ? serial : 0;
 
     private FoundItems Find(DiskTree tree, DiskFilter filter, IProgress<double> progress, CancellationToken cancellation) => filter switch
     {

@@ -66,7 +66,7 @@ public sealed class FolderScan : IDisposable
         {
             Task.WaitAll(workers, CancellationToken.None);
         }
-        catch (AggregateException error) when (error.InnerExceptions.All(inner => inner is OperationCanceledException))
+        catch (AggregateException) when (cancellation.IsCancellationRequested)
         {
             throw new OperationCanceledException(cancellation);
         }

@@ -208,7 +208,7 @@ public sealed class InteractionTests
         disk.RecycleCommand.Execute(null);
         scene.Shell.Dialog!.ConfirmCommand.Execute(null);
         Scene.Settle();
-        Assert.StartsWith("This item is too big for the Recycle Bin.", scene.Shell.Dialog!.Text, StringComparison.Ordinal);
+        Assert.StartsWith("The Recycle Bin cannot keep this item, often because it is too big.", scene.Shell.Dialog!.Text, StringComparison.Ordinal);
         Press(scene, PhysicalKey.Escape);
         Assert.Null(scene.Shell.Dialog);
         Assert.NotNull(disk.Tree!.Find(@"C:\Users\Camille\Videos\Vacances Bretagne 2024.mp4"));
@@ -360,6 +360,104 @@ public sealed class InteractionTests
         scene.Shell.Dialog!.ConfirmCommand.Execute(null);
         Assert.True(disk is { IsReady: true, CanReadProtected: true });
         Assert.Same(tree, disk.Tree);
+    }
+
+    [AvaloniaFact]
+    public void ASecondQuestionWaitsForTheFirstAnswer()
+    {
+        using var scene = new Scene();
+        var first = new DialogViewModel("First", "", "Yes", "No");
+        var second = new DialogViewModel("Second", "", "Yes", "No");
+        var firstAnswer = scene.Shell.AskAsync(first);
+        var secondAnswer = scene.Shell.AskAsync(second);
+        Assert.Same(first, scene.Shell.Dialog);
+        first.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.Same(second, scene.Shell.Dialog);
+        Assert.True(firstAnswer is { IsCompletedSuccessfully: true, Result: true });
+        second.CancelCommand.Execute(null);
+        Scene.Settle();
+        Assert.Null(scene.Shell.Dialog);
+        Assert.True(secondAnswer is { IsCompletedSuccessfully: true, Result: false });
+    }
+
+    [AvaloniaFact]
+    public void TheListOfDisksFollowsThePcAndKeepsTheChoice()
+    {
+        using var scene = new Scene();
+        var disk = scene.Shell.Disk;
+        scene.Disk.Drives = [SampleDisk.Main with { Used = SampleDisk.Main.Used + 4096 }, new DiskDrive(@"E:\", "Key", 1, 2)];
+        ShintView.App.Theme.Texts.Current.Use("fr");
+        Assert.Equal(@"C:\", disk.SelectedDrive?.Drive.Root);
+        scene.GoTo(disk);
+        Assert.Equal([@"C:\", @"E:\"], disk.Drives.Select(choice => choice.Drive.Root));
+        Assert.Equal(@"C:\", disk.SelectedDrive?.Drive.Root);
+
+        disk.SelectedDrive = disk.Drives[1];
+        scene.Disk.Drives = [SampleDisk.Main, new DiskDrive(@"D:\", "Photos", 1, 2)];
+        disk.AnalyzeCommand.Execute(null);
+        Scene.Settle();
+        Assert.Empty(scene.Disk.ScannedRoots);
+        Assert.Equal(PageState.Failed, disk.State);
+    }
+
+    [AvaloniaFact]
+    public void ReadingEverythingConcernsTheDiskOnTheScreen()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        scene.Disk.Drives = [SampleDisk.Main, new DiskDrive(@"D:\", "Photos", 1, 2)];
+        scene.GoTo(scene.Shell.Home);
+        scene.GoTo(disk);
+        disk.SelectedDrive = disk.Drives[1];
+        disk.ReadProtectedCommand.Execute(null);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal([@"C:\", @"C:\"], scene.Disk.ScannedRoots);
+    }
+
+    [AvaloniaFact]
+    public void ALongMoveIsShownAndNeverTouchesANewerAnalysis()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        var file = SampleDisk.Find(disk.Tree!, "Users", "Camille", "Videos", "Vacances Bretagne 2024.mp4");
+        scene.Disk.PendingRecycle = new TaskCompletionSource();
+        disk.Selected = file;
+        disk.RecycleCommand.Execute(null);
+        var scan = new TaskCompletionSource<DiskTree>();
+        scene.Disk.PendingScan = scan;
+        disk.AnalyzeCommand.Execute(null);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.True(disk.IsMoving);
+        Assert.False(disk.AnalyzeCommand.CanExecute(null));
+        var newer = new DiskTreeBuilder(@"C:\").Build();
+        scan.SetResult(newer);
+        Scene.Settle();
+        Assert.Contains("Checking, then moving to the Recycle Bin…", TextsOf(scene));
+        scene.Disk.PendingRecycle.SetResult();
+        Scene.Settle();
+        Assert.False(disk.IsMoving);
+        Assert.Same(newer, disk.Tree);
+        Assert.Equal(0, disk.Revision);
+    }
+
+    [AvaloniaFact]
+    public void MovingTheWidgetKeepsTheChangesNotYetSaved()
+    {
+        using var scene = new Scene();
+        var editor = scene.Shell.Widget;
+        editor.Rounding = 4;
+        editor.StaysOnTop = true;
+        scene.Shell.Preferences.WidgetPlace = scene.Shell.Preferences.WidgetPlace with { Corner = WidgetCorner.Free };
+        Assert.Equal((4d, true, true), (editor.Rounding, editor.StaysOnTop, editor.IsFree));
+        Assert.True(editor.HasChanges);
+        editor.SaveCommand.Execute(null);
+        Assert.Equal(4, scene.Shell.Preferences.Widget.Rounding);
+        Assert.True(scene.Shell.Preferences.WidgetPlace is { StaysOnTop: true, Corner: WidgetCorner.Free });
     }
 
     [AvaloniaFact]
@@ -602,9 +700,13 @@ public sealed class InteractionTests
         Scene.Settle();
         Assert.Equal("The download did not finish. Check your connection.", update.Message);
 
+        scene.Updates.Newer = "0.3.0";
+        _ = update.LookAsync();
+        Assert.Equal("Version 0.3.0 is available.", update.Message);
+
         scene.Shell.Preferences.LooksForUpdates = false;
         Assert.False(update.IsVisible);
-        Assert.Equal(1, scene.Updates.Looks);
+        Assert.Equal(2, scene.Updates.Looks);
     }
 
     [AvaloniaTheory]

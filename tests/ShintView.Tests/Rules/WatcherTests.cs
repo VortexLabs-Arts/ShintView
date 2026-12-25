@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using Avalonia.Headless.XUnit;
 using ShintView.App.Desktop;
 using ShintView.App.ViewModels;
@@ -97,7 +96,7 @@ public sealed class WatcherTests : IDisposable
         public int ProgramReadings { get; private set; }
 
         public SystemSnapshot? ReadSystem(DateTime now) =>
-            IsBroken ? throw new Win32Exception(5) : SamplePc.High.Snapshot with { Time = now };
+            IsBroken ? throw new InvalidOperationException() : SamplePc.High.Snapshot with { Time = now };
 
         public IReadOnlyList<ProgramUsage> ReadPrograms()
         {

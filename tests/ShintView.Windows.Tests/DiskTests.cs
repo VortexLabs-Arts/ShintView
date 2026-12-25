@@ -115,9 +115,27 @@ public sealed class DiskTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public async Task AnAnalysisStopsAtOnce()
     {
-        using var stop = new CancellationTokenSource();
-        var scan = Disk.ScanAsync(Disk.Drives.Single(drive => drive.Root == @"C:\"), false, new Direct(_ => stop.Cancel()), stop.Token);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => scan.WaitAsync(TimeSpan.FromSeconds(10), Cancellation));
+        var drive = WindowsDisk.Drives.Single(drive => drive.Root == @"C:\");
+        for (var files = 0; files <= 20_000; files += 2_000)
+        {
+            using var stop = new CancellationTokenSource();
+            var stopped = new Stopwatch();
+            var scan = Disk.ScanAsync(
+                drive,
+                false,
+                new Direct(progress =>
+                {
+                    if (progress.Files >= files)
+                    {
+                        stopped.Start();
+                        stop.Cancel();
+                    }
+                }),
+                stop.Token);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => scan.WaitAsync(TimeSpan.FromMinutes(1), Cancellation));
+            output.WriteLine($"Stopped after {files} files in {stopped.ElapsedMilliseconds} ms");
+            Assert.InRange(stopped.ElapsedMilliseconds, 0, 5000);
+        }
     }
 
     [Fact]
@@ -199,7 +217,7 @@ public sealed class DiskTests(ITestOutputHelper output) : IDisposable
     {
         var copy = Path.Combine(Directory.CreateDirectory(_memory).FullName, "ShintView.Scanner.exe");
         await File.WriteAllBytesAsync(copy, [.. await File.ReadAllBytesAsync(Places.Scanner, Cancellation), 0], Cancellation);
-        var drive = Disk.Drives.Single(drive => drive.Root == @"C:\");
+        var drive = WindowsDisk.Drives.Single(drive => drive.Root == @"C:\");
         foreach (var fingerprint in new[] { FingerprintOf(Places.Scanner), null })
         {
             var scan = new ProtectedScan(copy, fingerprint);

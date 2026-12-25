@@ -51,10 +51,12 @@ public sealed class DesktopHost : IDisposable
     private readonly NotificationIcon _tray;
     private readonly WidgetHost _widget;
     private MainWindow? _window;
+    private bool _isExplainingAnError;
 
     public DesktopHost(IClassicDesktopStyleApplicationLifetime lifetime, SingleInstance instance)
     {
         _lifetime = lifetime;
+        Dispatcher.UIThread.UnhandledException += OnUnexpectedError;
         var loaded = _file.Load();
         Texts.Current.Use(loaded.Settings.Language);
         _preferences = new Preferences(loaded.Settings);
@@ -93,6 +95,7 @@ public sealed class DesktopHost : IDisposable
 
     public void Dispose()
     {
+        Dispatcher.UIThread.UnhandledException -= OnUnexpectedError;
         _looking.Stop();
         _watcher.Dispose();
         _widget.Close();
@@ -131,6 +134,21 @@ public sealed class DesktopHost : IDisposable
                 WindowsPreferences.StartWithWindows(_preferences.StartsWithWindows);
                 break;
         }
+    }
+
+    private async void OnUnexpectedError(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        e.Handled = true;
+        System.Diagnostics.Trace.TraceError("Unexpected error: {0}", e.Exception);
+        if (_isExplainingAnError)
+        {
+            return;
+        }
+
+        _isExplainingAnError = true;
+        await _shell.AskAsync(new DialogViewModel(
+            Texts.Current["error.title"], Texts.Current["error.text"], Texts.Current["dialog.understood"]));
+        _isExplainingAnError = false;
     }
 
     private async void OnTimeToLook(object? sender, EventArgs e)

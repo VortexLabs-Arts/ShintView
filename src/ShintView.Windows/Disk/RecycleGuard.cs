@@ -1,3 +1,4 @@
+using System.IO.Enumeration;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Microsoft.Win32.SafeHandles;
@@ -38,6 +39,8 @@ public static class RecycleGuard
         Environment.SpecialFolder.MyVideos,
     ];
 
+    private static readonly string[] OneDriveNames = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
+
     public static RecycleResult Check(string path, out string realPath)
     {
         realPath = "";
@@ -71,6 +74,12 @@ public static class RecycleGuard
             return RecycleResult.Link;
         }
 
+        // Without its \\?\ prefix, Windows would read such a name as the one next to it.
+        if (real.Split('\\').Any(name => name.EndsWith(' ') || name.EndsWith('.')))
+        {
+            return RecycleResult.Refused;
+        }
+
         if (IsLocked(real))
         {
             return RecycleResult.Locked;
@@ -94,17 +103,19 @@ public static class RecycleGuard
 
     public static string? RealPath(string path)
     {
-        using var handle = Open(path);
+        using var handle = Open(path, FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS);
         return handle.IsInvalid ? null : RealPathOf(handle);
     }
 
-    private static SafeFileHandle Open(string path) => PInvoke.CreateFile(
+    private static SafeFileHandle Open(
+        string path,
+        FILE_FLAGS_AND_ATTRIBUTES flags = FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_OPEN_REPARSE_POINT) => PInvoke.CreateFile(
         LongPath + path,
         ReadAttributes,
         FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE,
         null,
         FILE_CREATION_DISPOSITION.OPEN_EXISTING,
-        FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_OPEN_REPARSE_POINT,
+        flags,
         null);
 
     private static bool IsLocked(string path)
@@ -117,13 +128,16 @@ public static class RecycleGuard
         var closed = ClosedPlaces.Select(Environment.GetFolderPath)
             .Append(AppContext.BaseDirectory)
             .Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ShintView"))
-            .Select(Clean)
-            .Where(place => place.Length > 0)
+            .SelectMany(BothPaths)
             .ToArray();
-        var kept = KeptPlaces.Select(Environment.GetFolderPath).Append(WindowsDisk.DownloadsFolder).Select(Clean).Where(place => place.Length > 0).ToArray();
+        var kept = KeptPlaces.Select(Environment.GetFolderPath)
+            .Append(WindowsDisk.DownloadsFolder)
+            .Concat(OneDriveNames.Select(name => Environment.GetEnvironmentVariable(name) ?? ""))
+            .SelectMany(BothPaths)
+            .ToArray();
 
         // Some installers register a whole personal folder as theirs: that must not lock everything in it.
-        var programs = InstalledPrograms.Folders.Select(Clean).Where(place => !kept.Any(folder => IsSameOrInside(folder, place)));
+        var programs = InstalledPrograms.Folders.SelectMany(BothPaths).Where(place => !kept.Any(folder => IsSameOrInside(folder, place)));
         return closed.Concat(programs).Any(place => IsSameOrInside(path, place) || IsSameOrInside(place, path))
             || kept.Any(place => IsSameOrInside(place, path));
     }
@@ -132,12 +146,14 @@ public static class RecycleGuard
     {
         try
         {
-            var everything = new DirectoryInfo(LongPath + folder).EnumerateFileSystemInfos("*", new EnumerationOptions
+            var everything = new FileSystemEnumerable<FileSystemInfo>(
+                LongPath + folder,
+                (ref FileSystemEntry entry) => entry.ToFileSystemInfo(),
+                new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false, RecurseSubdirectories = true })
             {
-                AttributesToSkip = 0,
-                IgnoreInaccessible = false,
-                RecurseSubdirectories = true,
-            });
+                ShouldRecursePredicate = (ref FileSystemEntry entry) =>
+                    !entry.Attributes.HasFlag(FileAttributes.ReparsePoint) || entry.ToFileSystemInfo().LinkTarget is null,
+            };
             long size = 0;
             foreach (var item in everything)
             {
@@ -180,7 +196,9 @@ public static class RecycleGuard
         }
     }
 
-    private static string Clean(string path) => path.TrimEnd('\\');
+    private static IEnumerable<string> BothPaths(string place) => Path.IsPathFullyQualified(place)
+        ? new[] { Path.GetFullPath(place), RealPath(place) }.OfType<string>().Select(path => path.TrimEnd('\\')).Distinct(StringComparer.OrdinalIgnoreCase)
+        : [];
 
     private static bool IsSameOrInside(string path, string folder) => path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)
         && (path.Length == folder.Length || path[folder.Length] == '\\');

@@ -41,19 +41,19 @@ public sealed partial class DiskViewModel : PageViewModel
     private double _searchPercent;
     private bool _isTranslating;
     private long _unread;
+    private string? _analyzedRoot;
 
     public DiskViewModel(IDiskActions actions, Func<DialogViewModel, Task<bool>> ask, TimeProvider? clock = null)
     {
         _actions = actions;
         _ask = ask;
         _clock = clock ?? TimeProvider.System;
-        Drives = DescribeDrives();
-        SelectedDrive = Drives.Count == 1 ? Drives[0] : null;
         Filters = DescribeFilters();
         State = PageState.Empty;
         MapDescription = Describe;
         MapSize = node => Tree is { } tree ? Format.Size(tree.Size(node)) : "";
         SmallItems = count => Text.Format("disk.small", ("count", Format.Count(count)));
+        _ = RefreshDrivesAsync();
     }
 
     public static IReadOnlyList<Legend> Legends { get; } =
@@ -62,7 +62,7 @@ public sealed partial class DiskViewModel : PageViewModel
     ];
 
     [ObservableProperty]
-    public partial IReadOnlyList<DriveChoice> Drives { get; private set; }
+    public partial IReadOnlyList<DriveChoice> Drives { get; private set; } = [];
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AnalyzeCommand))]
@@ -85,7 +85,7 @@ public sealed partial class DiskViewModel : PageViewModel
     public partial int Revision { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ShowsSelection))]
     public partial int? Selected { get; set; }
 
     [ObservableProperty]
@@ -111,6 +111,11 @@ public sealed partial class DiskViewModel : PageViewModel
     public partial bool IsSearching { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsSelection))]
+    [NotifyCanExecuteChangedFor(nameof(AnalyzeCommand), nameof(ReadProtectedCommand))]
+    public partial bool IsMoving { get; private set; }
+
+    [ObservableProperty]
     public partial bool SuggestsLastResult { get; set; }
 
     [ObservableProperty]
@@ -130,6 +135,8 @@ public sealed partial class DiskViewModel : PageViewModel
     public Func<int, string> SmallItems { get; }
 
     public bool HasSelection => Selected is not null;
+
+    public bool ShowsSelection => HasSelection && !IsMoving;
 
     public bool ShowsMap => IsReady && Filter == DiskFilter.Everything;
 
@@ -170,10 +177,8 @@ public sealed partial class DiskViewModel : PageViewModel
 
     protected override void OnLanguageChanged()
     {
-        var drive = SelectedDrive?.Drive;
         var filter = FilterIndex;
-        Drives = DescribeDrives();
-        SelectedDrive = Drives.FirstOrDefault(choice => choice.Drive == drive);
+        ShowDrives([.. Drives.Select(choice => choice.Drive)]);
         _isTranslating = true;
         Filters = DescribeFilters();
         FilterIndex = filter;
@@ -254,14 +259,28 @@ public sealed partial class DiskViewModel : PageViewModel
     private static Choice<DiskFilter>[] DescribeFilters() =>
         [.. Enum.GetValues<DiskFilter>().Select(filter => new Choice<DiskFilter>(filter, Text[FilterKey(filter)]))];
 
-    private DriveChoice[] DescribeDrives() =>
-    [
-        .. _actions.Drives.Select(drive => new DriveChoice(
-            drive,
-            $"{drive.Label} ({drive.Root[..2]})",
-            Text.Format("measure.used", ("used", Format.Size(drive.Used)), ("total", Format.Size(drive.Total))),
-            100.0 * drive.Used / drive.Total)),
-    ];
+    public async Task RefreshDrivesAsync()
+    {
+        var drives = await _actions.FindDrivesAsync();
+        if (!drives.SequenceEqual(Drives.Select(choice => choice.Drive)))
+        {
+            ShowDrives(drives);
+        }
+    }
+
+    private void ShowDrives(IReadOnlyList<DiskDrive> drives)
+    {
+        var root = SelectedDrive?.Drive.Root;
+        Drives =
+        [
+            .. drives.Select(drive => new DriveChoice(
+                drive,
+                $"{drive.Label} ({drive.Root[..2]})",
+                Text.Format("measure.used", ("used", Format.Size(drive.Used)), ("total", Format.Size(drive.Total))),
+                100.0 * drive.Used / drive.Total)),
+        ];
+        SelectedDrive = Drives.FirstOrDefault(choice => choice.Drive.Root == root) ?? (Drives.Count == 1 ? Drives[0] : null);
+    }
 
     private string Describe(int node)
     {
@@ -364,29 +383,26 @@ public sealed partial class DiskViewModel : PageViewModel
 
     private static string PathOf(FoundItem item) => $@"{item.Location.TrimEnd('\\')}\{item.Name}";
 
-    private bool CanAnalyze() => SelectedDrive is not null;
+    private bool CanAnalyze() => SelectedDrive is not null && !IsMoving;
+
+    private bool CanReadEverything() => !IsMoving;
 
     [RelayCommand(CanExecute = nameof(CanAnalyze))]
-    private Task AnalyzeAsync() => ScanAsync(readsProtected: false);
+    private Task AnalyzeAsync() => ScanAsync(SelectedDrive?.Drive.Root, readsProtected: false);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanReadEverything))]
     private async Task ReadProtectedAsync()
     {
         var dialog = new DialogViewModel(
             Text["disk.protected.title"], Text["disk.protected.text"], Text["disk.protected.confirm"], Text["dialog.cancel"]);
         if (await _ask(dialog))
         {
-            await ScanAsync(readsProtected: true);
+            await ScanAsync(_analyzedRoot, readsProtected: true);
         }
     }
 
-    private async Task ScanAsync(bool readsProtected)
+    private async Task ScanAsync(string? root, bool readsProtected)
     {
-        if (SelectedDrive is not { } choice)
-        {
-            return;
-        }
-
         var now = _clock.GetUtcNow().UtcDateTime;
         _recentScans.Enqueue(now);
         while (now - _recentScans.Peek() > TimeSpan.FromMinutes(1))
@@ -402,9 +418,12 @@ public sealed partial class DiskViewModel : PageViewModel
         State = PageState.Loading;
         try
         {
-            Tree = await _actions.ScanAsync(choice.Drive, readsProtected, new Progress<ScanProgress>(Report), scan.Token);
+            await RefreshDrivesAsync();
+            var drive = Drives.FirstOrDefault(choice => choice.Drive.Root == root)?.Drive ?? throw new IOException($"{root} is gone.");
+            Tree = await _actions.ScanAsync(drive, readsProtected, new Progress<ScanProgress>(Report), scan.Token);
             HasReadProtected = readsProtected;
-            _unread = choice.Drive.IsNtfs ? choice.Drive.Used - Tree.Size(DiskTree.Root) : 0;
+            _analyzedRoot = root;
+            _unread = drive.IsNtfs ? drive.Used - Tree.Size(DiskTree.Root) : 0;
             RefreshUnread();
             State = PageState.Ready;
             if (Filter != DiskFilter.Everything)
@@ -559,22 +578,40 @@ public sealed partial class DiskViewModel : PageViewModel
             return;
         }
 
+        var tree = Tree;
         string[] otherCopies = item.Copy is null
             ? []
             : [.. _found.Items.Where(other => other.Copy?.Group == item.Copy.Group && other != item).Select(PathOf)];
-        var result = await _actions.RecycleAsync(PathOf(item), otherCopies);
+        IsMoving = true;
+        RecycleResult result;
+        try
+        {
+            result = await _actions.RecycleAsync(PathOf(item), otherCopies);
+        }
+        finally
+        {
+            IsMoving = false;
+        }
+
         if (result == RecycleResult.Done)
         {
-            Forget(item);
+            Forget(tree, item);
+            return;
+        }
+
+        if (result == RecycleResult.Erased)
+        {
+            Forget(tree, item);
+            await _ask(new DialogViewModel(Text["recycle.erased.title"], Text["recycle.erased.text"], Text["dialog.understood"]));
             return;
         }
 
         await _ask(new DialogViewModel(Text["recycle.refused.title"], Text[RefusalKey(result)], Text["dialog.understood"]));
     }
 
-    private void Forget(FoundItem item)
+    private void Forget(DiskTree? tree, FoundItem item)
     {
-        if (Tree is not { } tree || item.Node is not { } node)
+        if (tree is null || tree != Tree || item.Node is not { } node)
         {
             return;
         }

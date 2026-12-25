@@ -23,7 +23,7 @@ public sealed class InstalledTests(ITestOutputHelper output)
             using (var key = Registry.CurrentUser.CreateSubKey(Uninstall))
             {
                 key.SetValue("DisplayName", "Test Game");
-                key.SetValue("InstallLocation", drive.Root + @"Games\steamapps\common\Test Game");
+                key.SetValue("InstallLocation", $"{drive.Root.Replace('\\', '/')}Games/steamapps/common/Test Game/");
                 key.SetValue("InstallDate", "20260102");
                 key.SetValue("UninstallString", $"\"{TestProgram.Location}\" window");
             }
@@ -52,6 +52,32 @@ public sealed class InstalledTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void AProgramBehindAJunctionIsLocked()
+    {
+        using var drive = new TestDrive();
+        drive.Write(@"Moved\Test Program\data.bin", 100, 1);
+        var junction = Path.Combine(Path.GetTempPath(), $"shintview-{Guid.NewGuid():N}");
+        TestDrive.Run("cmd.exe", "/c", "mklink", "/J", junction, drive.Root + "Moved");
+        try
+        {
+            Assert.Equal(RecycleResult.Done, RecycleGuard.Check(drive.Root + @"Moved\Test Program", out _));
+            using (var key = Registry.CurrentUser.CreateSubKey(Uninstall))
+            {
+                key.SetValue("DisplayName", "Test Program");
+                key.SetValue("InstallLocation", Path.Combine(junction, "Test Program"));
+                key.SetValue("UninstallString", "cmd.exe");
+            }
+
+            Assert.Equal(RecycleResult.Locked, RecycleGuard.Check(drive.Root + @"Moved\Test Program", out _));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKey(Uninstall, throwOnMissingSubKey: false);
+            Directory.Delete(junction);
+        }
+    }
+
+    [Fact]
     public void ThisPcHasPrograms()
     {
         var tree = new DiskTreeBuilder(@"C:\").Build();
@@ -74,6 +100,9 @@ public sealed class InstalledTests(ITestOutputHelper output)
         Assert.Equal(
             (Path.Combine(Environment.SystemDirectory, "MsiExec.exe"), "/X{00000000-0000-0000-0000-000000000000}"),
             InstalledPrograms.Split("MsiExec.exe /I{00000000-0000-0000-0000-000000000000}"));
+        Assert.Equal(
+            (Path.Combine(Environment.SystemDirectory, "rundll32.exe"), "dfshim.dll,ShArpMaintain Test.application"),
+            InstalledPrograms.Split("rundll32.exe dfshim.dll,ShArpMaintain Test.application"));
         Assert.Null(InstalledPrograms.Split(@"C:\Nothing\gone.exe /x"));
         Assert.Null(InstalledPrograms.Split(""));
     }

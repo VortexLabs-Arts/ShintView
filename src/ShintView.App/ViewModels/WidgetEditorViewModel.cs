@@ -31,6 +31,7 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
 
     private readonly Preferences _preferences;
     private bool _isLoading;
+    private WidgetPlace _place = WidgetPlace.Default;
 
     public WidgetEditorViewModel(Preferences preferences)
     {
@@ -44,9 +45,13 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
         PatternColor = new ColorSettingViewModel(TextColors, Update);
         preferences.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(Preferences.Widget) or nameof(Preferences.WidgetPlace))
+            if (e.PropertyName == nameof(Preferences.Widget))
             {
                 Load(preferences.Widget, preferences.WidgetPlace);
+            }
+            else if (e.PropertyName == nameof(Preferences.WidgetPlace))
+            {
+                Follow(preferences.WidgetPlace);
             }
             else if (e.PropertyName == nameof(Preferences.SavedStyles))
             {
@@ -246,6 +251,7 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
     private void Load(WidgetStyle style, WidgetPlace place)
     {
         _isLoading = true;
+        _place = place;
         CornerIndex = (int)place.Corner;
         ModelIndex = (int)style.Model;
         Values = [.. style.Values.Select(value => new WidgetValueRow(value.Measure, value.IsShown, Update))];
@@ -265,6 +271,17 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
         PassesClicks = place.PassesClicks;
         Font = style.Font;
         Rounding = style.Rounding;
+        _isLoading = false;
+        Update();
+    }
+
+    private void Follow(WidgetPlace place)
+    {
+        _isLoading = true;
+        CornerIndex = place.Corner == _place.Corner ? CornerIndex : (int)place.Corner;
+        StaysOnTop = place.StaysOnTop == _place.StaysOnTop ? StaysOnTop : place.StaysOnTop;
+        PassesClicks = place.PassesClicks == _place.PassesClicks ? PassesClicks : place.PassesClicks;
+        _place = place;
         _isLoading = false;
         Update();
     }

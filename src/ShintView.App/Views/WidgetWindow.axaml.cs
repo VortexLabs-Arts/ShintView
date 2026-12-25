@@ -18,6 +18,7 @@ public sealed partial class WidgetWindow : Window
         Handle.PointerPressed += OnPressed;
         Handle.PointerMoved += OnMoved;
         Handle.PointerReleased += OnReleased;
+        Handle.PointerCaptureLost += (_, _) => (_pressed, _isDragging) = (null, false);
     }
 
     public event Action? Clicked;
@@ -58,11 +59,11 @@ public sealed partial class WidgetWindow : Window
             return;
         }
 
-        _pressed = null;
+        var wasDragging = _isDragging;
         e.Pointer.Capture(null);
-        if (_isDragging)
+        (_pressed, _isDragging) = (null, false);
+        if (wasDragging)
         {
-            _isDragging = false;
             Dragged?.Invoke(Position);
         }
         else

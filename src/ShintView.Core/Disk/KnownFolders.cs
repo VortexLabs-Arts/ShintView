@@ -33,6 +33,7 @@ public static class KnownFolders
     private static readonly string[] LockedInPersonalFolders =
     [
         "Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos",
+        "OneDrive", "Saved Games", "Contacts", "Favorites",
         @"AppData", @"AppData\Local", @"AppData\LocalLow", @"AppData\Roaming", .. LockedWithTheirContent,
     ];
 

@@ -1,4 +1,4 @@
-using System.ComponentModel;
+using System.Diagnostics;
 using Avalonia.Threading;
 using ShintView.App.ViewModels;
 using ShintView.Core.Alerts;
@@ -61,8 +61,9 @@ public sealed class PcWatcher(IPcMeter meter, ShellViewModel shell, WidgetViewMo
 
             return (snapshot, programs);
         }
-        catch (Exception error) when (error is Win32Exception or IOException or UnauthorizedAccessException)
+        catch (Exception error)
         {
+            Trace.TraceError("The PC was not read: {0}", error);
             return (null, null);
         }
     }
@@ -126,7 +127,14 @@ public sealed class PcWatcher(IPcMeter meter, ShellViewModel shell, WidgetViewMo
             do
             {
                 var (snapshot, programs) = Read(DateTime.Now);
-                await Dispatcher.UIThread.InvokeAsync(() => Show(snapshot, programs), DispatcherPriority.Background, stopping);
+                try
+                {
+                    await Dispatcher.UIThread.InvokeAsync(() => Show(snapshot, programs), DispatcherPriority.Background, stopping);
+                }
+                catch (Exception error) when (error is not OperationCanceledException)
+                {
+                    Trace.TraceError("The measures were not shown: {0}", error);
+                }
             }
             while (await timer.WaitForNextTickAsync(stopping));
         }

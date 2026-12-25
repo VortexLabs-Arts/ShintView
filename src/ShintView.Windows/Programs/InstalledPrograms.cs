@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.Versioning;
+using System.Security;
 using Microsoft.Win32;
 using ShintView.Core.Disk;
 using ShintView.Core.Services;
@@ -13,6 +14,7 @@ public static class InstalledPrograms
 {
     private const string Key = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
     private const int Refused = 1223;
+    private static readonly string[] Extensions = [".exe", ".cmd", ".bat"];
 
     private static readonly (string Name, RegistryHive Hive, RegistryView View)[] Places =
     [
@@ -65,8 +67,7 @@ public static class InstalledPrograms
             return end > 1 ? (command[1..end], command[(end + 1)..].Trim()) : null;
         }
 
-        for (var end = command.IndexOf(".exe", StringComparison.OrdinalIgnoreCase); end >= 0;
-            end = command.IndexOf(".exe", end + 1, StringComparison.OrdinalIgnoreCase))
+        for (var end = NextProgram(0); end >= 0; end = NextProgram(end + 1))
         {
             var file = command[..(end + 4)];
             if (file.Equals("MsiExec.exe", StringComparison.OrdinalIgnoreCase))
@@ -74,6 +75,7 @@ public static class InstalledPrograms
                 return (Path.Combine(Environment.SystemDirectory, file), command[(end + 4)..].Trim().Replace("/I{", "/X{", StringComparison.OrdinalIgnoreCase));
             }
 
+            file = Path.GetFileName(file) == file ? Path.Combine(Environment.SystemDirectory, file) : file;
             if (File.Exists(file))
             {
                 return (file, command[(end + 4)..].Trim());
@@ -81,6 +83,9 @@ public static class InstalledPrograms
         }
 
         return null;
+
+        int NextProgram(int start) => Extensions.Select(extension => command.IndexOf(extension, start, StringComparison.OrdinalIgnoreCase))
+            .Where(place => place >= 0).DefaultIfEmpty(-1).Min();
     }
 
     private static FoundItem Describe(DiskTree tree, Program program)
@@ -106,10 +111,17 @@ public static class InstalledPrograms
             using var all = root.OpenSubKey(Key);
             foreach (var child in all?.GetSubKeyNames() ?? [])
             {
-                using var key = all!.OpenSubKey(child);
-                if (key is not null && Read(key, $"{name}\\{child}") is { } program)
+                try
                 {
-                    programs.Add(program);
+                    using var key = all!.OpenSubKey(child);
+                    if (key is not null && Read(key, $"{name}\\{child}") is { } program)
+                    {
+                        programs.Add(program);
+                    }
+                }
+                catch (Exception error) when (error is SecurityException or UnauthorizedAccessException or IOException)
+                {
+                    Trace.TraceWarning("The program {0} was not read: {1}", child, error.Message);
                 }
             }
         }
@@ -126,11 +138,11 @@ public static class InstalledPrograms
             return null;
         }
 
-        var folder = TextOf("InstallLocation").Trim('"').TrimEnd('\\');
+        var folder = TextOf("InstallLocation").Trim('"').TrimEnd('\\', '/');
         return new Program(
             id,
             name,
-            Path.IsPathFullyQualified(folder) && folder.Length > 3 ? folder : "",
+            Path.IsPathFullyQualified(folder) && folder.Length > 3 ? Path.GetFullPath(folder) : "",
             TextOf("Publisher"),
             key.GetValue("EstimatedSize") is int kilobytes ? (uint)kilobytes * 1024L : 0,
             DateTime.TryParseExact(

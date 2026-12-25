@@ -69,12 +69,13 @@ public enum RecycleResult
     LastCopy,
     OnlyOnline,
     Link,
+    Erased,
     Refused,
 }
 
 public interface IDiskActions
 {
-    IReadOnlyList<DiskDrive> Drives { get; }
+    Task<IReadOnlyList<DiskDrive>> FindDrivesAsync();
 
     Task<DiskTree> ScanAsync(DiskDrive drive, bool readsProtected, IProgress<ScanProgress> progress, CancellationToken cancellation);
 

@@ -12,6 +12,8 @@ public sealed record NavigationItem(string Icon, LiveText Text, PageViewModel Pa
 
 public sealed partial class ShellViewModel : ObservableObject
 {
+    private Task _previousDialog = Task.CompletedTask;
+
     public ShellViewModel(Preferences preferences, AppServices services)
     {
         Preferences = preferences;
@@ -64,8 +66,16 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     public partial DialogViewModel? Dialog { get; set; }
 
-    public async Task<bool> AskAsync(DialogViewModel dialog)
+    public Task<bool> AskAsync(DialogViewModel dialog)
     {
+        var answer = AskAfterAsync(_previousDialog, dialog);
+        _previousDialog = answer;
+        return answer;
+    }
+
+    private async Task<bool> AskAfterAsync(Task previous, DialogViewModel dialog)
+    {
+        await previous;
         Dialog = dialog;
         try
         {
@@ -74,6 +84,14 @@ public sealed partial class ShellViewModel : ObservableObject
         finally
         {
             Dialog = null;
+        }
+    }
+
+    partial void OnCurrentChanged(NavigationItem value)
+    {
+        if (value.Page == Disk)
+        {
+            _ = Disk.RefreshDrivesAsync();
         }
     }
 
