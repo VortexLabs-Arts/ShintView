@@ -697,6 +697,27 @@
     </Setter>
   </ControlTheme>
 
+  <ControlTheme x:Key="{x:Type c:ProgramPicture}" TargetType="c:ProgramPicture">
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Border Background="{DynamicResource Hover}"
+                  CornerRadius="6"
+                  IsVisible="{TemplateBinding Picture, Converter={x:Static ObjectConverters.IsNull}}">
+            <TextBlock HorizontalAlignment="Center"
+                       FontSize="12"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource InkSoft}"
+                       Text="{TemplateBinding Initial}" />
+          </Border>
+          <Image Source="{TemplateBinding Picture}" RenderOptions.BitmapInterpolationMode="HighQuality" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
   <ControlTheme x:Key="{x:Type c:Notice}" TargetType="c:Notice">
     <Setter Property="Focusable" Value="False" />
     <Setter Property="Template">

@@ -149,6 +149,7 @@
   "programs.closing": "Closing…",
   "programs.locked": "Protected",
   "programs.lock.windows": "Windows needs this program to work. Closing it could freeze or restart your PC.",
+  "programs.lock.protected": "ShintView isn't allowed to close this program. It was started with more rights or by someone else.",
   "programs.lock.shintview": "This is ShintView itself. To close it, use the icon next to the clock.",
   "programs.expand": "Show or hide the parts of this program",
   "programs.loading.title": "Listing programs",

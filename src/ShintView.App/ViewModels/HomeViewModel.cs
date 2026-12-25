@@ -1,24 +1,34 @@
+using System.Collections.ObjectModel;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ShintView.App.Theme;
 using ShintView.Core.Alerts;
 using ShintView.Core.Languages;
 using ShintView.Core.Measures;
 
 namespace ShintView.App.ViewModels;
 
-public sealed record ProgramLine(string Name, string Initial, string Processor, string Memory, string Disk);
+public sealed record ProgramLine(string Name, string Initial, Bitmap? Picture, string Processor, string Memory, string Disk);
+
+public sealed class ProgramLineSlot(string key, ProgramLine line) : Slot<ProgramLine>(key, line);
+
+public sealed class MeasureSlot(string key, MeasureViewModel measure) : Slot<MeasureViewModel>(key, measure);
 
 public sealed partial class HomeViewModel : PageViewModel
 {
     private const int GreediestCount = 5;
 
+    private readonly ProgramPictures _pictures;
     private readonly Action<Measure?> _goTo;
     private SystemSnapshot? _snapshot;
     private Verdict _verdict = Verdict.Fine;
     private IReadOnlyList<ProgramUsage> _programs = [];
+    private IReadOnlyList<SystemSnapshot> _history = [];
 
-    public HomeViewModel(Preferences preferences, Action<Measure?> goTo)
+    public HomeViewModel(Preferences preferences, ProgramPictures pictures, Action<Measure?> goTo)
     {
+        _pictures = pictures;
         _goTo = goTo;
         History = new HistoryViewModel(preferences);
         preferences.PropertyChanged += (_, _) => Refresh();
@@ -41,11 +51,9 @@ public sealed partial class HomeViewModel : PageViewModel
     [ObservableProperty]
     public partial bool HasAction { get; private set; }
 
-    [ObservableProperty]
-    public partial IReadOnlyList<MeasureViewModel> Measures { get; private set; } = [];
+    public ObservableCollection<MeasureSlot> Measures { get; } = [];
 
-    [ObservableProperty]
-    public partial IReadOnlyList<ProgramLine> Greediest { get; private set; } = [];
+    public ObservableCollection<ProgramLineSlot> Greediest { get; } = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSummaryShown))]
@@ -68,8 +76,9 @@ public sealed partial class HomeViewModel : PageViewModel
         _snapshot = snapshot;
         _verdict = verdict;
         _programs = programs;
+        _history = history;
         Refresh();
-        History.Show(history, verdict);
+        ShowHistory();
         State = PageState.Ready;
     }
 
@@ -91,16 +100,30 @@ public sealed partial class HomeViewModel : PageViewModel
         Diagnosis = DiagnosisText.From(_verdict.Main, snapshot);
         HasAction = Level != AlertLevel.Calm;
         ActionText = Text[_verdict.Main.Cause == Measure.Disk ? "home.action.disk" : "home.action.programs"];
-        Measures = [.. Enum.GetValues<Measure>().Select(measure => MeasureViewModel.From(measure, snapshot, _verdict))];
-        Greediest =
-        [
-            .. ProgramRanking.Greediest(_programs, snapshot.MemoryTotal, GreediestCount).Select(program => new ProgramLine(
-                program.Name,
-                program.Name[..1],
-                Format.SmallPercent(program.ProcessorPercent),
-                Format.Size(program.MemoryBytes),
-                Format.Speed(program.DiskBytesPerSecond))),
-        ];
+        Measures.Update(
+            [.. Enum.GetValues<Measure>().Select(measure => ($"{measure}", MeasureViewModel.From(measure, snapshot, _verdict)))],
+            (key, measure) => new MeasureSlot(key, measure));
+        Greediest.Update(
+            [
+                .. ProgramRanking.Greediest(_programs, snapshot.MemoryTotal, GreediestCount).Select(program => (program.Id, new ProgramLine(
+                    program.Name,
+                    program.Name[..1],
+                    _pictures[program.Id],
+                    Format.SmallPercent(program.ProcessorPercent),
+                    Format.Size(program.MemoryBytes),
+                    Format.Speed(program.DiskBytesPerSecond)))),
+            ],
+            (key, line) => new ProgramLineSlot(key, line));
+    }
+
+    partial void OnAreDetailsShownChanged(bool value) => ShowHistory();
+
+    private void ShowHistory()
+    {
+        if (AreDetailsShown)
+        {
+            History.Show(_history, _verdict);
+        }
     }
 
     [RelayCommand]

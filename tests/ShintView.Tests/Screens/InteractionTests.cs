@@ -12,6 +12,7 @@ using ShintView.App.Views;
 using ShintView.Core.Alerts;
 using ShintView.Core.Disk;
 using ShintView.Core.Measures;
+using ShintView.Core.Services;
 using ShintView.Core.Widgets;
 using ShintView.Tests.Samples;
 
@@ -359,6 +360,30 @@ public sealed class InteractionTests
             scene.Window.TryFindResource("Ink", scene.Window.ActualThemeVariant, out var ink);
             Assert.All(parts, part => Assert.Equal(ink, part.Background));
         }
+    }
+
+    [AvaloniaFact]
+    public void LivingRowsStayInPlaceUnderThePointer()
+    {
+        using var scene = new Scene();
+        var programs = scene.Shell.Programs;
+        scene.GoTo(programs);
+        var (first, second) = (programs.Slots[0], programs.Slots[1]);
+        ProgramUsage[] changed = [.. scene.State.Programs.Select(program => program.Id == second.Key
+            ? program with { Processes = [new ProcessUsage("grown", 1, 1L << 40, 0)] }
+            : program)];
+
+        scene.Window.MouseMove(Center(scene, scene.Window.GetVisualDescendants().OfType<ListBoxItem>().Last(row => row.DataContext is ProgramSlot)));
+        Scene.Settle();
+        programs.Show(changed);
+        Assert.Same(first, programs.Slots[0]);
+        Assert.Contains("1", second.Content.Memory, StringComparison.Ordinal);
+
+        scene.Window.MouseMove(new Point(4, 4));
+        Scene.Settle();
+        programs.Show(changed);
+        Assert.Same(second, programs.Slots[0]);
+        Assert.Same(first, programs.Slots[1]);
     }
 
     [AvaloniaFact]

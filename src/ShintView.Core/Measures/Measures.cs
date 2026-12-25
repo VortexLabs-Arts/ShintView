@@ -36,15 +36,16 @@ public enum ProgramLock
     None,
     Windows,
     ShintView,
+    Protected,
 }
 
 public sealed record ProcessUsage(string Name, double ProcessorPercent, long MemoryBytes, double DiskBytesPerSecond);
 
 public sealed record ProgramUsage(string Id, string Name, ProgramLock Lock, IReadOnlyList<ProcessUsage> Processes)
 {
-    public double ProcessorPercent { get; } = Processes.Sum(process => process.ProcessorPercent);
+    public double ProcessorPercent => Processes.Sum(process => process.ProcessorPercent);
 
-    public long MemoryBytes { get; } = Processes.Sum(process => process.MemoryBytes);
+    public long MemoryBytes => Processes.Sum(process => process.MemoryBytes);
 
-    public double DiskBytesPerSecond { get; } = Processes.Sum(process => process.DiskBytesPerSecond);
+    public double DiskBytesPerSecond => Processes.Sum(process => process.DiskBytesPerSecond);
 }

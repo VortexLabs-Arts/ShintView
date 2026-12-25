@@ -6,6 +6,8 @@ using Avalonia.Threading;
 using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.App.Views;
+using ShintView.Core.Services;
+using ShintView.Core.Settings;
 
 namespace ShintView.Tests.Samples;
 
@@ -25,7 +27,9 @@ public sealed class Scene : IDisposable
         Application.Current!.RequestedThemeVariant = theme ?? ThemeVariant.Dark;
         State = state ?? SamplePc.High;
         Disk = disk ?? new SampleDiskActions();
-        Shell = new ShellViewModel(new Preferences(), new AppServices(Programs, Disk, Sounds), isFirstLaunch);
+        Shell = new ShellViewModel(
+            new Preferences(new AppSettings { HasFinishedWelcome = !isFirstLaunch }),
+            new AppServices(Programs, Disk, Sounds, new SampleIcons()));
         if (isMeasured)
         {
             Measure();

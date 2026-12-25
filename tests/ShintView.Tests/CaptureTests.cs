@@ -10,6 +10,7 @@ using ShintView.App.ViewModels;
 using ShintView.App.Views;
 using ShintView.Core.Disk;
 using ShintView.Core.Measures;
+using ShintView.Core.Services;
 using ShintView.Core.Widgets;
 using ShintView.Tests.Samples;
 

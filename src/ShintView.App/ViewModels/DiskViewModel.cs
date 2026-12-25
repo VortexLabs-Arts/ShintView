@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ShintView.App.Theme;
 using ShintView.Core.Disk;
+using ShintView.Core.Services;
 
 namespace ShintView.App.ViewModels;
 

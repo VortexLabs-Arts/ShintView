@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using ShintView.App.Theme;
 using ShintView.Core.Measures;
+using ShintView.Core.Services;
 
 namespace ShintView.App.ViewModels;
 
@@ -11,11 +12,12 @@ public sealed record NavigationItem(string Icon, LiveText Text, PageViewModel Pa
 
 public sealed partial class ShellViewModel : ObservableObject
 {
-    public ShellViewModel(Preferences preferences, AppServices services, bool isFirstLaunch)
+    public ShellViewModel(Preferences preferences, AppServices services)
     {
         Preferences = preferences;
-        Home = new HomeViewModel(preferences, GoTo);
-        Programs = new ProgramsViewModel(services.Programs, AskAsync);
+        Pictures = new ProgramPictures(services.Icons);
+        Home = new HomeViewModel(preferences, Pictures, GoTo);
+        Programs = new ProgramsViewModel(services.Programs, Pictures, AskAsync);
         Disk = new DiskViewModel(services.Disk, AskAsync);
         Widget = new WidgetEditorViewModel(preferences);
         Settings = new SettingsViewModel(preferences, services.Sounds);
@@ -28,13 +30,15 @@ public sealed partial class ShellViewModel : ObservableObject
             new("Icon.Settings", new LiveText("nav.settings"), Settings),
         ];
         Current = Navigation[0];
-        if (isFirstLaunch)
+        if (!preferences.HasFinishedWelcome)
         {
             Welcome = new WelcomeViewModel(preferences, () => Welcome = null);
         }
     }
 
     public Preferences Preferences { get; }
+
+    public ProgramPictures Pictures { get; }
 
     public HomeViewModel Home { get; }
 

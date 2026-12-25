@@ -1,6 +1,10 @@
+using System.Collections.ObjectModel;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ShintView.App.Theme;
 using ShintView.Core.Measures;
+using ShintView.Core.Services;
 
 namespace ShintView.App.ViewModels;
 
@@ -16,6 +20,7 @@ public sealed record ProgramRow(
     string Id,
     string Name,
     string Initial,
+    Bitmap? Picture,
     string Count,
     string Processor,
     string Memory,
@@ -29,17 +34,21 @@ public sealed record ProgramRow(
     string LockReason,
     string CloseLabel);
 
+public sealed class ProgramSlot(string key, ProgramRow row) : Slot<ProgramRow>(key, row);
+
 public sealed partial class ProgramsViewModel : PageViewModel
 {
     private readonly IProgramActions _actions;
+    private readonly ProgramPictures _pictures;
     private readonly Func<DialogViewModel, Task<bool>> _ask;
     private readonly HashSet<string> _expanded = [];
     private readonly HashSet<string> _closing = [];
     private IReadOnlyList<ProgramUsage> _programs = [];
 
-    public ProgramsViewModel(IProgramActions actions, Func<DialogViewModel, Task<bool>> ask)
+    public ProgramsViewModel(IProgramActions actions, ProgramPictures pictures, Func<DialogViewModel, Task<bool>> ask)
     {
         _actions = actions;
+        _pictures = pictures;
         _ask = ask;
     }
 
@@ -53,8 +62,11 @@ public sealed partial class ProgramsViewModel : PageViewModel
     [ObservableProperty]
     public partial bool IsDescending { get; private set; } = true;
 
-    [ObservableProperty]
-    public partial IReadOnlyList<ProgramRow> Rows { get; private set; } = [];
+    public ObservableCollection<ProgramSlot> Slots { get; } = [];
+
+    public IReadOnlyList<ProgramRow> Rows => [.. Slots.Select(slot => slot.Content)];
+
+    public bool KeepsOrder { get; set; }
 
     [ObservableProperty]
     public partial string NothingFound { get; private set; } = "";
@@ -87,17 +99,19 @@ public sealed partial class ProgramsViewModel : PageViewModel
 
     private void Refresh()
     {
-        var rows = new List<ProgramRow>();
+        var rows = new List<(string, ProgramRow)>();
         foreach (var program in Ordered(_programs.Where(Matches)))
         {
-            rows.Add(GroupRow(program));
+            rows.Add((program.Id, GroupRow(program)));
             if (_expanded.Contains(program.Id))
             {
-                rows.AddRange(program.Processes.OrderByDescending(process => process.MemoryBytes).Select(ProcessRow));
+                rows.AddRange(program.Processes
+                    .OrderByDescending(process => process.MemoryBytes)
+                    .Select((process, index) => ($"{program.Id}|{index}", ProcessRow(process))));
             }
         }
 
-        Rows = rows;
+        Slots.Update(rows, (key, row) => new ProgramSlot(key, row));
         NothingFound = Text.Format("programs.empty", ("search", Search));
         State = rows.Count > 0 ? PageState.Ready : PageState.Empty;
     }
@@ -106,6 +120,7 @@ public sealed partial class ProgramsViewModel : PageViewModel
         "",
         process.Name,
         "",
+        null,
         "",
         Format.SmallPercent(process.ProcessorPercent),
         Format.Size(process.MemoryBytes),
@@ -124,6 +139,12 @@ public sealed partial class ProgramsViewModel : PageViewModel
 
     private IOrderedEnumerable<ProgramUsage> Ordered(IEnumerable<ProgramUsage> programs)
     {
+        if (KeepsOrder)
+        {
+            var places = Slots.Select((slot, index) => (slot.Key, index)).ToDictionary();
+            return programs.OrderBy(program => places.GetValueOrDefault(program.Id, int.MaxValue));
+        }
+
         Func<ProgramUsage, IComparable> key = Sort switch
         {
             ProgramSort.Name => program => program.Name,
@@ -141,6 +162,7 @@ public sealed partial class ProgramsViewModel : PageViewModel
             program.Id,
             program.Name,
             program.Name[..1],
+            _pictures[program.Id],
             program.Processes.Count > 1 ? Format.Count(program.Processes.Count) : "",
             Format.SmallPercent(program.ProcessorPercent),
             Format.Size(program.MemoryBytes),
@@ -151,7 +173,12 @@ public sealed partial class ProgramsViewModel : PageViewModel
             CanClose: !isLocked && !_closing.Contains(program.Id),
             IsLocked: isLocked,
             IsClosing: _closing.Contains(program.Id),
-            Text[program.Lock == ProgramLock.ShintView ? "programs.lock.shintview" : "programs.lock.windows"],
+            Text[program.Lock switch
+            {
+                ProgramLock.ShintView => "programs.lock.shintview",
+                ProgramLock.Protected => "programs.lock.protected",
+                _ => "programs.lock.windows",
+            }],
             Text.Format("programs.close.named", ("program", program.Name)));
     }
 
@@ -160,7 +187,10 @@ public sealed partial class ProgramsViewModel : PageViewModel
     {
         IsDescending = Sort == sort ? !IsDescending : sort != ProgramSort.Name;
         Sort = sort;
+        var keepsOrder = KeepsOrder;
+        KeepsOrder = false;
         Refresh();
+        KeepsOrder = keepsOrder;
     }
 
     [RelayCommand]

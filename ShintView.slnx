@@ -2,8 +2,11 @@
   <Folder Name="/src/">
     <Project Path="src/ShintView.App/ShintView.App.csproj" />
     <Project Path="src/ShintView.Core/ShintView.Core.csproj" />
+    <Project Path="src/ShintView.Windows/ShintView.Windows.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/ShintView.TestProgram/ShintView.TestProgram.csproj" />
     <Project Path="tests/ShintView.Tests/ShintView.Tests.csproj" />
+    <Project Path="tests/ShintView.Windows.Tests/ShintView.Windows.Tests.csproj" />
   </Folder>
 </Solution>

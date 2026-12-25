@@ -1,13 +1,28 @@
 using ShintView.Core.Alerts;
 using ShintView.Core.Disk;
+using ShintView.Core.Measures;
 
-namespace ShintView.App.ViewModels;
+namespace ShintView.Core.Services;
+
+public interface IPcMeter : IDisposable
+{
+    SystemSnapshot? ReadSystem(DateTime now);
+
+    IReadOnlyList<ProgramUsage> ReadPrograms();
+}
 
 public interface IProgramActions
 {
     Task<bool> CloseAsync(string programId, CancellationToken cancellation);
 
     Task ForceCloseAsync(string programId, CancellationToken cancellation);
+}
+
+public sealed record IconPixels(int Width, int Height, byte[] Bgra);
+
+public interface IProgramIcons
+{
+    IconPixels? Load(string programId);
 }
 
 public sealed record DiskDrive(string Root, string Label, long Used, long Total);
@@ -47,4 +62,4 @@ public interface ISoundPlayer
     void Play(AlertSound sound, double volume);
 }
 
-public sealed record AppServices(IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds);
+public sealed record AppServices(IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds, IProgramIcons Icons);

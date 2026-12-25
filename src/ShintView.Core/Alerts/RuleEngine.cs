@@ -88,7 +88,7 @@ public sealed class RuleEngine
             return ("many", busiest);
         }
 
-        return (busiest.Lock == ProgramLock.None ? "program" : "windows", busiest);
+        return (busiest.Lock == ProgramLock.Windows ? "windows" : "program", busiest);
     }
 
     private Diagnosis Calm(SystemSnapshot snapshot, IReadOnlyList<ProgramUsage> programs)

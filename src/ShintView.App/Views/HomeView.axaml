@@ -58,8 +58,9 @@
                 </Style>
               </ItemsControl.Styles>
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:MeasureViewModel">
+                <DataTemplate x:DataType="vm:MeasureSlot">
                   <Border Classes="measure"
+                          DataContext="{Binding Content}"
                           Margin="0,16"
                           Padding="20,0"
                           AutomationProperties.Name="{Binding SpokenText}"
@@ -103,10 +104,10 @@
               </Grid>
               <ItemsControl Margin="0,0,0,8" ItemsSource="{Binding Greediest}">
                 <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:ProgramLine">
-                    <Border Margin="20,0" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                  <DataTemplate x:DataType="vm:ProgramLineSlot">
+                    <Border DataContext="{Binding Content}" Margin="20,0" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
                       <Grid Height="39" ColumnDefinitions="Auto,*,112,112,112">
-                        <Border Classes="initial"><TextBlock Text="{Binding Initial}" /></Border>
+                        <c:ProgramPicture Initial="{Binding Initial}" Picture="{Binding Picture}" />
                         <TextBlock Grid.Column="1" Classes="trim" Margin="12,0" Text="{Binding Name}" />
                         <TextBlock Grid.Column="2" Classes="number" Text="{Binding Processor}" />
                         <TextBlock Grid.Column="3" Classes="number" Text="{Binding Memory}" />

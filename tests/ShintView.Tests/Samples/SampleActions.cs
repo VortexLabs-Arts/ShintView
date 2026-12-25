@@ -1,6 +1,6 @@
-using ShintView.App.ViewModels;
 using ShintView.Core.Alerts;
 using ShintView.Core.Disk;
+using ShintView.Core.Services;
 
 namespace ShintView.Tests.Samples;
 
@@ -83,6 +83,11 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
     public void Uninstall(string applicationId)
     {
     }
+}
+
+public sealed class SampleIcons : IProgramIcons
+{
+    public IconPixels? Load(string programId) => null;
 }
 
 public sealed class SampleSounds : ISoundPlayer

@@ -1,5 +1,5 @@
-using ShintView.App.ViewModels;
 using ShintView.Core.Disk;
+using ShintView.Core.Services;
 
 namespace ShintView.Tests.Samples;
 

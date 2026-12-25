@@ -113,10 +113,10 @@
           </Button>
         </Grid>
 
-        <ListBox Grid.Row="1" Classes="rows" AutomationProperties.Name="{t:Tr programs.title}" ItemsSource="{Binding Rows}">
+        <ListBox Grid.Row="1" Classes="rows" AutomationProperties.Name="{t:Tr programs.title}" Name="List" ItemsSource="{Binding Slots}">
           <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:ProgramRow">
-              <Grid ColumnDefinitions="Auto,Auto,*,104,104,104,136">
+            <DataTemplate x:DataType="vm:ProgramSlot">
+              <Grid DataContext="{Binding Content}" ColumnDefinitions="Auto,Auto,*,104,104,104,136">
                 <Panel Width="32" Margin="-8,0,4,0">
                   <Button Classes="icon"
                           AutomationProperties.Name="{t:Tr programs.expand}"
@@ -131,12 +131,12 @@
                   </Button>
                 </Panel>
                 <Panel Grid.Column="1" Width="24">
-                  <Border Classes="initial" IsVisible="{Binding IsGroup}"><TextBlock Text="{Binding Initial}" /></Border>
+                  <c:ProgramPicture Initial="{Binding Initial}" Picture="{Binding Picture}" IsVisible="{Binding IsGroup}" />
                 </Panel>
-                <StackPanel Grid.Column="2" Margin="12,0" Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="{Binding Name}" />
-                  <TextBlock Classes="small soft" Text="{Binding Count}" />
-                </StackPanel>
+                <Grid Grid.Column="2" Margin="12,0" HorizontalAlignment="Left" ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="trim" Text="{Binding Name}" />
+                  <TextBlock Grid.Column="1" Classes="small soft" Margin="8,0,0,0" Text="{Binding Count}" />
+                </Grid>
                 <TextBlock Grid.Column="3" Classes="number" Text="{Binding Processor}" />
                 <TextBlock Grid.Column="4" Classes="number" Text="{Binding Memory}" />
                 <TextBlock Grid.Column="5" Classes="number" Text="{Binding Disk}" />

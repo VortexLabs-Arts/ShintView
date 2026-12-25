@@ -149,6 +149,7 @@
   "programs.closing": "Fermeture…",
   "programs.locked": "Protégé",
   "programs.lock.windows": "Windows a besoin de ce programme. Le fermer pourrait bloquer ou redémarrer votre PC.",
+  "programs.lock.protected": "ShintView n'a pas le droit de fermer ce programme. Il a été lancé avec plus de droits ou par quelqu'un d'autre.",
   "programs.lock.shintview": "C'est ShintView. Pour le fermer, utilisez l'icône à côté de l'heure.",
   "programs.expand": "Afficher ou masquer les parties de ce programme",
   "programs.loading.title": "Recherche des programmes",
