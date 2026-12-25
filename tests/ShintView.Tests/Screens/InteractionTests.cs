@@ -208,7 +208,7 @@ public sealed class InteractionTests
         disk.RecycleCommand.Execute(null);
         scene.Shell.Dialog!.ConfirmCommand.Execute(null);
         Scene.Settle();
-        Assert.StartsWith("The Recycle Bin cannot keep this item, often because it is too big.", scene.Shell.Dialog!.Text, StringComparison.Ordinal);
+        Assert.StartsWith("The Recycle Bin cannot keep this item. It is probably too big.", scene.Shell.Dialog!.Text, StringComparison.Ordinal);
         Press(scene, PhysicalKey.Escape);
         Assert.Null(scene.Shell.Dialog);
         Assert.NotNull(disk.Tree!.Find(@"C:\Users\Camille\Videos\Vacances Bretagne 2024.mp4"));
