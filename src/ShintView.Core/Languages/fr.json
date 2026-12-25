@@ -424,6 +424,7 @@
   "components.details": "Détails",
   "components.copy": "Copier ma fiche",
   "components.copied": "Fiche copiée",
+  "components.copy.failed": "Copie impossible, réessayez",
   "components.colon": " :",
   "part.reading": "Lecture en cours…",
   "part.unnamed": "Nom non disponible",

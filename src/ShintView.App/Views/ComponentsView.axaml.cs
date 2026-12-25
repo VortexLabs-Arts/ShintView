@@ -6,8 +6,6 @@ namespace ShintView.App.Views;
 
 public sealed partial class ComponentsView : UserControl
 {
-    private static readonly TimeSpan ThanksTime = TimeSpan.FromSeconds(3);
-
     public ComponentsView()
     {
         InitializeComponent();
@@ -18,10 +16,7 @@ public sealed partial class ComponentsView : UserControl
     {
         if (DataContext is ComponentsViewModel components && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
         {
-            await clipboard.SetTextAsync(components.Sheet);
-            components.WasCopied = true;
-            await Task.Delay(ThanksTime);
-            components.WasCopied = false;
+            await components.CopyAsync(clipboard.SetTextAsync);
         }
     }
 }

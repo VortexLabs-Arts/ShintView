@@ -49,6 +49,8 @@ public sealed partial class PartRow(PartKind kind) : ObservableObject
 
 public sealed partial class ComponentsViewModel : PageViewModel
 {
+    private static readonly TimeSpan MessageTime = TimeSpan.FromSeconds(3);
+
     private readonly IHardware _hardware;
     private Task? _loading;
 
@@ -64,12 +66,16 @@ public sealed partial class ComponentsViewModel : PageViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CopyText))]
-    public partial bool WasCopied { get; set; }
+    public partial bool WasCopied { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CopyText))]
+    public partial bool CopyFailed { get; private set; }
 
     [ObservableProperty]
     public partial bool CanCopy { get; private set; }
 
-    public string CopyText => Text[WasCopied ? "components.copied" : "components.copy"];
+    public string CopyText => Text[WasCopied ? "components.copied" : CopyFailed ? "components.copy.failed" : "components.copy"];
 
     public string Sheet => string.Join("\n\n", Rows.Select(row => string.Join(
         '\n',
@@ -81,6 +87,24 @@ public sealed partial class ComponentsViewModel : PageViewModel
                 .. group.Facts.Select(fact => $"  - {fact.Label}{Text["components.colon"]} {fact.Value}"),
             ]),
         ])));
+
+    public async Task CopyAsync(Func<string, Task> copy)
+    {
+        try
+        {
+            await copy(Sheet);
+            WasCopied = true;
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            System.Diagnostics.Trace.TraceError("The sheet cannot be copied: {0}", error);
+            CopyFailed = true;
+        }
+
+        await Task.Delay(MessageTime);
+        WasCopied = false;
+        CopyFailed = false;
+    }
 
     public Task LoadAsync() => _loading ??= Task.WhenAll(Rows.Select(ReadAsync));
 

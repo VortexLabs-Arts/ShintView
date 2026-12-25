@@ -225,6 +225,16 @@ public sealed class WorkshopTests
         Assert.True(scene.Shell.Components.WasCopied);
     }
 
+    [AvaloniaFact]
+    public void ARefusedCopyIsSaid()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Components);
+        _ = scene.Shell.Components.CopyAsync(_ => throw new InvalidOperationException("The clipboard is busy"));
+        Assert.False(scene.Shell.Components.WasCopied);
+        Assert.Equal("Copy failed, try again", scene.Shell.Components.CopyText);
+    }
+
     private static WorkshopViewModel Start(Scene scene)
     {
         var workshop = scene.OpenWorkshop();

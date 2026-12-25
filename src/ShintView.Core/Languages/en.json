@@ -424,6 +424,7 @@
   "components.details": "Details",
   "components.copy": "Copy this list",
   "components.copied": "Copied",
+  "components.copy.failed": "Copy failed, try again",
   "components.colon": ":",
   "part.reading": "Reading…",
   "part.unnamed": "Name not available",
