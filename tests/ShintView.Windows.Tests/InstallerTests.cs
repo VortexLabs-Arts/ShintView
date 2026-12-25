@@ -3,6 +3,7 @@ using System.Runtime.Versioning;
 using System.Text.Json;
 using FlaUI.Core.Definitions;
 using Microsoft.Win32;
+using ShintView.Windows.Desktop;
 using ShintView.Windows.Programs;
 
 namespace ShintView.Windows.Tests;
@@ -89,6 +90,22 @@ public sealed class InstallerTests(ITestOutputHelper output)
         }
 
         Assert.Empty(left);
+    }
+
+    [Fact]
+    public void TheLogsOfOtherProgramsStay()
+    {
+        var logs = Directory.CreateTempSubdirectory("logs-");
+        foreach (var name in new[] { "velopack.log", "velopack_ShintView.log", "velopack_Other.log" })
+        {
+            File.WriteAllText(Path.Combine(logs.FullName, name), "made by the test");
+        }
+
+        WindowsPreferences.ForgetInstallerLogs(logs);
+        Assert.Equal(["velopack.log", "velopack_Other.log"], logs.GetFiles().Select(file => file.Name).Order(StringComparer.Ordinal));
+        File.Delete(Path.Combine(logs.FullName, "velopack_Other.log"));
+        WindowsPreferences.ForgetInstallerLogs(logs);
+        Assert.False(Directory.Exists(logs.FullName));
     }
 
     [Fact]
