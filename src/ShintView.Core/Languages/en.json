@@ -503,6 +503,7 @@
   "workshop.import": "Import a file",
   "workshop.import.wrong": "This file is damaged, or it is not a ShintView widget.",
   "workshop.export": "Export",
+  "workshop.export.wrong": "The file could not be saved. Try another folder.",
   "workshop.file": "ShintView widget",
   "workshop.use": "Put on the desktop",
   "workshop.undo": "Undo",

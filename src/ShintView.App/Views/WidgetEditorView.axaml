@@ -5,6 +5,7 @@
              xmlns:t="using:ShintView.App.Theme"
              xmlns:v="using:ShintView.App.Views"
              xmlns:vm="using:ShintView.App.ViewModels"
+             xmlns:w="using:ShintView.Core.Widgets"
              x:Class="ShintView.App.Views.WidgetEditorView"
              x:DataType="vm:WidgetEditorViewModel">
   <UserControl.Styles>
@@ -156,7 +157,7 @@
         </Grid>
         <Grid Classes="option" ColumnDefinitions="116,*,52" IsVisible="{Binding IsReadyMade}">
           <TextBlock Text="{t:Tr widget.font}" />
-          <ComboBox Grid.Column="1" Width="200" AutomationProperties.Name="{t:Tr widget.font}" ItemsSource="{Binding Fonts}" SelectedItem="{Binding Font}" />
+          <ComboBox Grid.Column="1" Width="200" AutomationProperties.Name="{t:Tr widget.font}" ItemsSource="{x:Static w:WidgetStyle.Fonts}" SelectedItem="{Binding Font}" />
         </Grid>
         <TextBlock Classes="heading" Margin="0,24,0,8" Text="{t:Tr widget.onscreen}" />
         <Grid Classes="option" ColumnDefinitions="116,*,52">

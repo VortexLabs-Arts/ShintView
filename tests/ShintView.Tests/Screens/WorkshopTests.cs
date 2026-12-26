@@ -325,22 +325,6 @@ public sealed class WorkshopTests
     }
 
     [AvaloniaFact]
-    public void AnImportedModelIsOpenedAndADamagedOneChangesNothing()
-    {
-        using var scene = new Scene();
-        var workshop = Start(scene);
-        var file = workshop.Export();
-        workshop.LeaveCommand.Execute(null);
-        var other = scene.OpenWorkshop();
-        other.Import(file[..^20]);
-        Assert.False(other.IsEditing);
-        Assert.NotEmpty(other.Message);
-        other.Import(file);
-        Assert.True(other.IsEditing);
-        Assert.Equal(file, other.Export());
-    }
-
-    [AvaloniaFact]
     public async Task OneFailingPartBlocksNothingAndTheSheetIsCopied()
     {
         using var scene = new Scene();

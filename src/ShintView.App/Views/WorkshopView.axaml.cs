@@ -142,19 +142,18 @@ public sealed partial class WorkshopView : UserControl
 
     private async Task PickPictureAsync()
     {
-        if (await OpenAsync(new FilePickerFileType(Texts.Current["look.picture"]) { Patterns = ["*.png", "*.jpg", "*.jpeg"], MimeTypes = ["image/png", "image/jpeg"] }) is { } file)
+        if (await ChooseAsync(new FilePickerFileType(Texts.Current["look.picture"]) { Patterns = ["*.png", "*.jpg", "*.jpeg"], MimeTypes = ["image/png", "image/jpeg"] }) is { } file
+            && _workshop is { } workshop)
         {
-            await using var stream = file;
-            _workshop?.UsePicture(await WidgetPicture.ImportAsync(stream));
+            await workshop.UsePictureAsync(file.OpenReadAsync);
         }
     }
 
     private async Task ImportAsync()
     {
-        if (await OpenAsync(DesignFiles) is { } file)
+        if (await ChooseAsync(DesignFiles) is { } file && _workshop is { } workshop)
         {
-            await using var stream = file;
-            _workshop?.Import(await DesignFile.ReadTextAsync(stream));
+            await workshop.ImportAsync(file.OpenReadAsync);
         }
     }
 
@@ -173,13 +172,11 @@ public sealed partial class WorkshopView : UserControl
         });
         if (file is not null)
         {
-            await using var stream = await file.OpenWriteAsync();
-            await using var writer = new StreamWriter(stream);
-            await writer.WriteAsync(workshop.Export());
+            await workshop.ExportAsync(file.OpenWriteAsync);
         }
     }
 
-    private async Task<Stream?> OpenAsync(FilePickerFileType type)
+    private async Task<IStorageFile?> ChooseAsync(FilePickerFileType type)
     {
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
         {
@@ -187,6 +184,6 @@ public sealed partial class WorkshopView : UserControl
         }
 
         var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions { FileTypeFilter = [type] });
-        return files.Count == 1 ? await files[0].OpenReadAsync() : null;
+        return files.Count == 1 ? files[0] : null;
     }
 }

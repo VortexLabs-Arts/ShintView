@@ -60,8 +60,6 @@ public sealed partial class PieceViewModel : ObservableObject
 
     public static IReadOnlyList<ValueChoice> Values { get; } = [.. ValueChoice.All.Where(choice => choice.Value != PieceValue.Decoration)];
 
-    public static IReadOnlyList<string> Fonts { get; } = [WidgetStyle.DefaultFont, "Segoe UI", "Arial", "Consolas"];
-
     [ObservableProperty]
     public partial bool ShowsMore { get; set; }
 
@@ -143,7 +141,7 @@ public sealed partial class PieceViewModel : ObservableObject
     public string Text
     {
         get => Piece.Text;
-        set => Edit(Piece with { Text = Clean(value, Piece.LongestWords) }, nameof(Text));
+        set => Edit(Piece with { Text = PieceText.Clean(value, Piece.LongestWords) }, nameof(Text));
     }
 
     public string UsualText => HasWords
@@ -215,12 +213,6 @@ public sealed partial class PieceViewModel : ObservableObject
     }
 
     private WidgetPiece Piece => _workshop.Selected ?? None;
-
-    public static string Clean(string text, int longest)
-    {
-        var clean = new string([.. text.Where(letter => !char.IsControl(letter))]);
-        return clean.Length <= longest ? clean : clean[..(char.IsHighSurrogate(clean[longest - 1]) ? longest - 1 : longest)];
-    }
 
     public void Refresh()
     {

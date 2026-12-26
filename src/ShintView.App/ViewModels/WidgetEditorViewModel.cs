@@ -34,7 +34,6 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
         _preferences = preferences;
         Thresholds = new ThresholdsViewModel(preferences);
         Preview = new WidgetViewModel(preferences.Widget, preferences.Thresholds);
-        Fonts = [WidgetStyle.DefaultFont, "Segoe UI", "Arial", "Consolas"];
         Background = new ColorSettingViewModel(Backgrounds, Update);
         TextColor = new ColorSettingViewModel(TextColors, Update);
         Bars = new ColorSettingViewModel(TextColors, Update);
@@ -88,8 +87,6 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
     public ThresholdsViewModel Thresholds { get; }
 
     public WidgetViewModel Preview { get; }
-
-    public IReadOnlyList<string> Fonts { get; }
 
     [ObservableProperty]
     public partial IReadOnlyList<WidgetValueRow> Values { get; private set; } = [];

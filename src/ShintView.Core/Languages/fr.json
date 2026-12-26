@@ -503,6 +503,7 @@
   "workshop.import": "Importer un fichier",
   "workshop.import.wrong": "Ce fichier est abîmé, ou ce n'est pas un widget ShintView.",
   "workshop.export": "Exporter",
+  "workshop.export.wrong": "Le fichier n'a pas pu être enregistré. Essayez un autre dossier.",
   "workshop.file": "Widget ShintView",
   "workshop.use": "Mettre sur le bureau",
   "workshop.undo": "Annuler la dernière action",

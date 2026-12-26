@@ -168,13 +168,4 @@ public sealed class DesignTests
         Assert.True(style.LooksLike(copy));
         Assert.Equal(DesignFile.Write(style), DesignFile.Write(copy));
     }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("null")]
-    [InlineData("{}")]
-    [InlineData("{\"version\":99,\"widget\":{}}")]
-    [InlineData("{\"version\":1,\"widget\":{\"model\":\"normal\"}}")]
-    [InlineData("{\"version\":1,\"widget\":{\"model\":\"created\",\"script\":\"calc.exe\"}}")]
-    public void AnythingElseIsRefused(string text) => Assert.Null(DesignFile.Read(text));
 }

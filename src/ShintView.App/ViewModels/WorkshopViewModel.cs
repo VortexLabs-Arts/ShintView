@@ -215,11 +215,11 @@ public sealed partial class WorkshopViewModel : ObservableObject
         }
     }
 
-    public bool UsePicture(byte[]? picture)
+    public Task UsePictureAsync(Func<Task<Stream>> open) => TryAsync("workshop.picture.wrong", async () =>
     {
-        if (picture is null)
+        await using var file = await open();
+        if (await WidgetPicture.ImportAsync(file) is not { } picture)
         {
-            Message = Texts.Current["workshop.picture.wrong"];
             return false;
         }
 
@@ -229,22 +229,27 @@ public sealed partial class WorkshopViewModel : ObservableObject
         }
 
         return true;
-    }
+    });
 
-    public string Export() => DesignFile.Write(Style);
-
-    public void Import(string? text)
+    public Task ImportAsync(Func<Task<Stream>> open) => TryAsync("workshop.import.wrong", async () =>
     {
-        if (text is not null && DesignFile.Read(text) is { } style)
+        await using var file = await open();
+        if (await SmallFile.ReadAsync(file, DesignFile.LargestFile) is not { } bytes
+            || await Task.Run(() => DesignFile.Read(bytes) is { } read ? WidgetPicture.Redraw(read) : null) is not { } style)
         {
-            Message = "";
-            Open(style);
+            return false;
         }
-        else
-        {
-            Message = Texts.Current["workshop.import.wrong"];
-        }
-    }
+
+        await StartAsync(style);
+        return true;
+    });
+
+    public Task ExportAsync(Func<Task<Stream>> open) => TryAsync("workshop.export.wrong", async () =>
+    {
+        await using var file = await open();
+        await file.WriteAsync(DesignFile.Write(Style));
+        return true;
+    });
 
     partial void OnPanelIndexChanged(int value)
     {
@@ -252,6 +257,24 @@ public sealed partial class WorkshopViewModel : ObservableObject
         {
             States.IsOpen = false;
         }
+    }
+
+    private async Task TryAsync(string problem, Func<Task<bool>> work)
+    {
+        Message = "";
+        try
+        {
+            if (await work())
+            {
+                return;
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Trace.TraceWarning("{0}: {1}", problem, error);
+        }
+
+        Message = Texts.Current[problem];
     }
 
     private void Open(WidgetStyle style)

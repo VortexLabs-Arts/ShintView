@@ -31,6 +31,7 @@ public sealed record WidgetPiece
 {
     public const int LongestText = 36;
     public const int LongestName = 20;
+    public const int LargestPicture = 512 << 10;
 
     public int Id { get; init; }
 
@@ -92,11 +93,10 @@ public sealed record WidgetPiece
         && Catalogue.LooksOf(Value).Contains(Look)
         && (Icon is not { } icon || Enum.IsDefined(icon))
         && (Look != PieceLook.Icon || Icon is not null)
-        && (Picture is null || Look == PieceLook.Picture)
+        && (Picture is null || (Look == PieceLook.Picture && Picture.Length <= LargestPicture))
         && Text is not null
-        && Text.Length <= LongestWords
-        && !Text.Any(char.IsControl)
-        && Font is { Length: > 0 and < 100 }
+        && PieceText.Clean(Text, LongestWords) == Text
+        && WidgetStyle.Fonts.Contains(Font)
         && (Letters is null || WidgetStyle.IsColorCode(Letters))
         && (Drawing is null || WidgetStyle.IsColorCode(Drawing))
         && Column is >= 0 and < WidgetDesign.MaximumColumns

@@ -40,6 +40,8 @@ public sealed partial record WidgetStyle
 
     private static readonly WidgetValue[] NoValues = [];
 
+    public static IReadOnlyList<string> Fonts { get; } = [DefaultFont, "Segoe UI", "Arial", "Consolas"];
+
     public static WidgetStyle Default { get; } = new();
 
     public WidgetModel Model { get; init; } = WidgetModel.Normal;
@@ -88,7 +90,7 @@ public sealed partial record WidgetStyle
         && Opacity is >= MinimumOpacity and <= 1
         && Rounding is >= 0 and <= MaximumRounding
         && PatternStrength is >= 0 and <= MaximumPatternStrength
-        && Font is { Length: > 0 and < 100 }
+        && Fonts.Contains(Font)
         && IsColor(Background)
         && IsColor(Text)
         && IsColor(Bars)

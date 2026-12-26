@@ -4,6 +4,7 @@
              xmlns:t="using:ShintView.App.Theme"
              xmlns:v="using:ShintView.App.Views"
              xmlns:vm="using:ShintView.App.ViewModels"
+             xmlns:w="using:ShintView.Core.Widgets"
              x:Class="ShintView.App.Views.WorkshopView"
              x:DataType="vm:WorkshopViewModel">
   <UserControl.Styles>
@@ -305,7 +306,7 @@
                   <StackPanel IsVisible="{Binding HasLetters}">
                     <StackPanel Classes="field">
                       <TextBlock Text="{t:Tr widget.font}" />
-                      <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="{t:Tr widget.font}" ItemsSource="{x:Static vm:PieceViewModel.Fonts}" SelectedItem="{Binding Font}" />
+                      <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="{t:Tr widget.font}" ItemsSource="{x:Static w:WidgetStyle.Fonts}" SelectedItem="{Binding Font}" />
                     </StackPanel>
                     <CheckBox Margin="0,0,0,8" Content="{t:Tr piece.bold}" IsChecked="{Binding IsBold}" />
                   </StackPanel>
