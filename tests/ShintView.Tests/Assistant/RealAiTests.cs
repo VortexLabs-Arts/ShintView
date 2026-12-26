@@ -19,9 +19,24 @@ public sealed class RealAiTests(ITestOutputHelper output)
     private static readonly string Questions = Environment.GetEnvironmentVariable("SHINTVIEW_AI_QUESTIONS")
         ?? Path.Combine(AppContext.BaseDirectory, "Assistant", "questions.json");
 
+    // The questions were written before this stricter check, and stay as they were.
+    private static readonly Dictionary<string, string> Precisely = new()
+    {
+        ["Empêche Discord de se lancer au démarrage"] = nameof(AssistantTopic.StartupOff),
+        ["Je ne veux plus que Steam s'ouvre tout seul quand j'allume l'ordi"] = nameof(AssistantTopic.StartupOff),
+        ["Stop Steam from opening at startup"] = nameof(AssistantTopic.StartupOff),
+        ["Réactive Spotify au démarrage"] = nameof(AssistantTopic.StartupOn),
+        ["Passe ShintView en mode sombre"] = nameof(AiSetting.Dark),
+        ["Switch to dark mode"] = nameof(AiSetting.Dark),
+        ["Coupe les sons d'alerte"] = nameof(AiSetting.SoundsOff),
+        ["enlève le widget de mon bureau"] = nameof(AiSetting.WidgetOff),
+        ["Relance une analyse du disque"] = nameof(AssistantTopic.Scan),
+        ["Analyse aussi les dossiers protégés de mon disque"] = nameof(AssistantTopic.ReadEverything),
+    };
+
     private static readonly AiSubject[] Subjects =
     [
-        Program("Google Chrome", 6200), Program("Discord", 1300), Program("Microsoft Word", 900), Program("Steam", 640), Program("Spotify", 410) with { Startup = Startup("Spotify") },
+        Program("Google Chrome", 6200), Program("Discord", 1300), Program("Microsoft Word", 900), Program("Steam", 640), Program("Spotify", 410),
         Program("Microsoft OneDrive", 210), Program("Service Host (svchost)", 180), Program("AstroHelper", 95), Program("Windows Explorer", 160),
         Program("Antimalware Service Executable", 260), Program("Desktop Window Manager", 120), Program("ShintView", 90),
         new("Logitech G HUB") { Startup = Startup("Logitech G HUB") }, new("Baldur's Gate 3") { ApplicationId = "bg3" }, new("VLC media player") { ApplicationId = "vlc" },
@@ -126,15 +141,16 @@ public sealed class RealAiTests(ITestOutputHelper output)
         }
 
         var name = NameOf(reply.Topic);
+        var kind = reply.Setting?.ToString() ?? reply.Topic.ToString();
         var details = new[]
         {
             reply.Subject?.Name,
             reply.Files?.Category?.ToString().ToLowerInvariant(),
             reply.Files is { IsOld: true } ? "old" : null,
             reply.Files is { Name: { } file } ? $"name={file}" : null,
-            reply.Setting?.ToString(),
+            Precisely.ContainsKey(question.Text) ? kind : null,
         }.OfType<string>().ToArray();
-        var isRight = question.Expected.Any(expected => expected.Split(':') is [var function, .. var detail]
+        var isRight = Precisely.GetValueOrDefault(question.Text, kind) == kind && question.Expected.Any(expected => expected.Split(':') is [var function, .. var detail]
             && function == name
             && detail.All(wanted => details.Any(found => found == wanted || found.StartsWith($"{wanted}=", StringComparison.Ordinal)
                 || (wanted == "svchost" && found.Contains(wanted, StringComparison.Ordinal)))));
@@ -163,7 +179,12 @@ public sealed class RealAiTests(ITestOutputHelper output)
         _ => "other_request",
     };
 
-    private static AiSubject Program(string name, long megabytes) => new(name) { ProgramId = name, Memory = megabytes << 20 };
+    private static AiSubject Program(string name, long megabytes) => new(name)
+    {
+        ProgramId = SamplePc.Calm.Programs.FirstOrDefault(program => program.Name == name)?.Id ?? name,
+        Startup = new SampleStartup().Entries.FirstOrDefault(entry => entry.Name == name),
+        Memory = megabytes << 20,
+    };
 
     private static StartupEntry Startup(string name) => new(name, name, null, true);
 
