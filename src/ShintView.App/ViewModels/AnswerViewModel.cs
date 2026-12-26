@@ -51,6 +51,10 @@ public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic
 
     public AssistantReply? Reply { get; set; } = topic is { } known ? new AssistantReply(known) : null;
 
+    public AiSentence Sentence { get; set; } = AiSentence.None;
+
+    public bool HasScanned { get; set; }
+
     public bool IsDone { get; set; }
 
     public string Question => Typed ?? (topic is { } known ? Texts.Current[ReadyQuestion.KeyOf(known)] : "");

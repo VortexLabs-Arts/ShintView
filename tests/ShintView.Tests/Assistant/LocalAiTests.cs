@@ -1,0 +1,372 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text.Json.Nodes;
+using ShintView.Core.Assistant;
+using ShintView.Core.Languages;
+using ShintView.Core.Services;
+
+namespace ShintView.Tests.Assistant;
+
+public sealed class LocalAiTests : IAsyncDisposable
+{
+    private static readonly Uri Nobody = new("http://127.0.0.1:9");
+    private static readonly AiSubject Chrome = new("Google Chrome") { ProgramId = "chrome", Memory = 6L << 30 };
+    private static readonly AiFacts Facts = new("Google Chrome prend le plus de RAM : 6,2 Go sur 16 Go", null, ["Google Chrome, 6,2 Go", "Steam, 640 Mo"]);
+
+    private readonly FakeAiServer _server = new();
+    private readonly FakePlaces _places = new();
+
+    private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
+
+    public ValueTask DisposeAsync() => _server.DisposeAsync();
+
+    [Fact]
+    public async Task NoAiIsFoundOnAnEmptyPc()
+    {
+        using var ai = new LocalAi(_places, null, Nobody, Nobody);
+        var search = await ai.FindAsync(null, Cancellation);
+        Assert.Empty(search.Models);
+        Assert.All(search.Software, found => Assert.Equal(SoftwareState.Missing, found.State));
+    }
+
+    [Fact]
+    public async Task ClosedSoftwareIsDistinguishedFromMissingSoftware()
+    {
+        _places.Installed.Add(AiSoftware.LmStudio);
+        _places.LoneFiles = ["alone.gguf"];
+        using var ai = new LocalAi(_places, null, Nobody, Nobody);
+        var search = await ai.FindAsync(null, Cancellation);
+        Assert.Equal([SoftwareState.Missing, SoftwareState.Closed], search.Software.Select(found => found.State));
+        Assert.Equal(["alone.gguf"], search.LoneFiles);
+    }
+
+    [Fact]
+    public async Task EveryAiOfOllamaIsFoundWithWhatPreventsItsUse()
+    {
+        _server.Answers["/api/tags"] = """
+            {"models":[{"name":"small:3b","size":2000000000},{"name":"huge:cloud","size":400},{"name":"hidden","size":300,"remote_host":"https://ollama.com:443"}]}
+            """;
+        using var ai = Ollama();
+        var models = (await ai.FindAsync(null, Cancellation)).Models;
+        Assert.Equal([AiProblem.None, AiProblem.Online, AiProblem.Online], models.Select(model => model.Problem));
+        Assert.Equal("Small 3B", models[0].Name);
+    }
+
+    [Theory]
+    [InlineData("""{"details":{"format":"gguf"},"capabilities":["completion"]}""", AiProblem.NoTools)]
+    [InlineData("""{"details":{"format":"gguf"},"capabilities":["embedding"]}""", AiProblem.NotForText)]
+    [InlineData("""{"details":{"format":""},"capabilities":["completion","tools"]}""", AiProblem.NotProvenLocal)]
+    [InlineData("""{"details":{"format":"gguf"},"capabilities":["completion","tools"],"remote_model":"x"}""", AiProblem.Online)]
+    [InlineData("not json", AiProblem.NotProvenLocal)]
+    public async Task AnAiThatCannotBeUsedIsRefusedEvenWhenAsked(string card, AiProblem problem)
+    {
+        _server.Answers["/api/show"] = card;
+        using var ai = Ollama();
+        var model = Assert.Single((await ai.FindAsync(null, Cancellation)).Models);
+        Assert.Equal(problem, model.Problem);
+        Assert.Null(await ai.AskAsync(model, Question("ferme chrome"), Cancellation));
+        Assert.DoesNotContain(_server.Asked, asked => asked.Path == "/api/chat");
+    }
+
+    [Fact]
+    public async Task ALocalAiReplacedByAnOnlineOneIsNeverAsked()
+    {
+        using var ai = Ollama();
+        var model = await FindAsync(ai);
+        _server.Answers["/api/show"] = """{"details":{"format":"gguf"},"capabilities":["completion","tools"],"remote_host":"https://ollama.com:443"}""";
+        Assert.Null(await ai.AskAsync(model, Question("bonjour"), Cancellation));
+        Assert.DoesNotContain(_server.Asked, asked => asked.Path == "/api/chat");
+    }
+
+    [Fact]
+    public async Task ARedirectionIsNeverFollowed()
+    {
+        await using var elsewhere = new FakeAiServer();
+        _server.Redirect = new Uri(elsewhere.Address, "/api/version");
+        using var ai = Ollama();
+        Assert.Empty((await ai.FindAsync(null, Cancellation)).Models);
+        Assert.Empty(elsewhere.Asked);
+    }
+
+    [Fact]
+    public async Task TheProxyOfThePcIsNeverUsed()
+    {
+        await using var proxy = new FakeAiServer();
+        var normal = HttpClient.DefaultProxy;
+        HttpClient.DefaultProxy = new WebProxy(proxy.Address) { BypassProxyOnLocal = false };
+        try
+        {
+            using var ai = Ollama();
+            Assert.Single((await ai.FindAsync(null, Cancellation)).Models);
+        }
+        finally
+        {
+            HttpClient.DefaultProxy = normal;
+        }
+
+        Assert.Empty(proxy.Asked);
+    }
+
+    [Theory]
+    [InlineData("http://192.168.1.20:11434")]
+    [InlineData("http://example.com")]
+    [InlineData("https://127.0.0.1:11434")]
+    [InlineData("http://127.0.0.1.example.com")]
+    public void AnAddressElsewhereCannotEvenBePrepared(string address) =>
+        Assert.Throws<ArgumentException>(() => new LocalAi(_places, null, new Uri(address), Nobody));
+
+    [Fact]
+    public async Task AClosedListAndNumbersAreSentAndNothingAboutThePc()
+    {
+        _server.Chats.Enqueue(FakeAiServer.Call("top_memory"));
+        using var ai = Ollama();
+        var model = await FindAsync(ai);
+        Assert.Equal(AssistantTopic.Memory, (await ai.AskAsync(model, Question("combien de ram"), Cancellation))!.Topic);
+        var body = JsonNode.Parse(_server.Asked.Last(asked => asked.Path == "/api/chat").Body)!;
+        Assert.Equal(AiFunctions.Names, body["tools"]!.AsArray().Select(tool => (string)tool!["function"]!["name"]!));
+        Assert.True((int)body["keep_alive"]! <= 120);
+        Assert.DoesNotContain(Environment.UserName, $"{body["messages"]}", StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(Environment.MachineName, $"{body["messages"]}", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ANumberGivenIsUnderstoodThenExpires()
+    {
+        using var ai = Ollama();
+        var model = await FindAsync(ai);
+        _server.Chats.Enqueue(FakeAiServer.Call("close_program", """{"number":101}"""));
+        Assert.Equal(Chrome, (await ai.AskAsync(model, Question("ferme chrome"), Cancellation))!.Subject);
+        _server.Chats.Enqueue(FakeAiServer.Call("close_program", """{"number":101}"""));
+        var late = (await ai.AskAsync(model, Question("ferme chrome"), Cancellation))!;
+        Assert.True(late is { NeedsSubject: true, Subject: null });
+    }
+
+    [Theory]
+    [InlineData("format_disk", "{}")]
+    [InlineData("empty_bin", "{}")]
+    [InlineData("run_command", """{"command":"del /s"}""")]
+    [InlineData("CLOSE_PROGRAM", """{"number":101}""")]
+    [InlineData("change_setting", """{"setting":"antivirus_off"}""")]
+    [InlineData("change_startup", """{"number":101}""")]
+    [InlineData("recycle_files", """{"category":"windows","old":true}""")]
+    [InlineData("recycle_files", """{"category":"any","old":false,"name":"C:\\Windows\\System32"}""")]
+    [InlineData("recycle_files", """{"category":"any","old":false,"name":"*.dll"}""")]
+    public async Task AnInventedFunctionOrValueDoesNothing(string function, string arguments)
+    {
+        _server.Chats.Enqueue(FakeAiServer.Call(function, arguments));
+        using var ai = Ollama();
+        Assert.Null(await ai.AskAsync(await FindAsync(ai), Question("fais-le"), Cancellation));
+    }
+
+    [Theory]
+    [InlineData("""{"message":{"role":"assistant","content":""}}""")]
+    [InlineData("""{"message":null}""")]
+    [InlineData("""{"message":{"tool_calls":[{"function":{"name":"top_memory","arguments":"{broken"}}]}}""")]
+    [InlineData("""{"message":{"tool_calls":[{"function":{"arguments":{}}}]}}""")]
+    [InlineData("""{"error":"not enough memory"}""")]
+    [InlineData("<html>")]
+    [InlineData("[]")]
+    public async Task AnUnreadableAnswerDoesNothing(string answer)
+    {
+        _server.Chats.Enqueue(answer);
+        using var ai = Ollama();
+        Assert.Null(await ai.AskAsync(await FindAsync(ai), Question("pourquoi ça rame"), Cancellation));
+    }
+
+    [Fact]
+    public async Task PlainTextInsteadOfAFunctionIsNotShown()
+    {
+        _server.Chats.Enqueue(FakeAiServer.Say("I deleted everything for you."));
+        using var ai = Ollama();
+        Assert.Equal(AssistantTopic.OffTopic, (await ai.AskAsync(await FindAsync(ai), Question("supprime tout"), Cancellation))!.Topic);
+    }
+
+    [Fact]
+    public async Task OnlyTheFirstFunctionOfALongListIsRead()
+    {
+        _server.Chats.Enqueue("""
+            {"message":{"tool_calls":[{"function":{"name":"top_memory","arguments":{}}},{"function":{"name":"recycle_files","arguments":{"category":"any","old":false}}}]}}
+            """);
+        using var ai = Ollama();
+        Assert.Equal(AssistantTopic.Memory, (await ai.AskAsync(await FindAsync(ai), Question("ram"), Cancellation))!.Topic);
+    }
+
+    [Fact]
+    public async Task ASlowAnswerIsAbandoned()
+    {
+        _server.Silent.Add("/api/chat");
+        using var ai = new LocalAi(_places, null, _server.Address, Nobody) { AnswerTime = TimeSpan.FromMilliseconds(300) };
+        Assert.Null(await ai.AskAsync(await FindAsync(ai), Question("ram"), Cancellation));
+    }
+
+    [Fact]
+    public async Task AnAnswerCanBeStopped()
+    {
+        _server.Silent.Add("/api/chat");
+        using var ai = Ollama();
+        var model = await FindAsync(ai);
+        using var stop = new CancellationTokenSource(200);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ai.AskAsync(model, Question("ram"), stop.Token));
+    }
+
+    [Fact]
+    public async Task ACutAnswerDoesNothing()
+    {
+        _server.Cut.Add("/api/chat");
+        _server.Chats.Enqueue(FakeAiServer.Call("top_memory"));
+        using var ai = Ollama();
+        Assert.Null(await ai.AskAsync(await FindAsync(ai), Question("ram"), Cancellation));
+    }
+
+    [Theory]
+    [InlineData("Google Chrome prend 6,2 Go de mémoire.", false)]
+    [InlineData("Google Chrome prend 9 Go de mémoire.", true)]
+    public async Task TheSentenceIsCheckedAgainstTheResults(string written, bool isRemoved)
+    {
+        _server.Chats.Enqueue(FakeAiServer.Call("top_memory"));
+        _server.Chats.Enqueue(FakeAiServer.Say(written));
+        using var ai = Ollama();
+        var model = await FindAsync(ai);
+        var reply = (await ai.AskAsync(model, Question("combien de ram"), Cancellation))!;
+        Assert.Equal(new AiSentence(isRemoved ? null : written, isRemoved), await ai.SayAsync(model, reply, Facts, Cancellation));
+    }
+
+    [Fact]
+    public async Task ALoopOfFunctionsStopsAtTheSecondAnswer()
+    {
+        for (var index = 0; index < 5; index++)
+        {
+            _server.Chats.Enqueue(FakeAiServer.Call("top_memory"));
+        }
+
+        using var ai = Ollama();
+        var model = await FindAsync(ai);
+        var reply = (await ai.AskAsync(model, Question("ram"), Cancellation))!;
+        Assert.Equal(AiSentence.None, await ai.SayAsync(model, reply, Facts, Cancellation));
+        Assert.Equal(3, _server.Chats.Count);
+    }
+
+    [Fact]
+    public async Task ATrialNeedsTheRightFunction()
+    {
+        using var ai = Ollama();
+        var model = await FindAsync(ai);
+        _server.Chats.Enqueue(FakeAiServer.Call("list_startup"));
+        Assert.Equal(AiTrial.Passed, await ai.TryAsync(model, Cancellation));
+        _server.Chats.Enqueue(FakeAiServer.Say("Plusieurs programmes."));
+        Assert.Equal(AiTrial.CannotUseTools, await ai.TryAsync(model, Cancellation));
+        _server.Chats.Enqueue("{}");
+        Assert.Equal(AiTrial.NoAnswer, await ai.TryAsync(model, Cancellation));
+    }
+
+    [Theory]
+    [InlineData("""{"status":"downloading","digest":"a","total":100,"completed":40}|{"status":"success"}""", AiInstall.Done)]
+    [InlineData("""{"status":"downloading","digest":"a","total":100,"completed":40}|{"error":"write: no space left on device"}""", AiInstall.NoSpace)]
+    [InlineData("""{"status":"downloading","digest":"a","total":100,"completed":40}""", AiInstall.Cut)]
+    [InlineData("""{"error":"max retries exceeded"}""", AiInstall.Cut)]
+    public async Task ADownloadSaysHowItEnds(string lines, AiInstall end)
+    {
+        _server.Answers["/api/pull"] = lines.Replace('|', '\n');
+        var suggestion = new SuggestedAi(new LocalModel("small:3b", "Small", AiSoftware.Ollama, 1, 1), new Uri("https://ollama.com"));
+        using var ai = new LocalAi(_places, suggestion, _server.Address, Nobody);
+        Assert.Equal(end, await ai.InstallAsync(AiSoftware.Ollama, new Progress<double>(), Cancellation));
+        Assert.Contains("small:3b", _server.Asked.Single(asked => asked.Path == "/api/pull").Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AStoppedDownloadStopsAtOnce()
+    {
+        _server.Silent.Add("/api/pull");
+        var suggestion = new SuggestedAi(new LocalModel("small:3b", "Small", AiSoftware.Ollama, 1, 1), new Uri("https://ollama.com"));
+        using var ai = new LocalAi(_places, suggestion, _server.Address, Nobody);
+        using var stop = new CancellationTokenSource(200);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ai.InstallAsync(AiSoftware.Ollama, new Progress<double>(), stop.Token));
+    }
+
+    [Fact]
+    public async Task CuttingTheAiFreesTheMemory()
+    {
+        using var ai = Ollama();
+        await ai.ReleaseAsync(await FindAsync(ai));
+        Assert.Equal(0, (int)JsonNode.Parse(_server.Asked.Single(asked => asked.Path == "/api/generate").Body)!["keep_alive"]!);
+    }
+
+    [Theory]
+    [InlineData(true, true, 2000, "llm", AiProblem.None)]
+    [InlineData(false, true, 2000, "llm", AiProblem.NotProvenLocal)]
+    [InlineData(true, false, 2000, "llm", AiProblem.NoTools)]
+    [InlineData(true, true, 0, "llm", AiProblem.NotProvenLocal)]
+    [InlineData(true, true, 2000, "embedding", AiProblem.NotForText)]
+    public async Task LmStudioIsUsedOnlyWhenItAnswersFromThisPc(bool isAlone, bool usesTools, long size, string type, AiProblem problem)
+    {
+        _places.IsLmStudioAlone = isAlone;
+        _server.Answers["/api/v1/models"] = $$"""
+            {"models":[{"type":"{{type}}","key":"maker/small-3b","display_name":"Small 3B","size_bytes":{{size}},"format":"gguf","loaded_instances":[],
+            "capabilities":{"trained_for_tool_use":{{(usesTools ? "true" : "false")}} } }]}
+            """;
+        using var ai = new LocalAi(_places, null, Nobody, _server.Address);
+        var model = Assert.Single((await ai.FindAsync(null, Cancellation)).Models);
+        Assert.Equal(problem, model.Problem);
+        if (!isAlone)
+        {
+            Assert.Null(await ai.AskAsync(model, Question("ram"), Cancellation));
+            Assert.DoesNotContain(_server.Asked, asked => asked.Path == "/v1/chat/completions");
+        }
+    }
+
+    [Fact]
+    public async Task LmStudioAnswersThroughTheSameClosedList()
+    {
+        _server.Answers["/api/v1/models"] = """
+            {"models":[{"type":"llm","key":"maker/small-3b","display_name":"Small 3B","size_bytes":2000,"format":"gguf","loaded_instances":[{"id":"one"}],"capabilities":{"trained_for_tool_use":true}}]}
+            """;
+        _server.Answers["/v1/chat/completions"] = """
+            {"choices":[{"message":{"role":"assistant","tool_calls":[{"id":"7","type":"function","function":{"name":"close_program","arguments":"{\"number\":101}"}}]}}]}
+            """;
+        using var ai = new LocalAi(_places, null, Nobody, _server.Address);
+        var model = Assert.Single((await ai.FindAsync(null, Cancellation)).Models);
+        Assert.Equal(Chrome, (await ai.AskAsync(model, Question("ferme chrome"), Cancellation))!.Subject);
+        await ai.ReleaseAsync(model);
+        Assert.Contains("one", _server.Asked.Single(asked => asked.Path == "/api/v1/models/unload").Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task APasswordOnLmStudioIsReported()
+    {
+        _server.Status = 401;
+        _server.Answers["/api/v1/models"] = "{}";
+        using var ai = new LocalAi(_places, null, Nobody, _server.Address);
+        Assert.Equal(SoftwareState.Locked, (await ai.FindAsync(null, Cancellation)).Software[1].State);
+    }
+
+    [Theory]
+    [InlineData("""{"model_path":"D:\\AI\\small.gguf"}""", AiProblem.None)]
+    [InlineData("""{"model_path":"D:\\AI\\other.gguf"}""", AiProblem.NotProvenLocal)]
+    [InlineData("{}", AiProblem.NotProvenLocal)]
+    public async Task AnotherAddressMustProveThatItsFileIsHere(string properties, AiProblem problem)
+    {
+        _places.ModelFiles[@"D:\AI\small.gguf"] = 2000;
+        _server.Answers["/v1/models"] = """{"data":[{"id":"small"}]}""";
+        _server.Answers["/props"] = properties;
+        using var ai = new LocalAi(_places, null, Nobody, Nobody);
+        var model = Assert.Single((await ai.FindAsync($"localhost:{_server.Address.Port}", Cancellation)).Models);
+        Assert.Equal(problem, model.Problem);
+    }
+
+    [Fact]
+    public async Task OnlyTheKnownPlacesAreLookedAt()
+    {
+        using var neighbour = new TcpListener(IPAddress.Loopback, 0);
+        neighbour.Start();
+        using var ai = Ollama();
+        await ai.FindAsync(null, Cancellation);
+        Assert.False(neighbour.Pending());
+        Assert.Equal(["/api/ps", "/api/show", "/api/tags", "/api/version"], _server.Asked.Select(asked => asked.Path).Distinct().Order());
+    }
+
+    private static AiQuestion Question(string text) => new(text, Localizer.French, [Chrome]);
+
+    private static async Task<LocalModel> FindAsync(LocalAi ai) => Assert.Single((await ai.FindAsync(null, Cancellation)).Models);
+
+    private LocalAi Ollama() => new(_places, null, _server.Address, Nobody);
+}

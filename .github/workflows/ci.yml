@@ -66,6 +66,7 @@ jobs:
           - { id: disque-systeme, filter: "FullyQualifiedName~SystemDriveTests" }
           - { id: widget, filter: "FullyQualifiedName~.WidgetTests" }
           - { id: demarrage, filter: "FullyQualifiedName~StartupTests|FullyQualifiedName~CardTests" }
+          - { id: assistant, filter: "FullyQualifiedName~.AssistantTests" }
           - { id: atelier, filter: "FullyQualifiedName~CreatedWidgetTests|FullyQualifiedName~ComponentsTests" }
     runs-on: windows-latest
     timeout-minutes: 30

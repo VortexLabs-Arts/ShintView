@@ -67,6 +67,7 @@ public sealed record SoftwareRow(AiSoftware Software, SoftwareState State)
     {
         SoftwareState.Running => "ai.software.running",
         SoftwareState.Closed => "ai.software.closed",
+        SoftwareState.Locked => "ai.software.locked",
         _ => "ai.software.missing",
     }];
 
@@ -216,7 +217,7 @@ public sealed partial class AiChoiceViewModel : PageViewModel
         }
 
         Software = [.. _search.Software.Select(found => new SoftwareRow(found.Software, found.State))];
-        var kept = Suggestion?.JustInstalled ?? Selected?.Model ?? Connected;
+        var kept = Suggestion?.HasJustInstalled == true ? null : Selected?.Model ?? Connected;
         var total = _memory().Total;
         var cards = _search.Models
             .Select(model => new AiCard(model, total))
@@ -229,7 +230,8 @@ public sealed partial class AiChoiceViewModel : PageViewModel
         }
 
         var usable = cards.Where(card => card.IsUsable).ToArray();
-        if ((usable.FirstOrDefault(card => card.Model.Id == kept?.Id) ?? (usable.Length == 1 ? usable[0] : null)) is { } selected)
+        if ((usable.FirstOrDefault(card => kept is null ? Suggestion?.HasJustInstalled == true && Suggestion.Is(card.Model) : card.Model.Id == kept.Id)
+            ?? (usable.Length == 1 ? usable[0] : null)) is { } selected)
         {
             selected.IsSelected = true;
         }
@@ -281,6 +283,8 @@ public sealed partial class AiChoiceViewModel : PageViewModel
             _trial = null;
         }
     }
+
+    public Task<bool> AcceptsMemoryAsync(LocalModel model) => AcceptsWeightAsync(new AiCard(model, long.MaxValue));
 
     private async Task<bool> AcceptsWeightAsync(AiCard card)
     {

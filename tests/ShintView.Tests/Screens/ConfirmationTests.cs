@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using ShintView.App.ViewModels;
 using ShintView.Core.Assistant;
+using ShintView.Core.Disk;
 using ShintView.Core.Services;
 using ShintView.Tests.Samples;
 
@@ -42,27 +43,43 @@ public sealed class ConfirmationTests
         using var scene = Connected();
         scene.Ask("delete my old videos");
         var dialog = scene.Shell.Dialog!;
-        Assert.Equal(2, dialog.Checked.Count);
-        foreach (var choice in dialog.Choices)
-        {
-            choice.IsChecked = choice.Name == "ubuntu-24.04-desktop-amd64.iso";
-        }
-
-        Assert.StartsWith("1 of 8 checked", dialog.ChoiceTotal, StringComparison.Ordinal);
+        dialog.Choices.Single(choice => choice.Name == "Clip 006.mp4").IsChecked = true;
+        Assert.StartsWith($"1 of {dialog.Choices.Count} checked", dialog.ChoiceTotal, StringComparison.Ordinal);
         dialog.ConfirmCommand.Execute(null);
         Scene.Settle();
-        Assert.EndsWith("ubuntu-24.04-desktop-amd64.iso", Assert.Single(scene.Disk.Recycled), StringComparison.Ordinal);
-        Assert.Contains("ubuntu-24.04-desktop-amd64.iso", Assert.Single(scene.Assistant.Journal).Text, StringComparison.Ordinal);
+        Assert.EndsWith("Clip 006.mp4", Assert.Single(scene.Disk.Recycled), StringComparison.Ordinal);
+        Assert.Contains("Clip 006.mp4", Assert.Single(scene.Assistant.Journal).Text, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]
-    public void NothingCheckedMeansNothingToConfirm()
+    public void ABroadRequestChecksNothing()
     {
         using var scene = Connected();
-        scene.Ai.Reply = new AssistantReply(AssistantTopic.Recycle);
         scene.Ask("delete my old videos");
-        Assert.Empty(scene.Shell.Dialog!.Checked);
+        Assert.All(scene.Shell.Dialog!.Choices, choice => Assert.Contains(Path.GetExtension(choice.Name), (string[])[".mp4", ".mov"]));
+        Assert.Empty(scene.Shell.Dialog.Checked);
         Assert.False(scene.Shell.Dialog.ConfirmCommand.CanExecute(null));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("ubuntu-24.04-desktop", 1, 1)]
+    [InlineData("Mariage", 2, 0)]
+    public void OnlyASingleNamedFileIsChecked(string name, int found, int isChecked)
+    {
+        using var scene = Connected();
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Recycle) { Files = new FileSearch(null, IsOld: false, name) };
+        scene.Ask("delete it");
+        Assert.Equal(found, scene.Shell.Dialog!.Choices.Count);
+        Assert.Equal(isChecked, scene.Shell.Dialog.Checked.Count);
+    }
+
+    [AvaloniaFact]
+    public void ASingleFileOfABroadRequestIsNotChecked()
+    {
+        using var scene = Connected();
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Recycle) { Files = new FileSearch(FileCategory.Archives, IsOld: true, null) };
+        scene.Ask("delete my old archives");
+        Assert.Empty(scene.Shell.Dialog!.Checked);
     }
 
     [AvaloniaFact]
@@ -80,6 +97,7 @@ public sealed class ConfirmationTests
     {
         using var scene = Connected();
         scene.Ask("delete my old videos");
+        Check(scene, 2);
         scene.Shell.Dialog!.ConfirmCommand.Execute(null);
         Scene.Settle();
         Assert.Equal("Move 32.6\u00a0GB to the Recycle Bin?", scene.Shell.Dialog!.Title);
@@ -124,8 +142,7 @@ public sealed class ConfirmationTests
     public void AProtectedProgramIsNeverClosed(string program)
     {
         using var scene = Connected();
-        var number = scene.State.Programs.ToList().FindIndex(other => other.Id == program) + 1;
-        scene.Ai.Reply = new AssistantReply(AssistantTopic.CloseProgram) { Items = [number] };
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.CloseProgram) { Subject = new AiSubject(program) { ProgramId = program } };
         scene.Ask("close it");
         Assert.Null(scene.Shell.Dialog);
         Assert.Null(scene.Assistant.Answer!.MainAction);
@@ -134,18 +151,19 @@ public sealed class ConfirmationTests
     }
 
     [AvaloniaTheory]
-    [InlineData]
-    [InlineData(0)]
-    [InlineData(-1)]
-    [InlineData(999)]
-    [InlineData(1, 2)]
-    public void AnInventedNumberOrSeveralProgramsAreRefused(params int[] numbers)
+    [InlineData(AssistantTopic.CloseProgram)]
+    [InlineData(AssistantTopic.Uninstall)]
+    [InlineData(AssistantTopic.StartupOff)]
+    [InlineData(AssistantTopic.StartupOn)]
+    [InlineData(AssistantTopic.Explain)]
+    public void AnUnknownNumberDoesNothing(AssistantTopic topic)
     {
         using var scene = Connected();
-        scene.Ai.Reply = new AssistantReply(AssistantTopic.CloseProgram) { Items = numbers };
-        scene.Ask("close them all");
+        scene.Ai.Reply = new AssistantReply(topic);
+        scene.Ask("do it to number 999");
         Assert.Null(scene.Shell.Dialog);
-        Assert.Equal("ShintView could not find this item. Nothing was done.", scene.Assistant.Answer!.Headline);
+        Assert.Null(scene.Assistant.Answer!.MainAction);
+        Assert.Equal("ShintView could not find this item. Nothing was done.", scene.Assistant.Answer.Headline);
     }
 
     [AvaloniaFact]
@@ -154,6 +172,7 @@ public sealed class ConfirmationTests
         using var scene = Connected();
         scene.Disk.RecycleResult = RecycleResult.TooBigForTheBin;
         scene.Ask("delete my old videos");
+        Check(scene, 2);
         scene.Shell.Dialog!.ConfirmCommand.Execute(null);
         Scene.Settle();
         scene.Shell.Dialog!.ConfirmCommand.Execute(null);
@@ -172,6 +191,14 @@ public sealed class ConfirmationTests
         Assert.Equal("Google Chrome closed", Assert.Single(scene.Assistant.Journal).Text);
         scene.Assistant.ClearJournalCommand.Execute(null);
         Assert.False(scene.Assistant.HasJournal);
+    }
+
+    private static void Check(Scene scene, int count)
+    {
+        foreach (var choice in scene.Shell.Dialog!.Choices.Take(count))
+        {
+            choice.IsChecked = true;
+        }
     }
 
     private static Scene Connected()

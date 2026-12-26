@@ -81,7 +81,8 @@ public sealed class AssistantTests
     {
         using var scene = new Scene(state: SamplePc.WithAi);
         var assistant = scene.Connect();
-        scene.Ai.Reply = new AssistantReply(AssistantTopic.Memory) { Sentence = "Chrome uses the most." };
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Memory);
+        scene.Ai.Sentence = new AiSentence("Chrome uses the most.", WasRemoved: false);
         scene.Ask("what eats my ram");
         Assert.Equal("Chrome uses the most.", assistant.Answer!.Headline);
         Assert.Equal("Sentence written by the AI. The results come from ShintView.", assistant.Answer.Source);
@@ -95,7 +96,8 @@ public sealed class AssistantTests
     {
         using var scene = new Scene();
         var assistant = scene.Connect();
-        scene.Ai.Reply = new AssistantReply(AssistantTopic.Memory) { WasSentenceRemoved = true };
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Memory);
+        scene.Ai.Sentence = new AiSentence(null, WasRemoved: true);
         scene.Ask("how much ram");
         Assert.StartsWith("Google Chrome uses the most RAM", assistant.Answer!.Headline, StringComparison.Ordinal);
         Assert.Contains("Its sentence was removed", assistant.Answer.Source, StringComparison.Ordinal);
@@ -121,6 +123,33 @@ public sealed class AssistantTests
         assistant.RetryCommand.Execute(null);
         Scene.Settle();
         Assert.Equal(AnswerState.Ready, assistant.Answer!.State);
+    }
+
+    [AvaloniaFact]
+    public void StoppingTheSentenceKeepsTheResults()
+    {
+        using var scene = new Scene();
+        var assistant = scene.Connect();
+        scene.Ai.PendingSentence = new TaskCompletionSource();
+        scene.Ask("how much ram");
+        Assert.Equal(AnswerState.Thinking, assistant.Answer!.State);
+        assistant.StopThinkingCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal(AnswerState.Ready, assistant.Answer.State);
+        Assert.Equal(3, assistant.Answer.Rows.Count);
+        Assert.Null(assistant.Answer.Source);
+    }
+
+    [AvaloniaFact]
+    public void CuttingTheAiFreesItAndForgetsIt()
+    {
+        using var scene = new Scene();
+        var assistant = scene.Connect();
+        Assert.Equal(assistant.Model!.Id, scene.Shell.Preferences.ChosenAi!.Id);
+        var model = assistant.Model;
+        assistant.DisconnectCommand.Execute(null);
+        Assert.Equal([model], scene.Ai.Released);
+        Assert.Null(scene.Shell.Preferences.ChosenAi);
     }
 
     [AvaloniaFact]

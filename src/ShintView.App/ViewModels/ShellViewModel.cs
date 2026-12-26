@@ -17,7 +17,6 @@ public sealed record NavigationItem(string Icon, LiveText Text, PageViewModel Pa
 
 public sealed partial class ShellViewModel : ObservableObject
 {
-    private readonly ObservableCollection<AcceptedAction> _journal = [];
     private readonly IHardware _hardware;
     private Task _previousDialog = Task.CompletedTask;
 
@@ -31,7 +30,7 @@ public sealed partial class ShellViewModel : ObservableObject
             new AsyncRelayCommand(ExplainAsync),
             new RelayCommand<string>(OpenSheet),
             new AsyncRelayCommand(ShowDiagnosisAsync)));
-        Programs = new ProgramsViewModel(services.Programs, Pictures, AskAsync, services.Assistant, _journal.Add);
+        Programs = new ProgramsViewModel(services.Programs, Pictures, AskAsync, services.Assistant, Journal.Add);
         Disk = new DiskViewModel(services.Disk, AskAsync, bin: services.Assistant?.Bin);
         Components = new ComponentsViewModel(services.Hardware);
         Widget = new WidgetEditorViewModel(preferences, OpenWorkshop);
@@ -42,10 +41,16 @@ public sealed partial class ShellViewModel : ObservableObject
             Disk,
             Programs,
             Pictures,
-            () => Home.Reading,
+            preferences,
             AskAsync,
-            new AssistantDoors(OpenDisk, () => OpenPrograms(0), () => OpenPrograms(1), OpenSheet),
-            _journal);
+            new AssistantDoors(
+                () => Home.Reading,
+                () => new PastReading(Home.Slowdowns, Home.PastText),
+                OpenDisk,
+                () => OpenPrograms(0),
+                () => OpenPrograms(1),
+                OpenSheet),
+            Journal);
         Navigation =
         [
             new("Icon.Home", new LiveText("nav.home"), Home),
@@ -71,6 +76,8 @@ public sealed partial class ShellViewModel : ObservableObject
     }
 
     public Preferences Preferences { get; }
+
+    public ObservableCollection<AcceptedAction> Journal { get; } = [];
 
     public ProgramPictures Pictures { get; }
 

@@ -108,7 +108,7 @@ public sealed partial class DialogViewModel(string title, string text, string co
         }
     }
 
-    public bool IsFromAssistant { get; init; }
+    public bool IsFromAssistant { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CancelText), nameof(HasCancel), nameof(ShowsConfirm))]

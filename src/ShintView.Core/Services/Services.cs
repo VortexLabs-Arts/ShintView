@@ -98,7 +98,7 @@ public interface IDiskActions
 
     Task<FoundItems> FindAsync(DiskTree tree, DiskFilter filter, IProgress<double> progress, CancellationToken cancellation);
 
-    Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies);
+    Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies, FoundItem? expected = null);
 
     void ShowInFolder(string path);
 
@@ -150,9 +150,13 @@ public interface ILocalAi
 
     Task<AiTrial> TryAsync(LocalModel model, CancellationToken cancellation);
 
-    Task<AssistantReply?> AskAsync(LocalModel model, string question, CancellationToken cancellation);
+    Task<AssistantReply?> AskAsync(LocalModel model, AiQuestion question, CancellationToken cancellation);
 
-    Task<AiInstall> InstallAsync(AiSoftware software, LocalModel model, IProgress<double> progress, CancellationToken cancellation);
+    Task<AiSentence> SayAsync(LocalModel model, AssistantReply reply, AiFacts facts, CancellationToken cancellation);
+
+    Task ReleaseAsync(LocalModel model);
+
+    Task<AiInstall> InstallAsync(AiSoftware software, IProgress<double> progress, CancellationToken cancellation);
 }
 
 public interface IStartupPrograms

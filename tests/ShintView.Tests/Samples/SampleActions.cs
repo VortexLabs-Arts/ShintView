@@ -140,7 +140,7 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
         FoundItem Grown(double gigabytes, params string[] path) => Item(path) with { Growth = (long)(gigabytes * (1L << 30)) };
     }
 
-    public async Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies)
+    public async Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies, FoundItem? expected = null)
     {
         if (PendingRecycle is { } pending)
         {

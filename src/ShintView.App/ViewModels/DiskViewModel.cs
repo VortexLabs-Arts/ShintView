@@ -334,7 +334,7 @@ public sealed partial class DiskViewModel : PageViewModel
         {
             foreach (var item in items)
             {
-                if (!IsLocked(item) && await _actions.RecycleAsync(PathOf(item), []) == RecycleResult.Done)
+                if (!IsLocked(item) && await _actions.RecycleAsync(PathOf(item), [], item) == RecycleResult.Done)
                 {
                     moved.Add(item);
                     Forget(tree, item);
@@ -506,14 +506,20 @@ public sealed partial class DiskViewModel : PageViewModel
     private Task AnalyzeAsync() => ScanAsync(SelectedDrive?.Drive.Root, readsProtected: false);
 
     [RelayCommand(CanExecute = nameof(CanReadEverything))]
-    private async Task ReadProtectedAsync()
+    private Task<bool> ReadProtectedAsync() => ReadProtectedAsync(_ask);
+
+    public async Task<bool> ReadProtectedAsync(Func<DialogViewModel, Task<bool>> confirm)
     {
         var dialog = new DialogViewModel(
             Text["disk.protected.title"], Text["disk.protected.text"], Text["disk.protected.confirm"], Text["dialog.cancel"]);
-        if (await _ask(dialog))
+        if (IsMoving || !await confirm(dialog))
         {
-            await ScanAsync(SelectedDrive?.Drive.Root, readsProtected: true);
+            return false;
         }
+
+        SelectedDrive = PreparedDrive;
+        await ScanAsync(SelectedDrive?.Drive.Root, readsProtected: true);
+        return HasReadProtected;
     }
 
     private async Task ScanAsync(string? root, bool readsProtected)
@@ -670,16 +676,18 @@ public sealed partial class DiskViewModel : PageViewModel
     private Task RecycleFoundAsync(FoundRow row) => AskAndRecycleAsync(row.Item);
 
     [RelayCommand]
-    private async Task UninstallAsync(FoundRow row)
+    private Task<bool> UninstallAsync(FoundRow row) => UninstallAsync(row.Name, row.Item.ApplicationId ?? "", _ask);
+
+    public async Task<bool> UninstallAsync(string name, string applicationId, Func<DialogViewModel, Task<bool>> confirm)
     {
         var dialog = new DialogViewModel(
-            Text.Format("uninstall.title", ("name", row.Name)), Text["uninstall.text"], Text["disk.uninstall"], Text["dialog.cancel"]);
-        if (!await _ask(dialog))
+            Text.Format("uninstall.title", ("name", name)), Text["uninstall.text"], Text["disk.uninstall"], Text["dialog.cancel"]);
+        if (!await confirm(dialog))
         {
-            return;
+            return false;
         }
 
-        var result = await _actions.UninstallAsync(row.Item.ApplicationId ?? "");
+        var result = await _actions.UninstallAsync(applicationId);
         if (result == UninstallResult.Opened)
         {
             _ = ForgetUninstalledAsync(looks: 20);
@@ -695,6 +703,8 @@ public sealed partial class DiskViewModel : PageViewModel
         {
             await _ask(problem);
         }
+
+        return result == UninstallResult.Opened;
     }
 
     // An uninstaller often removes its program from the list a moment after its window closes, or never shows a window.
@@ -770,7 +780,7 @@ public sealed partial class DiskViewModel : PageViewModel
 
     private void Forget(DiskTree? tree, FoundItem item)
     {
-        if (tree is null || item.Node is not { } node)
+        if (tree is null || item.Node is not { } node || node >= tree.Count || tree.FullPath(node) != PathOf(item))
         {
             return;
         }

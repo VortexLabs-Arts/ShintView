@@ -1,0 +1,146 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.Versioning;
+using ShintView.Core.Assistant;
+using ShintView.Core.Disk;
+
+namespace ShintView.Windows.Assistant;
+
+[SupportedOSPlatform("windows10.0.17763")]
+public sealed class AiPlaces(Func<DiskTree?> tree) : IAiPlaces
+{
+    private const string ModelFile = ".gguf";
+    private const long SmallestModel = 50L << 20;
+    private const int ShownFiles = 5;
+    private static readonly TimeSpan LinkPatience = TimeSpan.FromSeconds(8);
+
+    private static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    private static readonly string Programs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs");
+    private static readonly string AllPrograms = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+    private static readonly string LmStudioHome = Path.Combine(Home, ".lmstudio");
+
+    public bool IsInstalled(AiSoftware software) => ProgramOf(software) is not null;
+
+    public bool Open(AiSoftware software)
+    {
+        if (ProgramOf(software) is not { } program)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var opened = Process.Start(new ProcessStartInfo(program) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception error) when (error is Win32Exception or IOException)
+        {
+            Trace.TraceWarning("{0} did not open: {1}", program, error.Message);
+            return false;
+        }
+    }
+
+    public long FreeSpaceFor(AiSoftware software)
+    {
+        try
+        {
+            return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(ModelsOf(software)))!).AvailableFreeSpace;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return 0;
+        }
+    }
+
+    public IReadOnlyList<string> FindLoneFiles()
+    {
+        var known = IsInstalled(AiSoftware.LmStudio) ? [] : FilesIn(ModelsOf(AiSoftware.LmStudio));
+        return [.. known.Concat(tree() is { } scanned ? FilesIn(scanned) : []).Distinct(StringComparer.OrdinalIgnoreCase).Take(ShownFiles)];
+    }
+
+    public async Task<bool> IsLmStudioAloneAsync(CancellationToken cancellation)
+    {
+        var tool = Path.Combine(LmStudioHome, "bin", "lms.exe");
+        if (!File.Exists(tool))
+        {
+            return false;
+        }
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        limit.CancelAfter(LinkPatience);
+        using var asked = new Process
+        {
+            StartInfo = new ProcessStartInfo(tool, ["link", "status", "--json"])
+            {
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            },
+        };
+        try
+        {
+            asked.Start();
+            asked.BeginErrorReadLine();
+            var status = await asked.StandardOutput.ReadToEndAsync(limit.Token).ConfigureAwait(false);
+            return LmLink.IsOff(status);
+        }
+        catch (OperationCanceledException)
+        {
+            asked.Kill();
+            cancellation.ThrowIfCancellationRequested();
+            return false;
+        }
+        catch (Exception error) when (error is Win32Exception or IOException)
+        {
+            return false;
+        }
+    }
+
+    public long? SizeOfModelFile(string path) =>
+        Path.IsPathFullyQualified(path) && !path.StartsWith(@"\\", StringComparison.Ordinal)
+            && path.EndsWith(ModelFile, StringComparison.OrdinalIgnoreCase) && File.Exists(path)
+            ? new FileInfo(path).Length
+            : null;
+
+    private static string? ProgramOf(AiSoftware software) => (software switch
+    {
+        AiSoftware.Ollama => new[]
+        {
+            Path.Combine(Programs, "Ollama", "ollama app.exe"),
+            Path.Combine(AllPrograms, "Ollama", "ollama app.exe"),
+        },
+        AiSoftware.LmStudio =>
+        [
+            Path.Combine(Programs, "LM Studio", "LM Studio.exe"),
+            Path.Combine(AllPrograms, "LM Studio", "LM Studio.exe"),
+            Path.Combine(Programs, "LM-Studio", "LM Studio.exe"),
+        ],
+        _ => [],
+    }).FirstOrDefault(File.Exists);
+
+    private static string ModelsOf(AiSoftware software) => software == AiSoftware.LmStudio
+        ? Path.Combine(LmStudioHome, "models")
+        : Environment.GetEnvironmentVariable("OLLAMA_MODELS") is { Length: > 0 } chosen && Path.IsPathFullyQualified(chosen) ? chosen
+        : Path.Combine(Home, ".ollama", "models");
+
+    private static IEnumerable<string> FilesIn(string folder)
+    {
+        try
+        {
+            return Directory.Exists(folder)
+                ? [.. Directory.EnumerateFiles(folder, $"*{ModelFile}", SearchOption.AllDirectories).Select(Path.GetFileName).OfType<string>().Where(IsModel).Take(ShownFiles)]
+                : [];
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    private static IEnumerable<string> FilesIn(DiskTree tree) => DiskFinder.Files(tree, SmallestModel)
+        .Where(node => IsModel(tree.Name(node)) && !FolderPath.IsSameOrInside(tree.FullPath(node), LmStudioHome))
+        .Select(tree.Name);
+
+    private static bool IsModel(string name) =>
+        name.EndsWith(ModelFile, StringComparison.OrdinalIgnoreCase) && !name.StartsWith("mmproj", StringComparison.OrdinalIgnoreCase);
+}

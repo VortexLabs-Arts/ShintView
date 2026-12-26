@@ -72,16 +72,25 @@ public sealed partial class StartupViewModel(
         return entries;
     }
 
-    public async Task ChangeAsync(StartupEntry entry, Func<DialogViewModel, Task<bool>> confirm)
+    public async Task<bool> ChangeAsync(StartupEntry entry, Func<DialogViewModel, Task<bool>> confirm, bool confirmsEverything)
     {
         var isWanted = !entry.IsEnabled;
+        if (isWanted && confirmsEverything && !await confirm(new DialogViewModel(
+            Text.Format("startup.start.title", ("program", entry.Name)),
+            Text.Format("startup.start.text", ("program", entry.Name)),
+            Text["startup.start"],
+            Text["dialog.cancel"])))
+        {
+            return false;
+        }
+
         if (!isWanted && !await confirm(new DialogViewModel(
             Text.Format("startup.stop.title", ("program", entry.Name)),
             Text.Format("startup.stop.text", ("program", entry.Name)),
             Text["startup.stop"],
             Text["dialog.cancel"]) { Warning = CautionOf(entry.Caution) }))
         {
-            return;
+            return false;
         }
 
         try
@@ -97,11 +106,12 @@ public sealed partial class StartupViewModel(
         if (seen?.IsEnabled == isWanted)
         {
             remember(new AcceptedAction(DateTime.Now, isWanted ? AcceptedKind.StartupOn : AcceptedKind.StartupOff, entry.Name));
-            return;
+            return true;
         }
 
         await ask(new DialogViewModel(
             Text["startup.refused.title"], Text["startup.refused.text"], Text["dialog.understood"]));
+        return false;
     }
 
     protected override void OnLanguageChanged()
@@ -141,7 +151,7 @@ public sealed partial class StartupViewModel(
     ];
 
     [RelayCommand]
-    private Task ChangeAsync(StartupRow row) => ChangeAsync(row.Entry, ask);
+    private Task<bool> ChangeAsync(StartupRow row) => ChangeAsync(row.Entry, ask, confirmsEverything: false);
 
     [RelayCommand]
     private void OpenSheet(StartupRow row) => openSheet(row.Entry);

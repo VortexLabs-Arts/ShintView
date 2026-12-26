@@ -46,7 +46,10 @@ public sealed partial class SuggestionViewModel(
 
     public LocalModel Model => suggestion.Model;
 
-    public LocalModel? JustInstalled { get; private set; }
+    public bool HasJustInstalled { get; private set; }
+
+    [ObservableProperty]
+    public partial bool CanCancel { get; private set; }
 
     public string Name => Model.Name;
 
@@ -85,18 +88,20 @@ public sealed partial class SuggestionViewModel(
 
     public bool HasProblem => Problem is not null;
 
+    public bool Is(LocalModel model) => suggestion.Is(model);
+
     public void Translate() => OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(null));
 
     public void Refresh(AiSearch search)
     {
-        _software = search.Software.FirstOrDefault(found => found.State == SoftwareState.Running && found.Software != AiSoftware.Other)?.Software;
+        _software = search.Software.FirstOrDefault(found => found.State == SoftwareState.Running && suggestion.IdFor(found.Software) is not null)?.Software;
         _hasClosedSoftware = search.HasOnlyClosedSoftware;
         if (IsInstalling)
         {
             return;
         }
 
-        var isHere = search.Models.Any(model => model.Id == Model.Id && model.Problem == AiProblem.None);
+        var isHere = search.Models.Any(model => Is(model) && model.Problem == AiProblem.None);
         if (isHere)
         {
             State = SuggestionState.AlreadyHere;
@@ -157,10 +162,11 @@ public sealed partial class SuggestionViewModel(
         using var install = new CancellationTokenSource();
         _install = install;
         Percent = 0;
+        CanCancel = software == AiSoftware.Ollama;
         State = SuggestionState.Installing;
         try
         {
-            var result = await services.Ai.InstallAsync(software, Model, new Progress<double>(percent => Percent = percent), install.Token);
+            var result = await services.Ai.InstallAsync(software, new Progress<double>(percent => Percent = percent), install.Token);
             State = result switch
             {
                 AiInstall.Done => SuggestionState.AlreadyHere,
@@ -169,9 +175,9 @@ public sealed partial class SuggestionViewModel(
             };
             if (result == AiInstall.Done)
             {
-                JustInstalled = Model;
+                HasJustInstalled = true;
                 await searchAgain();
-                JustInstalled = null;
+                HasJustInstalled = false;
             }
         }
         catch (OperationCanceledException)

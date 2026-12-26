@@ -11,6 +11,7 @@ public enum SoftwareState
 {
     Missing,
     Closed,
+    Locked,
     Running,
 }
 
@@ -36,6 +37,10 @@ public sealed record LocalModel(string Id, string Name, AiSoftware Software, lon
 
     public bool IsLoaded { get; init; }
 
+    public bool CanThink { get; init; }
+
+    public Uri? Address { get; init; }
+
     public AiFit FitFor(long totalMemory) => ((double)MemoryNeeded / totalMemory) switch
     {
         <= 0.4 => AiFit.Good,
@@ -53,4 +58,26 @@ public sealed record AiSearch(
         Software.Any(found => found.State == SoftwareState.Closed) && Software.All(found => found.State != SoftwareState.Running);
 }
 
-public sealed record SuggestedAi(LocalModel Model, Uri Page);
+public sealed record SuggestedAi(LocalModel Model, Uri Page)
+{
+    public string? LmStudioId { get; init; }
+
+    public string? IdFor(AiSoftware software) => software switch
+    {
+        AiSoftware.Ollama => Model.Id,
+        AiSoftware.LmStudio => LmStudioId,
+        _ => null,
+    };
+
+    public bool Is(LocalModel model) => model.Id == IdFor(model.Software);
+}
+
+public sealed record ChosenAi(AiSoftware Software, string Id, string Name)
+{
+    public string? Address { get; init; }
+
+    public bool IsValid => Id is { Length: > 0 } && Name is { Length: > 0 } && Enum.IsDefined(Software)
+        && (Address is null || LocalAddress.TryRead(Address, out _));
+
+    public bool Is(LocalModel model) => model.Software == Software && model.Id == Id;
+}

@@ -586,17 +586,15 @@ public sealed class CaptureTests
         scene.Ai.PendingReply = new TaskCompletionSource();
         scene.Ask(language == "fr" ? "mon pc bloque c koi le probleme" : "my pc keeps freezing whats wrong");
         Save(scene, "12-assistant-21-ia-reflechit", theme, language);
-        scene.Ai.Reply = new AssistantReply(AssistantTopic.Memory)
-        {
-            Sentence = language == "fr"
-                ? "Ollama et Chrome prennent le plus de mémoire en ce moment."
-                : "Ollama and Chrome are using the most memory right now.",
-        };
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Memory);
+        scene.Ai.Sentence = new AiSentence(
+            language == "fr" ? "Ollama et Chrome prennent le plus de mémoire en ce moment." : "Ollama and Chrome are using the most memory right now.",
+            WasRemoved: false);
         scene.Ai.PendingReply.SetResult();
         Save(scene, "12-assistant-22-reponse-de-l-ia", theme, language);
 
         scene.Ai.PendingReply = null;
-        scene.Ai.Reply = new AssistantReply(AssistantTopic.Memory) { WasSentenceRemoved = true };
+        scene.Ai.Sentence = new AiSentence(null, WasRemoved: true);
         scene.Ask(language == "fr" ? "combien de ram prend chrome" : "how much ram does chrome use");
         Save(scene, "12-assistant-23-chiffre-invente", theme, language);
 

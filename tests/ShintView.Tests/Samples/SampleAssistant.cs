@@ -1,5 +1,6 @@
 using ShintView.App.Theme;
 using ShintView.Core.Assistant;
+using ShintView.Core.Disk;
 using ShintView.Core.Languages;
 using ShintView.Core.Programs;
 using ShintView.Core.Services;
@@ -54,6 +55,14 @@ public sealed class SampleAi : ILocalAi
 
     public AssistantReply? Reply { get; set; }
 
+    public AiSentence? Sentence { get; set; }
+
+    public TaskCompletionSource? PendingSentence { get; set; }
+
+    public IReadOnlyList<AiSubject> Subjects { get; private set; } = [];
+
+    public List<LocalModel> Released { get; } = [];
+
     public bool AnswersNothing { get; set; }
 
     public long FreeSpace { get; set; } = 81 * Gigabyte;
@@ -64,9 +73,9 @@ public sealed class SampleAi : ILocalAi
 
     public List<string?> Addresses { get; } = [];
 
-    public List<LocalModel> Installed { get; } = [];
+    public List<AiSoftware> Installed { get; } = [];
 
-    public SuggestedAi? Suggestion { get; set; } = new(Ministral, new Uri("https://ollama.com/library/ministral-3"));
+    public SuggestedAi? Suggestion { get; set; } = new(Ministral, new Uri("https://ollama.com/library/ministral-3")) { LmStudioId = "mistralai/ministral-3-3b" };
 
     public async Task<AiSearch> FindAsync(string? address, CancellationToken cancellation)
     {
@@ -89,17 +98,32 @@ public sealed class SampleAi : ILocalAi
         return Trial;
     }
 
-    public async Task<AssistantReply?> AskAsync(LocalModel model, string question, CancellationToken cancellation)
+    public async Task<AssistantReply?> AskAsync(LocalModel model, AiQuestion question, CancellationToken cancellation)
     {
-        Asked.Add(question);
+        Asked.Add(question.Text);
+        Subjects = question.Subjects;
         await WaitAsync(PendingReply, cancellation);
         return AnswersNothing ? null : Reply ?? Guess(question);
     }
 
-    public async Task<AiInstall> InstallAsync(
-        AiSoftware software, LocalModel model, IProgress<double> progress, CancellationToken cancellation)
+    public async Task<AiSentence> SayAsync(LocalModel model, AssistantReply reply, AiFacts facts, CancellationToken cancellation)
     {
-        Installed.Add(model);
+        await WaitAsync(PendingSentence, cancellation);
+        return Sentence ?? (reply.Topic != AssistantTopic.Memory ? AiSentence.None : new AiSentence(
+            Texts.Current.Language == Localizer.French ? "Voici les programmes qui prennent le plus de mémoire." : "Here are the programs that use the most memory.",
+            WasRemoved: false));
+    }
+
+    public Task ReleaseAsync(LocalModel model)
+    {
+        Released.Add(model);
+        return Task.CompletedTask;
+    }
+
+    public async Task<AiInstall> InstallAsync(
+        AiSoftware software, IProgress<double> progress, CancellationToken cancellation)
+    {
+        Installed.Add(software);
         Progress = progress;
         if (PendingInstall is { } pending)
         {
@@ -121,8 +145,9 @@ public sealed class SampleAi : ILocalAi
     private static AiSearch Found(SoftwareState ollama, SoftwareState studio, params LocalModel[] models) =>
         new([new(AiSoftware.Ollama, ollama), new(AiSoftware.LmStudio, studio)], models, []);
 
-    private static AssistantReply Guess(string question)
+    private static AssistantReply Guess(AiQuestion asked)
     {
+        var question = asked.Text;
         (string Word, AssistantTopic Topic)[] words =
         [
             ("corbeille", AssistantTopic.Recycle), ("supprime", AssistantTopic.Recycle), ("efface", AssistantTopic.Recycle),
@@ -144,15 +169,11 @@ public sealed class SampleAi : ILocalAi
                 : AssistantTopic.OffTopic;
         return new AssistantReply(topic)
         {
-            Sentence = topic != AssistantTopic.Memory ? null
-                : Texts.Current.Language == Localizer.French ? "Voici les programmes qui prennent le plus de mémoire."
-                : "Here are the programs that use the most memory.",
-            Items = topic switch
-            {
-                AssistantTopic.Recycle => [1, 2],
-                AssistantTopic.CloseProgram => [1],
-                _ => [],
-            },
+            Subject = asked.Subjects.FirstOrDefault(subject => subject.Name.Split(' ').Any(word => question.Contains(word, StringComparison.OrdinalIgnoreCase))),
+            Files = topic != AssistantTopic.Recycle ? null : new FileSearch(
+                question.Contains("vid", StringComparison.OrdinalIgnoreCase) ? FileCategory.Videos : null,
+                IsOld: true,
+                question.Split(' ').FirstOrDefault(word => word.Contains('.', StringComparison.Ordinal))),
         };
     }
 

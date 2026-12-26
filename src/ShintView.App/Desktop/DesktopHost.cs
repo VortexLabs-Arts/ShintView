@@ -10,9 +10,11 @@ using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.App.Views;
 using ShintView.Core.Alerts;
+using ShintView.Core.Assistant;
 using ShintView.Core.Measures;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
+using ShintView.Windows.Assistant;
 using ShintView.Windows.Desktop;
 using ShintView.Windows.Disk;
 using ShintView.Windows.Hardware;
@@ -37,6 +39,8 @@ public sealed class DesktopHost : IDisposable
 
     private readonly IClassicDesktopStyleApplicationLifetime _lifetime;
     private readonly SettingsFile _file = new(Path.Combine(Folder, "settings.json"));
+    private readonly JournalFile _journal = new(Path.Combine(Folder, "accepted-actions.json"));
+    private readonly LocalAi _ai;
 
     private readonly DispatcherTimer _saving;
     private Task _lastSave = Task.CompletedTask;
@@ -63,10 +67,20 @@ public sealed class DesktopHost : IDisposable
         var loaded = _file.Load();
         Texts.Current.Use(loaded.Settings.Language);
         _preferences = new Preferences(loaded.Settings);
+        _ai = new LocalAi(new AiPlaces(() => _shell?.Disk.Tree), suggestion: null);
         _shell = new ShellViewModel(_preferences, new AppServices(
             new ProgramCloser(_meter.Programs), _disk, _sounds, new ProgramIcons(),
-            Updates.FromGitHub(() => _lifetime.Shutdown()), new WindowsHardware()));
+            Updates.FromGitHub(() => _lifetime.Shutdown()), new WindowsHardware())
+        {
+            Assistant = new AssistantServices(_ai, new WindowsStartup(), new ProgramCards(), new WindowsBin(), new Browser()),
+        });
         _shell.Settings.WasRepaired = loaded.WasRepaired;
+        foreach (var action in _journal.Load())
+        {
+            _shell.Journal.Add(action);
+        }
+
+        _shell.Journal.CollectionChanged += (_, _) => _journal.Save(_shell.Journal);
 
         _saving = new DispatcherTimer(SaveDelay, DispatcherPriority.Background, (_, _) => SaveInBackground()) { IsEnabled = false };
         _preferences.PropertyChanged += (_, change) => OnPreferenceChanged(change.PropertyName);
@@ -78,6 +92,7 @@ public sealed class DesktopHost : IDisposable
         }
 
         FollowStartup();
+        _shell.Programs.Startup!.PropertyChanged += (_, _) => FollowStartup();
 
         var widget = new WidgetViewModel(_preferences.Widget, _preferences.Thresholds);
         _tray = new NotificationIcon(BuildMenu);
@@ -106,6 +121,7 @@ public sealed class DesktopHost : IDisposable
         Dispatcher.UIThread.UnhandledException -= OnUnexpectedError;
         _looking.Stop();
         _watcher.Dispose();
+        _ai.Dispose();
         _widget.Close();
         _tray.Dispose();
         _meter.Dispose();

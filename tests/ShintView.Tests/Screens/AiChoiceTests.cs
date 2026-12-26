@@ -149,7 +149,7 @@ public sealed class AiChoiceTests
         suggestion.InstallCommand.Execute(null);
         scene.Shell.Dialog!.ConfirmCommand.Execute(null);
         Scene.Settle();
-        Assert.Equal([SampleAi.Ministral], scene.Ai.Installed);
+        Assert.Equal([AiSoftware.Ollama], scene.Ai.Installed);
         Assert.True(suggestion.IsAlreadyHere);
         Assert.Equal(SampleAi.Ministral, choice.Selected!.Model);
     }

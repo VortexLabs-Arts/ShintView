@@ -1,0 +1,364 @@
+using CommunityToolkit.Mvvm.Input;
+using ShintView.App.Theme;
+using ShintView.Core.Alerts;
+using ShintView.Core.Assistant;
+using ShintView.Core.Disk;
+using ShintView.Core.Measures;
+using ShintView.Core.Programs;
+using ShintView.Core.Services;
+using ShintView.Core.Settings;
+
+namespace ShintView.App.ViewModels;
+
+public sealed partial class AssistantViewModel
+{
+    private const int ManyItems = 100;
+    private const long ManyBytes = 10L << 30;
+    private static readonly TimeSpan ConfirmationTime = TimeSpan.FromSeconds(60);
+
+    private async Task<IReadOnlyList<AiSubject>> FindSubjectsAsync()
+    {
+        var subjects = new Dictionary<string, AiSubject>(StringComparer.CurrentCultureIgnoreCase);
+        foreach (var program in _doors.Pc()?.Programs ?? [])
+        {
+            subjects.TryAdd(program.Name, new AiSubject(program.Name) { ProgramId = program.Id, Memory = program.MemoryBytes });
+        }
+
+        foreach (var entry in _programs.Startup is { } startup ? await startup.LoadAsync() : [])
+        {
+            var same = subjects.Values.FirstOrDefault(subject => subject.Startup is null && entry.ProgramId is { } id
+                && string.Equals(subject.ProgramId, id, StringComparison.OrdinalIgnoreCase));
+            var name = same?.Name ?? entry.Name;
+            subjects[name] = (subjects.GetValueOrDefault(name) ?? new AiSubject(name) { ProgramId = entry.ProgramId }) with { Startup = entry };
+        }
+
+        foreach (var application in (await _disk.LookAsync(DiskFilter.Applications)).Items)
+        {
+            subjects[application.Name] = (subjects.GetValueOrDefault(application.Name) ?? new AiSubject(application.Name))
+                with { ApplicationId = application.ApplicationId };
+        }
+
+        return [.. subjects.Values];
+    }
+
+    private void FillPast(AnswerViewModel answer)
+    {
+        var past = _doors.Past();
+        answer.Headline = past.Slowdowns.Count switch
+        {
+            0 => past.Nothing,
+            1 => Text["answer.past.one"],
+            var count => Text.Format("answer.past", ("count", Format.Count(count))),
+        };
+        answer.Rows = [.. past.Slowdowns.Select(row => new AnswerRow(row.Title, row.Programs, ""))];
+    }
+
+    private async Task FillCardAsync(AnswerViewModel answer, AiSubject subject)
+    {
+        var card = subject.ProgramId is { } id ? await _services.Cards.ReadAsync(id) : new ProgramCard(subject.Startup?.Publisher, null);
+        answer.Headline = card.About?.In(Text.Language) ?? Text["sheet.unknown"];
+        answer.Detail = card.About is null ? card.Description : null;
+        answer.Rows =
+        [
+            new AnswerRow(subject.Name, ProgramSheetViewModel.PublisherOf(card), subject.Memory > 0 ? Format.Size(subject.Memory) : "")
+            {
+                Initial = subject.Name[..1],
+                Picture = subject.ProgramId is { } picture ? _pictures[picture] : null,
+            },
+        ];
+        if (subject is { ProgramId: { } program, Memory: > 0 })
+        {
+            answer.Action = new AnswerAction(Text["answer.sheet"], new RelayCommand(() => _doors.Sheet(program)));
+        }
+    }
+
+    private void FillSearch(AnswerViewModel answer, AssistantReply reply)
+    {
+        var isRecycling = reply.Topic == AssistantTopic.Recycle;
+        var search = reply.Files is { } files && (!isRecycling || files is not { Category: null, IsOld: false, Name: null })
+            ? files
+            : new FileSearch(null, IsOld: true, null);
+        var found = _disk.Tree is { } tree ? search.In(tree, DateTime.UtcNow) : [];
+        var items = isRecycling ? [.. found.Where(item => !DiskViewModel.IsLocked(item))] : found;
+        var size = Format.Size(items.Sum(item => item.Size));
+        answer.Rows = [.. items.Take(ShownItems).Select(item => DescribeFile(item, DiskFilter.LargeAndOld))];
+        answer.Headline = items.Count switch
+        {
+            0 => Text["answer.files.none"],
+            1 => Text.Format("answer.files.one", ("size", size)),
+            _ => Text.Format("answer.files", ("count", Format.Count(items.Count)), ("size", size)),
+        };
+        answer.Detail = items.Count switch
+        {
+            0 => Text.Format("answer.files.none.detail", ("disk", _disk.PreparedDrive?.Name ?? "")),
+            FileSearch.MostFiles => Text.Format("answer.files.most", ("count", Format.Count(items.Count))),
+            _ when isRecycling => Text["answer.old.detail.short"],
+            _ => null,
+        };
+        if (isRecycling && items.Count > 0)
+        {
+            answer.MainAction = new AnswerAction(
+                Text["answer.old.action"],
+                new AsyncRelayCommand(() => RecycleAsync(answer, items, isChecked: search.IsPrecise && items.Count == 1)));
+        }
+    }
+
+    private async Task FillBinAsync(AnswerViewModel answer)
+    {
+        await _disk.RefreshBinAsync();
+        answer.Headline = _disk.BinText;
+        answer.Detail = Text["answer.bin.detail"];
+        answer.Action = new AnswerAction(Text["bin.open"], new RelayCommand(_services.Bin.Open));
+    }
+
+    private async Task FillScanAsync(AnswerViewModel answer)
+    {
+        if (!answer.HasScanned)
+        {
+            answer.State = AnswerState.Scanning;
+            answer.HasScanned = await _disk.PrepareAsync();
+        }
+
+        FillSpace(answer);
+    }
+
+    private void FillReadingEverything(AnswerViewModel answer)
+    {
+        answer.Headline = Text["answer.everything"];
+        answer.MainAction = new AnswerAction(Text["disk.protected.confirm"], new AsyncRelayCommand(async () =>
+        {
+            if (!await _disk.ReadProtectedAsync(async dialog =>
+            {
+                var isAccepted = await ConfirmAsync(answer, dialog);
+                answer.State = isAccepted ? AnswerState.Scanning : answer.State;
+                return isAccepted;
+            }))
+            {
+                answer.State = AnswerState.Ready;
+                return;
+            }
+
+            _journal.Add(new AcceptedAction(DateTime.Now, AcceptedKind.ReadEverything, _disk.PreparedDrive?.Name ?? ""));
+            Finish(answer, "");
+            FillSpace(answer);
+        }));
+    }
+
+    private void FillClosing(AnswerViewModel answer, AiSubject subject)
+    {
+        if (Running(subject.ProgramId) is not { } program)
+        {
+            answer.Headline = Text.Format("answer.close.done", ("program", subject.Name));
+            return;
+        }
+
+        answer.Rows =
+        [
+            new AnswerRow(program.Name, null, Format.Size(program.MemoryBytes))
+            {
+                Initial = program.Name[..1],
+                Picture = _pictures[program.Id],
+                Open = OpenSheetCommand,
+                Target = program.Id,
+            },
+        ];
+        if (ProgramsViewModel.LockReasonOf(program.Lock) is { } reason)
+        {
+            answer.Headline = Text.Format("answer.close.locked", ("program", program.Name));
+            answer.Detail = reason;
+            return;
+        }
+
+        answer.Headline = Text.Format("answer.close", ("program", program.Name));
+        answer.Detail = Text["answer.close.detail"];
+        answer.MainAction = new AnswerAction(
+            Text.Format("programs.close.named", ("program", program.Name)), new AsyncRelayCommand(() => CloseAsync(answer, program)));
+    }
+
+    private void FillUninstall(AnswerViewModel answer, AiSubject subject)
+    {
+        if (subject.ApplicationId is not { } application)
+        {
+            answer.Headline = Text.Format("answer.uninstall.missing", ("program", subject.Name));
+            answer.Detail = Text["uninstall.failed.text"];
+            return;
+        }
+
+        answer.Headline = Text.Format("answer.uninstall", ("program", subject.Name));
+        answer.Detail = Text["uninstall.text"];
+        answer.MainAction = new AnswerAction(Text.Format("answer.uninstall.action", ("program", subject.Name)), new AsyncRelayCommand(async () =>
+        {
+            if (await _disk.UninstallAsync(subject.Name, application, dialog => ConfirmAsync(answer, dialog)))
+            {
+                _journal.Add(new AcceptedAction(DateTime.Now, AcceptedKind.Uninstalled, subject.Name));
+                Finish(answer, Text.Format("answer.uninstall.done", ("program", subject.Name)));
+            }
+        }));
+    }
+
+    private async Task FillStartupChangeAsync(AnswerViewModel answer, AiSubject subject, bool isWanted)
+    {
+        if (_programs.Startup is not { } startup
+            || (await startup.LoadAsync()).FirstOrDefault(other => other.Id == subject.Startup?.Id) is not { } entry)
+        {
+            answer.Headline = Text.Format("answer.startup.missing", ("program", subject.Name));
+            answer.Action = new AnswerAction(Text["answer.startup.action"], new RelayCommand(_doors.Startup));
+            return;
+        }
+
+        answer.Headline = Text.Format(entry.IsEnabled ? "answer.startup.is.on" : "answer.startup.is.off", ("program", entry.Name));
+        if (entry.IsEnabled == isWanted)
+        {
+            return;
+        }
+
+        if (entry.IsManagedByWindows)
+        {
+            answer.Detail = Text["answer.startup.managed"];
+            answer.MainAction = new AnswerAction(Text["startup.settings"], startup.OpenWindowsSettingsCommand);
+            return;
+        }
+
+        answer.MainAction = new AnswerAction(
+            Text.Format(isWanted ? "startup.start.named" : "startup.stop.named", ("program", entry.Name)), new AsyncRelayCommand(async () =>
+            {
+                if (await startup.ChangeAsync(entry, dialog => ConfirmAsync(answer, dialog), confirmsEverything: true))
+                {
+                    Finish(answer, Text.Format(isWanted ? "answer.startup.is.on" : "answer.startup.is.off", ("program", entry.Name)));
+                }
+            }));
+    }
+
+    private void FillSetting(AnswerViewModel answer, AiSetting setting)
+    {
+        var name = Text[setting switch
+        {
+            AiSetting.Light => "answer.setting.light",
+            AiSetting.Dark => "answer.setting.dark",
+            AiSetting.SoundsOn => "answer.setting.sounds.on",
+            AiSetting.SoundsOff => "answer.setting.sounds.off",
+            AiSetting.WidgetOn => "answer.setting.widget.on",
+            _ => "answer.setting.widget.off",
+        }];
+        answer.Headline = name;
+        answer.MainAction = new AnswerAction(Text["answer.setting.action"], new AsyncRelayCommand(async () =>
+        {
+            if (await ConfirmAsync(answer, new DialogViewModel(
+                Text["confirm.setting.title"], name, Text["answer.setting.action"], Text["dialog.cancel"])))
+            {
+                Apply(setting);
+                _journal.Add(new AcceptedAction(DateTime.Now, AcceptedKind.Setting, name));
+                Finish(answer, Text.Format("answer.setting.done", ("setting", name)));
+            }
+        }));
+    }
+
+    private void Apply(AiSetting setting)
+    {
+        switch (setting)
+        {
+            case AiSetting.Light:
+                _preferences.Appearance = Appearance.Light;
+                break;
+            case AiSetting.Dark:
+                _preferences.Appearance = Appearance.Dark;
+                break;
+            case AiSetting.SoundsOn or AiSetting.SoundsOff:
+                _preferences.Quiet = setting == AiSetting.SoundsOn ? Quiet.Off : Quiet.Always;
+                break;
+            default:
+                _preferences.ShowsWidget = setting == AiSetting.WidgetOn;
+                break;
+        }
+    }
+
+    private static void Finish(AnswerViewModel answer, string headline)
+    {
+        answer.IsDone = true;
+        answer.Headline = headline;
+        answer.Detail = null;
+        answer.Source = null;
+        answer.MainAction = null;
+        answer.Rows = [];
+        answer.State = AnswerState.Ready;
+    }
+
+    private ProgramUsage? Running(string? programId) =>
+        _doors.Pc()?.Programs.FirstOrDefault(program => string.Equals(program.Id, programId, StringComparison.OrdinalIgnoreCase));
+
+    private Task<bool> ConfirmAsync(AnswerViewModel answer, DialogViewModel dialog)
+    {
+        dialog.IsFromAssistant = answer.Typed is not null;
+        _ = dialog.ExpireAfterAsync(ConfirmationTime, TimeProvider.System);
+        return _ask(dialog);
+    }
+
+    private async Task CloseAsync(AnswerViewModel answer, ProgramUsage program)
+    {
+        if (!await ConfirmAsync(answer, new DialogViewModel(
+            Text.Format("confirm.close.title", ("program", program.Name)),
+            Text["confirm.close.text"],
+            Text.Format("programs.close.named", ("program", program.Name)),
+            Text["dialog.cancel"])
+        {
+            Facts =
+            [
+                new(Text["sheet.publisher"], ProgramSheetViewModel.PublisherOf(await _services.Cards.ReadAsync(program.Id))),
+                new(Text["column.memory"], Format.Size(program.MemoryBytes)),
+            ],
+        }))
+        {
+            return;
+        }
+
+        if (Running(program.Id) is not { Lock: ProgramLock.None })
+        {
+            Finish(answer, Text["answer.refused"]);
+            return;
+        }
+
+        _journal.Add(new AcceptedAction(DateTime.Now, AcceptedKind.Closed, program.Name));
+        var isClosed = await _programs.CloseAsync(program, CancellationToken.None);
+        Finish(answer, Text.Format(isClosed ? "answer.close.done" : "answer.close.open", ("program", program.Name)));
+    }
+
+    private async Task RecycleAsync(AnswerViewModel answer, IReadOnlyList<FoundItem> items, bool isChecked)
+    {
+        DialogChoice[] choices = [.. items.Select(item => new DialogChoice(item.Name, item.Location, item.Size, isChecked))];
+        var dialog = new DialogViewModel(
+            Text["confirm.recycle.title"], Text["confirm.recycle.text"], Text["recycle.confirm"], Text["dialog.cancel"])
+        {
+            Choices = choices,
+        };
+        if (!await ConfirmAsync(answer, dialog))
+        {
+            return;
+        }
+
+        var chosen = items.Where((_, index) => choices[index].IsChecked).ToArray();
+        var size = chosen.Sum(item => item.Size);
+        if ((chosen.Length > ManyItems || size > ManyBytes) && !await ConfirmAsync(answer, new DialogViewModel(
+            Text.Format("confirm.many.title", ("size", Format.Size(size))),
+            Text.Format("confirm.many.text", ("count", Format.Count(chosen.Length))),
+            Text["recycle.confirm"],
+            Text["dialog.cancel"])))
+        {
+            return;
+        }
+
+        answer.State = AnswerState.Searching;
+        var moved = await _disk.RecycleAsync(chosen);
+        foreach (var item in moved)
+        {
+            _journal.Add(new AcceptedAction(DateTime.Now, AcceptedKind.Recycled, item.Name, item.Size));
+        }
+
+        Finish(answer, moved.Count == 0 ? Text["recycle.refused.title"] : Text.Format(
+            "answer.recycled", ("count", Format.Count(moved.Count)), ("size", Format.Size(moved.Sum(item => item.Size)))));
+        answer.Rows = [.. moved.Take(ShownItems).Select(item => DescribeFile(item, DiskFilter.LargeAndOld))];
+        answer.Detail = moved.Count < chosen.Length
+            ? Text.Format("answer.recycled.partly", ("count", Format.Count(chosen.Length - moved.Count)))
+            : Text["answer.recycled.detail"];
+        answer.Action = new AnswerAction(Text["bin.open"], new RelayCommand(_services.Bin.Open));
+    }
+}
