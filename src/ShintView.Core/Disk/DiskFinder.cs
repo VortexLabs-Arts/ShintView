@@ -16,6 +16,17 @@ public static class DiskFinder
     public static IReadOnlyList<FoundItem> Inside(DiskTree tree, string folder) =>
         tree.Find(folder) is { } found ? Describe(tree, tree.Children(found).ToArray().Where(node => tree.Size(node) > 0)) : [];
 
+    public static IReadOnlyList<(FileCategory Category, long Size)> ByCategory(DiskTree tree)
+    {
+        var sizes = new Dictionary<FileCategory, long>();
+        foreach (var node in Files(tree, 1))
+        {
+            sizes[tree.Category(node)] = sizes.GetValueOrDefault(tree.Category(node)) + tree.Size(node);
+        }
+
+        return [.. sizes.OrderByDescending(pair => pair.Value).Select(pair => (pair.Key, pair.Value))];
+    }
+
     public static IEnumerable<int> Files(DiskTree tree, long minimumSize)
     {
         for (var node = 1; node < tree.Count; node++)

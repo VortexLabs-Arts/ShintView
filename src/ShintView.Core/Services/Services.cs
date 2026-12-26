@@ -1,7 +1,9 @@
 using ShintView.Core.Alerts;
+using ShintView.Core.Assistant;
 using ShintView.Core.Disk;
 using ShintView.Core.Hardware;
 using ShintView.Core.Measures;
+using ShintView.Core.Programs;
 
 namespace ShintView.Core.Services;
 
@@ -122,4 +124,68 @@ public interface IHardware
     Task<PcPart?> ReadAsync(PartKind kind);
 }
 
-public sealed record AppServices(IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds, IProgramIcons Icons, IUpdates Updates, IHardware Hardware);
+public enum AiTrial
+{
+    Passed,
+    NoAnswer,
+    CannotUseTools,
+}
+
+public enum AiInstall
+{
+    Done,
+    Cut,
+    NoSpace,
+}
+
+public interface ILocalAi
+{
+    SuggestedAi? Suggestion { get; }
+
+    Task<AiSearch> FindAsync(string? address, CancellationToken cancellation);
+
+    Task<bool> OpenAsync(AiSoftware software);
+
+    long FreeSpaceFor(AiSoftware software);
+
+    Task<AiTrial> TryAsync(LocalModel model, CancellationToken cancellation);
+
+    Task<AssistantReply?> AskAsync(LocalModel model, string question, CancellationToken cancellation);
+
+    Task<AiInstall> InstallAsync(AiSoftware software, LocalModel model, IProgress<double> progress, CancellationToken cancellation);
+}
+
+public interface IStartupPrograms
+{
+    Task<IReadOnlyList<StartupEntry>> FindAsync();
+
+    Task<bool> ChangeAsync(StartupEntry entry, bool isEnabled);
+
+    void OpenWindowsSettings();
+}
+
+public interface IProgramCards
+{
+    ProgramCard Read(string programId);
+}
+
+public interface IRecycleBin
+{
+    Task<long?> MeasureAsync();
+
+    void Open();
+}
+
+public interface IBrowser
+{
+    void Open(Uri page);
+}
+
+public sealed record AssistantServices(
+    ILocalAi Ai, IStartupPrograms Startup, IProgramCards Cards, IRecycleBin Bin, IBrowser Browser);
+
+public sealed record AppServices(
+    IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds, IProgramIcons Icons, IUpdates Updates, IHardware Hardware)
+{
+    public AssistantServices? Assistant { get; init; }
+}
