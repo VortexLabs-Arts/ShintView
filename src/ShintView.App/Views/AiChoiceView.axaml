@@ -1,0 +1,155 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
+             xmlns:v="using:ShintView.App.Views"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.AiChoiceView"
+             x:DataType="vm:AiChoiceViewModel">
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" IsVisible="{Binding FindsModels}" Spacing="12">
+      <TextBlock Classes="body" AutomationProperties.LiveSetting="Polite" Text="{Binding TrialText}" IsVisible="{Binding IsTrying}" />
+      <DockPanel HorizontalSpacing="8" IsVisible="{Binding HasTrialFailed}">
+        <c:StateIcon Width="16" Height="16" Margin="0,2,0,0" VerticalAlignment="Top" Level="Watch" />
+        <TextBlock Classes="body" AutomationProperties.LiveSetting="Polite" Text="{Binding TrialText}" />
+      </DockPanel>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Classes="primary" Command="{Binding ConnectCommand}" Content="{t:Tr ai.connect}" />
+        <Button Command="{Binding StopTrialCommand}" Content="{t:Tr assistant.stop}" IsVisible="{Binding IsTrying}" />
+      </StackPanel>
+    </StackPanel>
+    <ScrollViewer>
+      <Grid Margin="0,0,0,8" ColumnDefinitions="*,304">
+        <StackPanel Margin="0,0,24,0" Spacing="16">
+          <DockPanel MinHeight="36">
+            <Button DockPanel.Dock="Right" Command="{Binding SearchAgainCommand}" IsEnabled="{Binding !IsSearching}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Refresh}" />
+                <TextBlock Text="{t:Tr ai.search}" />
+              </StackPanel>
+            </Button>
+            <TextBlock Classes="heading" Text="{t:Tr ai.found}" />
+          </DockPanel>
+
+          <Border Classes="card" Padding="20" IsVisible="{Binding IsSearching}">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="strong" AutomationProperties.LiveSetting="Polite" Text="{t:Tr ai.searching}" />
+              <TextBlock Classes="body soft" Text="{t:Tr ai.searching.text}" />
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card" Padding="20" IsVisible="{Binding FindsNothing}">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="strong" AutomationProperties.LiveSetting="Polite" Text="{Binding NothingTitle}" />
+              <TextBlock Classes="body soft" Text="{Binding NothingText}" />
+            </StackPanel>
+          </Border>
+
+          <ItemsControl ItemsSource="{Binding Cards}" IsVisible="{Binding FindsModels}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:AiCard">
+                <Panel>
+                  <RadioButton GroupName="ai"
+                               AutomationProperties.Name="{Binding}"
+                               IsChecked="{Binding IsSelected}"
+                               IsEnabled="{Binding !$parent[UserControl].((vm:AiChoiceViewModel)DataContext).IsTrying}"
+                               IsVisible="{Binding IsUsable}">
+                    <Grid ColumnDefinitions="Auto,*">
+                      <c:ProgramPicture Initial="{Binding Initial}" />
+                      <StackPanel Grid.Column="1" Margin="12,0,0,0" Spacing="4">
+                        <DockPanel HorizontalSpacing="12">
+                          <TextBlock DockPanel.Dock="Right" Classes="small soft" Text="{Binding State}" />
+                          <TextBlock Classes="strong trim" Text="{Binding Name}" />
+                        </DockPanel>
+                        <TextBlock Classes="body soft" Text="{Binding Facts}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <c:StateIcon Width="16" Height="16" Level="{Binding OpinionLevel}" StrokeThickness="2" />
+                          <TextBlock Text="{Binding Opinion}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Grid>
+                  </RadioButton>
+                  <Border Padding="16"
+                          AutomationProperties.Name="{Binding}"
+                          BorderBrush="{DynamicResource Line}"
+                          BorderThickness="1"
+                          CornerRadius="8"
+                          IsVisible="{Binding !IsUsable}">
+                    <Grid ColumnDefinitions="30,Auto,*">
+                      <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Lock}" HorizontalAlignment="Left" Foreground="{DynamicResource InkSoft}" />
+                      <c:ProgramPicture Grid.Column="1" Initial="{Binding Initial}" Opacity="0.5" />
+                      <StackPanel Grid.Column="2" Margin="12,0,0,0" Spacing="4">
+                        <TextBlock Classes="soft trim" Text="{Binding Name}" />
+                        <TextBlock Classes="body soft" Text="{Binding Opinion}" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <StackPanel IsVisible="{Binding !IsSearching}" Spacing="8">
+            <TextBlock Classes="heading" Margin="0,8,0,0" Text="{t:Tr ai.where}" />
+            <Border Classes="card">
+              <ItemsControl ItemsSource="{Binding Software}">
+                <ItemsControl.Styles>
+                  <Style Selector="ContentPresenter:not(:nth-child(1)) > Border.software">
+                    <Setter Property="BorderThickness" Value="0,1,0,0" />
+                  </Style>
+                </ItemsControl.Styles>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SoftwareRow">
+                    <Border Classes="software" MinHeight="44" Padding="20,4" BorderBrush="{DynamicResource Line}">
+                      <Grid ColumnDefinitions="*,Auto,Auto">
+                        <TextBlock Text="{Binding Name}" />
+                        <TextBlock Grid.Column="1" Classes="soft" Text="{Binding StateText}" />
+                        <Button Grid.Column="2"
+                                Classes="small"
+                                Margin="12,0,0,0"
+                                Command="{Binding $parent[UserControl].((vm:AiChoiceViewModel)DataContext).OpenSoftwareCommand}"
+                                CommandParameter="{Binding}"
+                                Content="{Binding OpenLabel}"
+                                IsVisible="{Binding CanOpen}" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+            <TextBlock Classes="body soft" Text="{t:Tr ai.studio.help}" IsVisible="{Binding NeedsStudioHelp}" />
+            <TextBlock Classes="body soft" Text="{Binding LoneFilesText}" IsVisible="{Binding HasLoneFiles}" />
+          </StackPanel>
+
+          <Button Classes="link" Command="{Binding ToggleAdvancedCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Right}">
+                <c:LineIcon.RenderTransform>
+                  <RotateTransform Angle="{Binding ShowsAdvanced, Converter={x:Static t:Converters.QuarterTurn}}" />
+                </c:LineIcon.RenderTransform>
+              </c:LineIcon>
+              <TextBlock Text="{t:Tr ai.advanced}" />
+            </StackPanel>
+          </Button>
+          <StackPanel IsVisible="{Binding ShowsAdvanced}" Spacing="8">
+            <TextBlock Classes="strong" Text="{t:Tr ai.address.label}" />
+            <TextBlock Classes="body soft" Text="{t:Tr ai.address.help}" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBox AutomationProperties.Name="{t:Tr ai.address.label}" Text="{Binding Address}" />
+              <Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding UseAddressCommand}" Content="{t:Tr ai.address.use}" />
+            </Grid>
+            <DockPanel HorizontalSpacing="8" IsVisible="{Binding IsAddressRefused}">
+              <c:StateIcon Width="16" Height="16" Level="Watch" />
+              <TextBlock Classes="body" AutomationProperties.LiveSetting="Polite" Text="{t:Tr ai.address.refused}" />
+            </DockPanel>
+          </StackPanel>
+        </StackPanel>
+
+        <v:SuggestionView Grid.Column="1" VerticalAlignment="Top" DataContext="{Binding Suggestion}" IsVisible="{Binding $parent[UserControl].((vm:AiChoiceViewModel)DataContext).HasSuggestion}" />
+      </Grid>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

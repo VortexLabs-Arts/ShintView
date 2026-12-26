@@ -42,6 +42,33 @@ public static class SamplePc
             TimeSpan.FromMinutes(12))),
         Programs(browserMemory: 1480, encoderProcessor: 91));
 
+    public static SampleState WithAi { get; } = Calm with
+    {
+        Name = "avec-ia",
+        Snapshot = Calm.Snapshot with { MemoryUsed = (long)(12.1 * Gigabyte) },
+        Programs = [.. Calm.Programs, Program("ollama.exe", "Ollama", ("Ollama", 6.2, 4920, 0))],
+    };
+
+    public static SampleState Weak { get; } = Calm with
+    {
+        Name = "petit-pc",
+        Snapshot = Calm.Snapshot with { MemoryUsed = (long)(2.6 * Gigabyte), MemoryTotal = 4 * Gigabyte },
+    };
+
+    public static RecentPast Quiet { get; } = new(Now.AddHours(-3), []);
+
+    public static RecentPast JustOpened { get; } = new(Now.AddMinutes(-12), []);
+
+    public static RecentPast PastOf(SampleState state) => state == Critical
+        ? new(Now.AddHours(-3),
+        [
+            new(Now.AddMinutes(-12), TimeSpan.FromMinutes(12), Measure.Processor, AlertLevel.Critical, ["HandBrake", "Google Chrome", "Steam"]) { IsOngoing = true },
+            new(Now.AddMinutes(-39), TimeSpan.FromMinutes(3), Measure.Memory, AlertLevel.High, ["Google Chrome", "HandBrake", "Steam"]),
+        ])
+        : state == High
+            ? new(Now.AddHours(-3), [new(Now.AddMinutes(-41), TimeSpan.FromMinutes(3), Measure.Processor, AlertLevel.High, ["Google Chrome", "Discord", "Steam"])])
+            : Quiet;
+
     public static IReadOnlyList<SampleState> States { get; } = [Calm, Watch, High, Critical];
 
     public static IReadOnlyList<SystemSnapshot> LastHour(SampleState state)
@@ -104,6 +131,7 @@ public static class SamplePc
             Program("onedrive", "Microsoft OneDrive", ("Microsoft OneDrive", 0.1, 88, 0.3)),
             Program("photos", "Photos", ("Photos", 0, 143, 0)),
             Program("notepad", "Notepad", ("Notepad", 0, 24, 0)),
+            Program("astrohelper", "AstroHelper", ("AstroHelper", 0, 61, 0)),
             Program("defender", "Antimalware Service Executable", ProgramLock.Windows, ("MsMpEng", 0.9, 226, 1.6)),
             Program("dwm", "Desktop Window Manager", ProgramLock.Windows, ("dwm", 1.1, 118, 0)),
             Program("explorer", "Windows Explorer", ProgramLock.Windows, ("explorer", 0.4, 132, 0)),

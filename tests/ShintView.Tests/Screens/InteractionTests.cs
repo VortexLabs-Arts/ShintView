@@ -1023,12 +1023,13 @@ public sealed class InteractionTests
     [InlineData(3)]
     [InlineData(4)]
     [InlineData(5)]
+    [InlineData(6)]
     public void EveryPageIsReachableWithTheKeyboard(int page)
     {
         using var scene = new Scene();
         scene.Shell.Current = scene.Shell.Navigation[page];
         Scene.Settle();
-        if (page == 2)
+        if (scene.Shell.Current.Page == scene.Shell.Disk)
         {
             scene.ScanDisk();
         }

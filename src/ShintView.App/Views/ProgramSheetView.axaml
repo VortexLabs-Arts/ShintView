@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
+             xmlns:v="using:ShintView.App.Views"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.ProgramSheetView"
+             x:DataType="vm:ProgramSheetViewModel">
+  <Border Classes="card" Width="560" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+    <StackPanel Spacing="16">
+      <DockPanel HorizontalSpacing="12">
+        <c:ProgramPicture Initial="{Binding Initial}" Picture="{Binding Picture}" />
+        <TextBlock Classes="title" Text="{Binding Name}" TextWrapping="Wrap" />
+      </DockPanel>
+      <TextBlock Classes="lead" Text="{Binding About}" />
+      <ItemsControl ItemsSource="{Binding Facts}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:DialogFact">
+            <Grid ColumnDefinitions="128,*" MinHeight="28">
+              <TextBlock Classes="soft" Margin="0,4" Text="{Binding Label}" VerticalAlignment="Top" />
+              <TextBlock Grid.Column="1" Classes="body" Margin="0,4" Text="{Binding Value}" VerticalAlignment="Top" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <DockPanel HorizontalSpacing="8" IsVisible="{Binding HasLockReason}">
+        <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Lock}" Margin="0,2,0,0" VerticalAlignment="Top" Foreground="{DynamicResource InkSoft}" />
+        <TextBlock Classes="body" Text="{Binding LockReason}" />
+      </DockPanel>
+      <DockPanel Margin="0,8,0,0">
+        <Button Classes="link" Command="{Binding OpenSiteCommand}" IsVisible="{Binding HasSite}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{t:Tr sheet.site}" />
+            <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Outside}" />
+          </StackPanel>
+        </Button>
+        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+          <Button Command="{Binding CloseProgramCommand}" Content="{t:Tr sheet.close}" IsVisible="{Binding CanClose}" />
+          <Button Name="Back" Classes="primary" Command="{Binding CloseCommand}" Content="{t:Tr sheet.back}" IsCancel="True" />
+        </StackPanel>
+      </DockPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

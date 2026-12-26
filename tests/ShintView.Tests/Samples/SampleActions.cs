@@ -39,6 +39,8 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
 
     public ScanProgress? Progress { get; set; }
 
+    public TimeSpan Pace { get; set; }
+
     public List<string> Recycled { get; } = [];
 
     public List<bool> Scans { get; } = [];
@@ -56,6 +58,12 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
         if (Progress is { } reached)
         {
             progress.Report(reached);
+        }
+
+        for (var percent = 0; percent < 100 && Pace > TimeSpan.Zero; percent += 5)
+        {
+            progress.Report(new ScanProgress(percent * 6_800, percent));
+            await Task.Delay(Pace / 20, cancellation);
         }
 
         return PendingScan is { } pending ? await pending.Task.WaitAsync(cancellation) : SampleDisk.Build();

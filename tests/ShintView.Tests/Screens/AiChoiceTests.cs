@@ -1,0 +1,218 @@
+using Avalonia.Headless.XUnit;
+using ShintView.App.ViewModels;
+using ShintView.Core.Assistant;
+using ShintView.Core.Services;
+using ShintView.Tests.Samples;
+
+namespace ShintView.Tests.Screens;
+
+public sealed class AiChoiceTests
+{
+    [AvaloniaTheory]
+    [InlineData("127.0.0.1:8080", "http://127.0.0.1:8080/")]
+    [InlineData("localhost:1234", "http://127.0.0.1:1234/")]
+    [InlineData("http://localhost:11434", "http://127.0.0.1:11434/")]
+    [InlineData("[::1]:8080", "http://[::1]:8080/")]
+    public void AnAddressOnThisPcIsAccepted(string text, string expected)
+    {
+        Assert.True(LocalAddress.TryRead(text, out var address));
+        Assert.Equal(expected, address!.AbsoluteUri);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("192.168.1.20:11434")]
+    [InlineData("0.0.0.0:11434")]
+    [InlineData("example.com")]
+    [InlineData("http://localhost.example.com:8080")]
+    [InlineData("http://127.0.0.1@example.com:8080")]
+    [InlineData("http://user:secret@127.0.0.1:8080")]
+    [InlineData("https://api.openai.com/v1")]
+    [InlineData("file:///C:/Windows")]
+    public void AnyOtherAddressIsRefused(string text)
+    {
+        Assert.False(LocalAddress.TryRead(text, out _));
+
+        using var scene = Choose(SampleAi.Nothing, out var choice);
+        var searches = scene.Ai.Addresses.Count;
+        choice.Address = text;
+        choice.UseAddressCommand.Execute(null);
+        Assert.True(choice.IsAddressRefused);
+        Assert.Equal(searches, scene.Ai.Addresses.Count);
+    }
+
+    [AvaloniaFact]
+    public void OnlyOneAiIsChosenAndUnusableOnesCannotBe()
+    {
+        using var scene = Choose(SampleAi.Several, out var choice);
+        Assert.Equal(4, choice.UsableCount);
+        Assert.False(choice.ConnectCommand.CanExecute(null));
+        Assert.All(choice.Cards.TakeLast(2), card => Assert.False(card.IsUsable));
+        Assert.Equal(
+            "It answers over the internet. ShintView only accepts AIs that stay on your PC.",
+            choice.Cards.Single(card => card.Model == SampleAi.Online).Opinion);
+
+        choice.Cards[0].IsSelected = true;
+        Assert.True(choice.ConnectCommand.CanExecute(null));
+        choice.ConnectCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal(SampleAi.Ministral, scene.Assistant.Model);
+    }
+
+    [AvaloniaFact]
+    public void TheOpinionDependsOnThePc()
+    {
+        using var scene = Choose(SampleAi.Several, out var choice);
+        Assert.Equal("Suits your PC", OpinionOf(choice, SampleAi.Ministral));
+        Assert.Equal("A bit heavy", OpinionOf(choice, SampleAi.Llama));
+        Assert.Equal("Too heavy", OpinionOf(choice, SampleAi.Mistral));
+        Assert.Equal(AiFit.TooHeavy, SampleAi.Ministral.FitFor(SamplePc.Weak.Snapshot.MemoryTotal));
+    }
+
+    [AvaloniaFact]
+    public void ATooHeavyAiIsConnectedOnlyAfterAWarning()
+    {
+        using var scene = Choose(SampleAi.Several, out var choice);
+        choice.Cards.Single(card => card.Model == SampleAi.Mistral).IsSelected = true;
+        choice.ConnectCommand.Execute(null);
+        Assert.Equal("Mistral Small 24B is too heavy for your PC", scene.Shell.Dialog!.Title);
+        scene.Shell.Dialog.CancelCommand.Execute(null);
+        Scene.Settle();
+        Assert.False(scene.Assistant.IsConnected);
+    }
+
+    [AvaloniaFact]
+    public void AShortageOfMemoryIsAnnounced()
+    {
+        using var scene = Choose(SampleAi.One, out var choice, SamplePc.High);
+        choice.ConnectCommand.Execute(null);
+        Assert.Equal("There is little memory left for Ministral 3 3B", scene.Shell.Dialog!.Title);
+        scene.Shell.Dialog.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.True(scene.Assistant.IsConnected);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AiTrial.NoAnswer, "did not answer the quick test")]
+    [InlineData(AiTrial.CannotUseTools, "could not use ShintView's features")]
+    public void AnAiThatFailsTheTestIsNotConnected(AiTrial trial, string reason)
+    {
+        using var scene = Choose(SampleAi.One, out var choice);
+        scene.Ai.Trial = trial;
+        choice.ConnectCommand.Execute(null);
+        Scene.Settle();
+        Assert.False(scene.Assistant.IsConnected);
+        Assert.Contains(reason, choice.TrialText, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public void TheTestCanBeStopped()
+    {
+        using var scene = Choose(SampleAi.One, out var choice);
+        scene.Ai.PendingTrial = new TaskCompletionSource();
+        choice.ConnectCommand.Execute(null);
+        Assert.True(choice.IsTrying);
+        choice.StopTrialCommand.Execute(null);
+        Scene.Settle();
+        Assert.False(choice.IsTrying);
+        Assert.False(scene.Assistant.IsConnected);
+    }
+
+    [AvaloniaFact]
+    public void AClosedAppIsOfferedForOpening()
+    {
+        using var scene = Choose(SampleAi.Closed, out var choice);
+        Assert.Equal("Your AI app is closed", choice.NothingTitle);
+        Assert.True(choice.NeedsStudioHelp);
+        Assert.Contains("Mistral-7B-Instruct-Q4.gguf", choice.LoneFilesText, StringComparison.Ordinal);
+        choice.Suggestion!.InstallCommand.Execute(null);
+        Assert.Equal("Open Ollama or LM Studio first", scene.Shell.Dialog!.Title);
+        scene.Shell.Dialog.ConfirmCommand.Execute(null);
+
+        scene.Ai.SearchOnceOpened = SampleAi.One;
+        choice.OpenSoftwareCommand.Execute(choice.Software[0]);
+        Scene.Settle();
+        Assert.Equal(1, choice.UsableCount);
+    }
+
+    [AvaloniaFact]
+    public void TheDownloadStartsOnlyAfterTheConfirmation()
+    {
+        using var scene = Choose(SampleAi.OnlySoftware, out var choice);
+        var suggestion = choice.Suggestion!;
+        suggestion.InstallCommand.Execute(null);
+        Assert.Contains(scene.Shell.Dialog!.Facts, fact => fact.Value == "3\u00a0GB");
+        scene.Shell.Dialog.CancelCommand.Execute(null);
+        Scene.Settle();
+        Assert.Empty(scene.Ai.Installed);
+
+        suggestion.InstallCommand.Execute(null);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal([SampleAi.Ministral], scene.Ai.Installed);
+        Assert.True(suggestion.IsAlreadyHere);
+        Assert.Equal(SampleAi.Ministral, choice.Selected!.Model);
+    }
+
+    [AvaloniaFact]
+    public void TheDownloadCanBeCancelledAndTriedAgain()
+    {
+        using var scene = Choose(SampleAi.OnlySoftware, out var choice);
+        var suggestion = choice.Suggestion!;
+        scene.Ai.PendingInstall = new TaskCompletionSource<AiInstall>();
+        suggestion.InstallCommand.Execute(null);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.True(suggestion.IsInstalling);
+        suggestion.CancelCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal(SuggestionState.Cancelled, suggestion.State);
+        Assert.True(suggestion.CanInstall);
+    }
+
+    [AvaloniaFact]
+    public void NothingIsDownloadedWithoutEnoughSpace()
+    {
+        using var scene = Choose(SampleAi.OnlySoftware, out var choice);
+        scene.Ai.FreeSpace = 4L << 30;
+        choice.Suggestion!.InstallCommand.Execute(null);
+        Assert.Null(scene.Shell.Dialog);
+        Assert.Equal(SuggestionState.NoSpace, choice.Suggestion.State);
+        Assert.Empty(scene.Ai.Installed);
+    }
+
+    [AvaloniaFact]
+    public void WithoutAnyAppTwoStepsLeadToTheDownload()
+    {
+        using var scene = Choose(SampleAi.Nothing, out var choice);
+        var suggestion = choice.Suggestion!;
+        suggestion.InstallCommand.Execute(null);
+        Assert.True(suggestion.NeedsSoftware);
+        suggestion.OpenOllamaPageCommand.Execute(null);
+        Assert.Equal([new Uri("https://ollama.com/download")], scene.Browser.Opened);
+
+        scene.Ai.Search = SampleAi.OnlySoftware;
+        suggestion.ResumeCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal("Download Ministral 3 3B?", scene.Shell.Dialog!.Title);
+    }
+
+    [AvaloniaFact]
+    public void AWeakPcIsToldWithoutAnInstallButton()
+    {
+        using var scene = Choose(SampleAi.Nothing, out var choice, SamplePc.Weak);
+        Assert.Equal(SuggestionState.TooHeavy, choice.Suggestion!.State);
+        Assert.False(choice.Suggestion.CanInstall);
+    }
+
+    private static string OpinionOf(AiChoiceViewModel choice, LocalModel model) => choice.Cards.Single(card => card.Model == model).Opinion;
+
+    private static Scene Choose(AiSearch search, out AiChoiceViewModel choice, SampleState? state = null)
+    {
+        var scene = new Scene(state: state ?? SamplePc.Calm);
+        scene.OpenAssistant(search).ChooseAiCommand.Execute(null);
+        Scene.Settle();
+        choice = scene.Assistant.Choice;
+        return scene;
+    }
+}

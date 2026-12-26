@@ -1,0 +1,131 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
+             xmlns:v="using:ShintView.App.Views"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.AnswerView"
+             x:DataType="vm:AnswerViewModel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="RowContent" x:DataType="vm:AnswerRow">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+        <Panel Margin="0,0,12,0" IsVisible="{Binding HasMark}">
+          <c:ProgramPicture Initial="{Binding Initial}" Picture="{Binding Picture}" IsVisible="{Binding HasPicture}" />
+          <c:LineIcon Width="20" Height="20" Data="{Binding Icon, Converter={x:Static t:Converters.Icon}}" Foreground="{DynamicResource InkSoft}" />
+        </Panel>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock Classes="trim" Text="{Binding Name}" />
+          <TextBlock Classes="small soft trim" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+        </StackPanel>
+        <c:MeterBar Grid.Column="2" Width="240" Margin="16,0,0,0" Percent="{Binding Percent}" IsVisible="{Binding HasPercent}" />
+        <TextBlock Grid.Column="3" Classes="number" MinWidth="80" Margin="16,0,0,0" Text="{Binding Value}" TextAlignment="Right" />
+        <c:LineIcon Grid.Column="4" Width="16" Height="16" Margin="12,0,0,0" Data="{StaticResource Icon.Right}" Foreground="{DynamicResource InkSoft}" IsVisible="{Binding CanOpen}" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="c|LineIcon.thinking">
+      <Style.Animations>
+        <Animation Duration="0:0:1.2" IterationCount="INFINITE" PlaybackDirection="Alternate">
+          <KeyFrame Cue="0%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+          <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0.3" /></KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+  </UserControl.Styles>
+  <Panel>
+    <Border Classes="card" Padding="20" IsVisible="{Binding IsThinking}">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <c:LineIcon Classes="thinking" Width="24" Height="24" Data="{StaticResource Icon.Spark}" Foreground="{DynamicResource InkSoft}" />
+        <StackPanel Grid.Column="1" Margin="16,0" Spacing="4">
+          <TextBlock Classes="heading" AutomationProperties.LiveSetting="Polite" Text="{t:Tr assistant.thinking}" />
+          <TextBlock Classes="body soft" Text="{t:Tr assistant.thinking.text}" />
+        </StackPanel>
+        <Button Grid.Column="2" Command="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).StopThinkingCommand}" Content="{t:Tr assistant.stop}" />
+      </Grid>
+    </Border>
+
+    <Border Classes="card" Padding="20" IsVisible="{Binding IsFailed}">
+      <DockPanel HorizontalSpacing="16">
+        <c:StateIcon Width="24" Height="24" VerticalAlignment="Top" Level="Watch" />
+        <StackPanel Spacing="4">
+          <TextBlock Classes="heading" AutomationProperties.LiveSetting="Polite" Text="{t:Tr assistant.failed.title}" />
+          <TextBlock Classes="body soft" Text="{t:Tr assistant.failed.text}" />
+          <Button Margin="0,12,0,0"
+                  Command="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).RetryCommand}"
+                  Content="{t:Tr suggest.again}"
+                  IsVisible="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).IsConnected}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border Classes="card" Padding="20" IsVisible="{Binding NeedsScan}">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="title" Text="{t:Tr answer.scan.title}" TextWrapping="Wrap" />
+        <TextBlock Classes="body soft" Text="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).ScanAdvice}" />
+        <Button Classes="primary"
+                Margin="0,12,0,0"
+                Command="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).ScanCommand}"
+                Content="{t:Tr disk.analyze}" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card" Padding="20" IsVisible="{Binding IsScanning}">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="heading" Text="{t:Tr disk.scanning}" />
+          <c:MeterBar Percent="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).ScanPercent}" />
+          <TextBlock Classes="soft" AutomationProperties.LiveSetting="Polite" Text="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).ScanText}" />
+        </StackPanel>
+        <Button Grid.Column="1" Margin="20,0,0,0" Command="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).StopScanCommand}" Content="{t:Tr disk.stop}" />
+      </Grid>
+    </Border>
+
+    <Border Classes="card" Padding="20" IsVisible="{Binding IsSearching}">
+      <TextBlock Classes="heading" AutomationProperties.LiveSetting="Polite" Text="{t:Tr answer.searching}" />
+    </Border>
+
+    <StackPanel IsVisible="{Binding IsReady}" Spacing="16">
+      <Border Classes="card" ClipToBounds="True">
+        <StackPanel>
+          <StackPanel Margin="20,16" AutomationProperties.LiveSetting="Polite" Spacing="4">
+            <TextBlock Classes="title" Text="{Binding Headline}" TextWrapping="Wrap" />
+            <TextBlock Classes="body soft" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+            <DockPanel Margin="0,4,0,0" HorizontalSpacing="8" IsVisible="{Binding HasSource}">
+              <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Spark}" Foreground="{DynamicResource InkSoft}" />
+              <TextBlock Classes="small soft" Text="{Binding Source}" TextWrapping="Wrap" />
+            </DockPanel>
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:AnswerRow">
+                <Panel>
+                  <Button Classes="row"
+                          MinHeight="52"
+                          AutomationProperties.Name="{Binding}"
+                          Command="{Binding Open}"
+                          CommandParameter="{Binding Target}"
+                          Content="{Binding}"
+                          ContentTemplate="{StaticResource RowContent}"
+                          IsVisible="{Binding CanOpen}" />
+                  <Border MinHeight="52"
+                          Padding="20,0"
+                          AutomationProperties.Name="{Binding}"
+                          BorderBrush="{DynamicResource Line}"
+                          BorderThickness="0,1,0,0"
+                          IsVisible="{Binding !CanOpen}">
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RowContent}" />
+                  </Border>
+                </Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Classes="primary" Command="{Binding MainAction.Command}" Content="{Binding MainAction.Text}" IsVisible="{Binding HasMainAction}" />
+        <Button Command="{Binding Action.Command}" Content="{Binding Action.Text}" IsVisible="{Binding HasAction}" />
+      </StackPanel>
+    </StackPanel>
+  </Panel>
+</UserControl>

@@ -1,0 +1,176 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using ShintView.App.ViewModels;
+using ShintView.Tests.Samples;
+
+namespace ShintView.Tests.Screens;
+
+public sealed class SmallFeatureTests
+{
+    [AvaloniaFact]
+    public void PressingAProgramOpensItsSheet()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Programs);
+        Click(scene, scene.Window.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "Discord"));
+        var sheet = scene.Shell.Programs.Sheet!;
+        Assert.Equal("Discord", sheet.Name);
+        Assert.StartsWith("An app to talk and write with friends", sheet.About, StringComparison.Ordinal);
+        sheet.OpenSiteCommand.Execute(null);
+        Assert.Equal([new Uri("https://discord.com/")], scene.Browser.Opened);
+        sheet.CloseCommand.Execute(null);
+        Assert.Null(scene.Shell.Programs.Sheet);
+    }
+
+    [AvaloniaFact]
+    public void PressingTheCloseButtonDoesNotOpenTheSheet()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Programs);
+        Click(scene, scene.Window.GetVisualDescendants().OfType<Button>()
+            .First(button => button is { IsEffectivelyVisible: true, DataContext: ProgramRow { CanClose: true } } && button.Content as string == "Close"));
+        Assert.Null(scene.Shell.Programs.Sheet);
+        Assert.Single(scene.Programs.Asked);
+    }
+
+    [AvaloniaFact]
+    public void TheSheetAlsoOpensFromHome()
+    {
+        using var scene = new Scene();
+        Click(scene, scene.Window.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "Steam" && text.IsEffectivelyVisible));
+        Assert.Equal("Steam", scene.Shell.Programs.Sheet!.Name);
+        Assert.Same(scene.Shell.Home, scene.Shell.Current.Page);
+    }
+
+    [AvaloniaFact]
+    public void AnUnknownProgramIsNotInvented()
+    {
+        using var scene = new Scene();
+        scene.Shell.Programs.OpenSheet("astrohelper");
+        var sheet = scene.Shell.Programs.Sheet!;
+        Assert.Equal("ShintView does not know this program.", sheet.About);
+        Assert.False(sheet.HasSite);
+        Assert.Contains(sheet.Facts, fact => fact.Value == "Unknown publisher");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("defender")]
+    [InlineData("explorer")]
+    [InlineData("shintview")]
+    public void AProtectedProgramHasNoCloseButton(string program)
+    {
+        using var scene = new Scene();
+        scene.Shell.Programs.OpenSheet(program);
+        Assert.False(scene.Shell.Programs.Sheet!.CanClose);
+        Assert.NotEmpty(scene.Shell.Programs.Sheet.LockReason!);
+    }
+
+    [AvaloniaFact]
+    public void AProgramIsStoppedAtStartupAndPutBack()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Programs);
+        scene.Shell.Programs.TabIndex = 1;
+        Scene.Settle();
+        var startup = scene.Shell.Programs.Startup!;
+        startup.ChangeCommand.Execute(Row(startup, "Steam"));
+        Assert.True(scene.Startup.Entries[0].IsEnabled);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.False(scene.Startup.Entries[0].IsEnabled);
+        Assert.Equal("Off", Row(startup, "Steam").State);
+        startup.ChangeCommand.Execute(Row(startup, "Steam"));
+        Scene.Settle();
+        Assert.True(scene.Startup.Entries[0].IsEnabled);
+        Assert.Equal(["Steam starts with Windows again", "Steam no longer starts with Windows"], scene.Assistant.Journal.Select(entry => entry.Text));
+    }
+
+    [AvaloniaFact]
+    public void AUsefulProgramComesWithAWarning()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Programs);
+        scene.Shell.Programs.TabIndex = 1;
+        Scene.Settle();
+        var startup = scene.Shell.Programs.Startup!;
+        startup.ChangeCommand.Execute(Row(startup, "Microsoft OneDrive"));
+        Assert.Contains("no longer sync", scene.Shell.Dialog!.Warning, StringComparison.Ordinal);
+        scene.Shell.Dialog.CancelCommand.Execute(null);
+        Assert.False(Row(startup, "Windows Security notification icon").CanChange);
+    }
+
+    [AvaloniaFact]
+    public void ARefusalOfWindowsIsReported()
+    {
+        using var scene = new Scene();
+        scene.Startup.Accepts = false;
+        scene.GoTo(scene.Shell.Programs);
+        scene.Shell.Programs.TabIndex = 1;
+        Scene.Settle();
+        var startup = scene.Shell.Programs.Startup!;
+        startup.ChangeCommand.Execute(Row(startup, "Discord"));
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal("Windows refused", scene.Shell.Dialog!.Title);
+        Assert.Equal("On", Row(startup, "Discord").State);
+        Assert.False(scene.Assistant.HasJournal);
+    }
+
+    [AvaloniaFact]
+    public void ThePastIsToldWithoutAccusing()
+    {
+        using var scene = new Scene();
+        Assert.Contains("Using the most at that moment", Assert.Single(scene.Shell.Home.Slowdowns).Programs, StringComparison.Ordinal);
+        scene.Shell.Home.Show(SamplePc.Quiet);
+        Assert.Equal("Nothing to report for the past hour", scene.Shell.Home.PastText);
+        scene.Shell.Home.Show(SamplePc.JustOpened);
+        Assert.StartsWith("Nothing to report since", scene.Shell.Home.PastText, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public async Task TheDiagnosisIsShownThenCopiedWithoutPersonalData()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        scene.Shell.Home.Extras!.CopyDiagnosis.Execute(null);
+        Scene.Settle();
+        var dialog = scene.Shell.Dialog!;
+        Assert.Contains("Your PC may slow down: memory is almost full", dialog.Excerpt, StringComparison.Ordinal);
+        Assert.DoesNotContain("Camille", dialog.Excerpt, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(@"C:\", dialog.Excerpt, StringComparison.OrdinalIgnoreCase);
+        var copied = "";
+        await dialog.CopyAsync(text =>
+        {
+            copied = text;
+            return Task.CompletedTask;
+        });
+        Assert.Equal(dialog.Excerpt, copied);
+        Assert.Equal("Copied", dialog.CopyText);
+        Assert.Same(dialog, scene.Shell.Dialog);
+    }
+
+    [AvaloniaFact]
+    public void TheRecycleBinIsOnlyMeasuredAndOpened()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Disk);
+        Assert.Equal("Recycle Bin: 2.4\u00a0GB", scene.Shell.Disk.BinText);
+        scene.Shell.Disk.OpenBinCommand.Execute(null);
+        Assert.Equal(1, scene.Bin.Opened);
+        Assert.Empty(scene.Disk.Recycled);
+    }
+
+    private static StartupRow Row(StartupViewModel startup, string name) => startup.Rows.Single(row => row.Entry.Name == name);
+
+    private static void Click(Scene scene, Control control)
+    {
+        var point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), scene.Window)!.Value;
+        scene.Window.MouseDown(point, MouseButton.Left);
+        scene.Window.MouseUp(point, MouseButton.Left);
+        Scene.Settle();
+    }
+}

@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:ShintView.App.Controls"
              xmlns:t="using:ShintView.App.Theme"
+             xmlns:v="using:ShintView.App.Views"
              xmlns:vm="using:ShintView.App.ViewModels"
              x:Class="ShintView.App.Views.ProgramsView"
              x:DataType="vm:ProgramsViewModel">
@@ -31,10 +32,11 @@
     </Style>
   </UserControl.Styles>
   <Grid Margin="32,44,32,24" MaxWidth="1120" RowDefinitions="Auto,*">
-    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,20">
+    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,20">
       <TextBlock Classes="display" Text="{t:Tr programs.title}" />
       <TextBox Grid.Column="1"
                Width="280"
+               IsVisible="{Binding ShowsPrograms}"
                AutomationProperties.Name="{t:Tr programs.search}"
                PlaceholderText="{t:Tr programs.search}"
                Text="{Binding Search}">
@@ -46,128 +48,143 @@
                       Foreground="{DynamicResource InkSoft}" />
         </TextBox.InnerLeftContent>
       </TextBox>
+      <Border Grid.Row="1"
+              Grid.ColumnSpan="2"
+              Margin="0,8,0,0"
+              BorderBrush="{DynamicResource Line}"
+              BorderThickness="0,0,0,1"
+              IsVisible="{Binding HasStartup}">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Classes="small soft" IsVisible="{Binding ShowsPrograms}" Text="{t:Tr programs.sheet.open}" />
+          <ListBox Classes="tabs" AutomationProperties.Name="{t:Tr programs.tab.label}" SelectedIndex="{Binding TabIndex}">
+            <ListBoxItem Content="{t:Tr programs.tab.open}" />
+            <ListBoxItem Content="{t:Tr programs.tab.startup}" />
+          </ListBox>
+        </DockPanel>
+      </Border>
     </Grid>
 
-    <c:PageMessage Grid.Row="1"
-                   Title="{t:Tr programs.loading.title}"
-                   Text="{t:Tr programs.loading.text}"
-                   Icon="{StaticResource Icon.Programs}"
-                   IsVisible="{Binding IsLoading}" />
-    <c:PageMessage Grid.Row="1"
-                   Title="{Binding NothingFound}"
-                   Text="{t:Tr programs.empty.text}"
-                   Icon="{StaticResource Icon.Search}"
-                   IsVisible="{Binding IsEmpty}" />
-    <c:PageMessage Grid.Row="1"
-                   Title="{t:Tr programs.failed.title}"
-                   Text="{t:Tr programs.failed.text}"
-                   Icon="{StaticResource Icon.Watch}"
-                   IsVisible="{Binding IsFailed}" />
+    <v:StartupView Grid.Row="1" DataContext="{Binding Startup}" IsVisible="{Binding $parent[UserControl].((vm:ProgramsViewModel)DataContext).ShowsStartup}" />
 
-    <Border Grid.Row="1" Classes="card" ClipToBounds="True" IsVisible="{Binding IsReady}">
-      <Grid RowDefinitions="Auto,*">
-        <Grid Margin="20,4" ColumnDefinitions="*,104,104,104,136">
-          <Button Classes="sort"
-                  Classes.active="{Binding SortsByName}"
-                  Classes.descending="{Binding IsDescending}"
-                  HorizontalContentAlignment="Left"
-                  Command="{Binding SortByCommand}"
-                  CommandParameter="{x:Static vm:ProgramSort.Name}">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <TextBlock Text="{t:Tr column.program}" />
-              <c:LineIcon IsVisible="{Binding SortsByName}" />
-            </StackPanel>
-          </Button>
-          <Button Grid.Column="1"
-                  Classes="sort"
-                  Classes.active="{Binding SortsByProcessor}"
-                  Classes.descending="{Binding IsDescending}"
-                  Command="{Binding SortByCommand}"
-                  CommandParameter="{x:Static vm:ProgramSort.Processor}">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <c:LineIcon IsVisible="{Binding SortsByProcessor}" />
-              <TextBlock Text="{t:Tr column.processor}" />
-            </StackPanel>
-          </Button>
-          <Button Grid.Column="2"
-                  Classes="sort"
-                  Classes.active="{Binding SortsByMemory}"
-                  Classes.descending="{Binding IsDescending}"
-                  Command="{Binding SortByCommand}"
-                  CommandParameter="{x:Static vm:ProgramSort.Memory}">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <c:LineIcon IsVisible="{Binding SortsByMemory}" />
-              <TextBlock Text="{t:Tr column.memory}" />
-            </StackPanel>
-          </Button>
-          <Button Grid.Column="3"
-                  Classes="sort"
-                  Classes.active="{Binding SortsByDisk}"
-                  Classes.descending="{Binding IsDescending}"
-                  Command="{Binding SortByCommand}"
-                  CommandParameter="{x:Static vm:ProgramSort.Disk}">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <c:LineIcon IsVisible="{Binding SortsByDisk}" />
-              <TextBlock Text="{t:Tr column.disk}" />
-            </StackPanel>
-          </Button>
-        </Grid>
+    <Panel Grid.Row="1" IsVisible="{Binding ShowsPrograms}">
+      <c:PageMessage Title="{t:Tr programs.loading.title}"
+                     Text="{t:Tr programs.loading.text}"
+                     Icon="{StaticResource Icon.Programs}"
+                     IsVisible="{Binding IsLoading}" />
+      <c:PageMessage Title="{Binding NothingFound}"
+                     Text="{t:Tr programs.empty.text}"
+                     Icon="{StaticResource Icon.Search}"
+                     IsVisible="{Binding IsEmpty}" />
+      <c:PageMessage Title="{t:Tr programs.failed.title}"
+                     Text="{t:Tr programs.failed.text}"
+                     Icon="{StaticResource Icon.Watch}"
+                     IsVisible="{Binding IsFailed}" />
 
-        <ListBox Grid.Row="1" Classes="rows" AutomationProperties.Name="{t:Tr programs.title}" Name="List" ItemsSource="{Binding Slots}">
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:ProgramSlot">
-              <Grid DataContext="{Binding Content}" ColumnDefinitions="Auto,Auto,*,104,104,104,136">
-                <Panel Width="32" Margin="-8,0,4,0">
-                  <Button Classes="icon"
-                          AutomationProperties.Name="{t:Tr programs.expand}"
-                          Command="{Binding $parent[ListBox].((vm:ProgramsViewModel)DataContext).ToggleCommand}"
+      <Border Classes="card" ClipToBounds="True" IsVisible="{Binding IsReady}">
+        <Grid RowDefinitions="Auto,*">
+          <Grid Margin="20,4" ColumnDefinitions="*,104,104,104,136">
+            <Button Classes="sort"
+                    Classes.active="{Binding SortsByName}"
+                    Classes.descending="{Binding IsDescending}"
+                    HorizontalContentAlignment="Left"
+                    Command="{Binding SortByCommand}"
+                    CommandParameter="{x:Static vm:ProgramSort.Name}">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="{t:Tr column.program}" />
+                <c:LineIcon IsVisible="{Binding SortsByName}" />
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="1"
+                    Classes="sort"
+                    Classes.active="{Binding SortsByProcessor}"
+                    Classes.descending="{Binding IsDescending}"
+                    Command="{Binding SortByCommand}"
+                    CommandParameter="{x:Static vm:ProgramSort.Processor}">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <c:LineIcon IsVisible="{Binding SortsByProcessor}" />
+                <TextBlock Text="{t:Tr column.processor}" />
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="2"
+                    Classes="sort"
+                    Classes.active="{Binding SortsByMemory}"
+                    Classes.descending="{Binding IsDescending}"
+                    Command="{Binding SortByCommand}"
+                    CommandParameter="{x:Static vm:ProgramSort.Memory}">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <c:LineIcon IsVisible="{Binding SortsByMemory}" />
+                <TextBlock Text="{t:Tr column.memory}" />
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="3"
+                    Classes="sort"
+                    Classes.active="{Binding SortsByDisk}"
+                    Classes.descending="{Binding IsDescending}"
+                    Command="{Binding SortByCommand}"
+                    CommandParameter="{x:Static vm:ProgramSort.Disk}">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <c:LineIcon IsVisible="{Binding SortsByDisk}" />
+                <TextBlock Text="{t:Tr column.disk}" />
+              </StackPanel>
+            </Button>
+          </Grid>
+
+          <ListBox Grid.Row="1" Classes="rows" AutomationProperties.Name="{t:Tr programs.title}" Name="List" ItemsSource="{Binding Slots}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:ProgramSlot">
+                <Grid DataContext="{Binding Content}" ColumnDefinitions="Auto,Auto,*,104,104,104,136">
+                  <Panel Width="32" Margin="-8,0,4,0">
+                    <Button Classes="icon"
+                            AutomationProperties.Name="{t:Tr programs.expand}"
+                            Command="{Binding $parent[ListBox].((vm:ProgramsViewModel)DataContext).ToggleCommand}"
+                            CommandParameter="{Binding}"
+                            IsVisible="{Binding CanExpand}">
+                      <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Right}">
+                        <c:LineIcon.RenderTransform>
+                          <RotateTransform Angle="{Binding IsExpanded, Converter={x:Static t:Converters.QuarterTurn}}" />
+                        </c:LineIcon.RenderTransform>
+                      </c:LineIcon>
+                    </Button>
+                  </Panel>
+                  <Panel Grid.Column="1" Width="24">
+                    <c:ProgramPicture Initial="{Binding Initial}" Picture="{Binding Picture}" IsVisible="{Binding IsGroup}" />
+                  </Panel>
+                  <Grid Grid.Column="2" Margin="12,0" HorizontalAlignment="Left" ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="trim" Text="{Binding Name}" />
+                    <TextBlock Grid.Column="1" Classes="small soft" Margin="8,0,0,0" Text="{Binding Count}" />
+                  </Grid>
+                  <TextBlock Grid.Column="3" Classes="number" Text="{Binding Processor}" />
+                  <TextBlock Grid.Column="4" Classes="number" Text="{Binding Memory}" />
+                  <TextBlock Grid.Column="5" Classes="number" Text="{Binding Disk}" />
+                  <Button Grid.Column="6"
+                          Classes="small"
+                          HorizontalAlignment="Right"
+                          AutomationProperties.Name="{Binding CloseLabel}"
+                          Command="{Binding $parent[ListBox].((vm:ProgramsViewModel)DataContext).CloseCommand}"
                           CommandParameter="{Binding}"
-                          IsVisible="{Binding CanExpand}">
-                    <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Right}">
-                      <c:LineIcon.RenderTransform>
-                        <RotateTransform Angle="{Binding IsExpanded, Converter={x:Static t:Converters.QuarterTurn}}" />
-                      </c:LineIcon.RenderTransform>
-                    </c:LineIcon>
+                          Content="{t:Tr programs.close}"
+                          IsVisible="{Binding CanClose}" />
+                  <TextBlock Grid.Column="6" Classes="soft number" Text="{t:Tr programs.closing}" IsVisible="{Binding IsClosing}" />
+                  <Button Grid.Column="6"
+                          Classes="small quiet"
+                          HorizontalAlignment="Right"
+                          IsVisible="{Binding IsLocked}">
+                    <Button.Flyout>
+                      <Flyout Placement="BottomEdgeAlignedRight">
+                        <TextBlock Classes="body" Text="{Binding LockReason}" />
+                      </Flyout>
+                    </Button.Flyout>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <c:LineIcon Width="14" Height="14" Data="{StaticResource Icon.Lock}" Foreground="{DynamicResource InkSoft}" />
+                      <TextBlock Classes="soft" Text="{t:Tr programs.locked}" />
+                    </StackPanel>
                   </Button>
-                </Panel>
-                <Panel Grid.Column="1" Width="24">
-                  <c:ProgramPicture Initial="{Binding Initial}" Picture="{Binding Picture}" IsVisible="{Binding IsGroup}" />
-                </Panel>
-                <Grid Grid.Column="2" Margin="12,0" HorizontalAlignment="Left" ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="trim" Text="{Binding Name}" />
-                  <TextBlock Grid.Column="1" Classes="small soft" Margin="8,0,0,0" Text="{Binding Count}" />
                 </Grid>
-                <TextBlock Grid.Column="3" Classes="number" Text="{Binding Processor}" />
-                <TextBlock Grid.Column="4" Classes="number" Text="{Binding Memory}" />
-                <TextBlock Grid.Column="5" Classes="number" Text="{Binding Disk}" />
-                <Button Grid.Column="6"
-                        Classes="small"
-                        HorizontalAlignment="Right"
-                        AutomationProperties.Name="{Binding CloseLabel}"
-                        Command="{Binding $parent[ListBox].((vm:ProgramsViewModel)DataContext).CloseCommand}"
-                        CommandParameter="{Binding}"
-                        Content="{t:Tr programs.close}"
-                        IsVisible="{Binding CanClose}" />
-                <TextBlock Grid.Column="6" Classes="soft number" Text="{t:Tr programs.closing}" IsVisible="{Binding IsClosing}" />
-                <Button Grid.Column="6"
-                        Classes="small quiet"
-                        HorizontalAlignment="Right"
-                        IsVisible="{Binding IsLocked}">
-                  <Button.Flyout>
-                    <Flyout Placement="BottomEdgeAlignedRight">
-                      <TextBlock Classes="body" Text="{Binding LockReason}" />
-                    </Flyout>
-                  </Button.Flyout>
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <c:LineIcon Width="14" Height="14" Data="{StaticResource Icon.Lock}" Foreground="{DynamicResource InkSoft}" />
-                    <TextBlock Classes="soft" Text="{t:Tr programs.locked}" />
-                  </StackPanel>
-                </Button>
-              </Grid>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-      </Grid>
-    </Border>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Border>
+    </Panel>
   </Grid>
 </UserControl>

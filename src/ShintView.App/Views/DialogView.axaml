@@ -1,10 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
              xmlns:vm="using:ShintView.App.ViewModels"
              x:Class="ShintView.App.Views.DialogView"
              x:DataType="vm:DialogViewModel"
              AutomationProperties.Name="{Binding Title}">
-  <Border Classes="card" Width="480" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+  <Border Classes="card" Width="{Binding Width}" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
     <StackPanel Spacing="16">
       <TextBlock Classes="title" Text="{Binding Title}" TextWrapping="Wrap" />
       <ItemsControl ItemsSource="{Binding Facts}" IsVisible="{Binding HasFacts}">
@@ -18,9 +20,54 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
       <TextBlock Classes="body" Text="{Binding Text}" />
+      <DockPanel HorizontalSpacing="8" IsVisible="{Binding HasWarning}">
+        <c:StateIcon Width="16" Height="16" Margin="0,2,0,0" VerticalAlignment="Top" Level="Watch" />
+        <TextBlock Classes="body" Text="{Binding Warning}" />
+      </DockPanel>
+      <StackPanel IsVisible="{Binding HasChoices}" Spacing="12">
+        <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1">
+          <ScrollViewer MaxHeight="264">
+            <ItemsControl ItemsSource="{Binding Choices}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DialogChoice">
+                  <CheckBox MinHeight="52" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding}" IsChecked="{Binding IsChecked}">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Classes="trim" Text="{Binding Name}" />
+                        <TextBlock Classes="small soft trim" Text="{Binding Location}" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Margin="12,0" Text="{Binding SizeText}" />
+                    </Grid>
+                  </CheckBox>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Border>
+        <TextBlock Classes="strong" AutomationProperties.LiveSetting="Polite" Text="{Binding ChoiceTotal}" />
+      </StackPanel>
+      <Border Padding="12" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" IsVisible="{Binding HasExcerpt}">
+        <ScrollViewer MaxHeight="320">
+          <SelectableTextBlock LineHeight="20" Text="{Binding Excerpt}" TextWrapping="Wrap" />
+        </ScrollViewer>
+      </Border>
+      <DockPanel HorizontalSpacing="8" IsVisible="{Binding IsFromAssistant}">
+        <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Shield}" Foreground="{DynamicResource InkSoft}" />
+        <TextBlock Classes="small soft" Text="{t:Tr confirm.origin}" TextWrapping="Wrap" />
+      </DockPanel>
+      <DockPanel HorizontalSpacing="8" IsVisible="{Binding IsExpired}">
+        <c:StateIcon Width="16" Height="16" Margin="0,2,0,0" VerticalAlignment="Top" Level="Watch" />
+        <TextBlock Classes="body" AutomationProperties.LiveSetting="Assertive" Text="{t:Tr confirm.expired}" />
+      </DockPanel>
       <StackPanel Margin="0,8,0,0" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
         <Button Name="CancelButton" Command="{Binding CancelCommand}" Content="{Binding CancelText}" IsCancel="True" IsVisible="{Binding HasCancel}" />
-        <Button Name="ConfirmButton" Classes="primary" Command="{Binding ConfirmCommand}" Content="{Binding ConfirmText}" IsCancel="{Binding !HasCancel}" />
+        <Button Name="ConfirmButton"
+                Classes="primary"
+                Command="{Binding ConfirmCommand}"
+                Content="{Binding ConfirmText}"
+                IsCancel="{Binding !HasCancel}"
+                IsVisible="{Binding ShowsConfirm}" />
+        <Button Name="CopyButton" Classes="primary" Content="{Binding CopyText}" IsVisible="{Binding HasExcerpt}" />
       </StackPanel>
     </StackPanel>
   </Border>
