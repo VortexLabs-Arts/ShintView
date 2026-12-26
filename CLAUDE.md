@@ -2,7 +2,7 @@
 
 Application Windows (C#, .NET 10, Avalonia 12) qui explique en 10 secondes pourquoi un PC rame ou est plein. Public débutant. Le propriétaire ne code pas : lui parler en français simple, avec des captures.
 
-Référence : `docs/CAHIER_DES_CHARGES.md`. Suivi : `docs/PLAN.md` (bêta 1), `docs/PLAN_BETA_2.md` (bêta 2).
+Référence : `docs/CAHIER_DES_CHARGES.md`. Suivi : `docs/PLAN.md` (bêta 1), `docs/PLAN_BETA_2.md` (bêta 2), `docs/PLAN_BETA_3.md` (bêta 3).
 
 ## Commandes
 
@@ -32,10 +32,12 @@ tools/test-windows.ps1 <filtre>         # Windows : tests, échoue si un résult
 
 ## Règles de travail
 
-- Bêta 1 : branche `beta-1`, terminée. Bêta 2 : branche `beta-2`, partie de `beta-1`, une seule PR en brouillon. Ne jamais fusionner ni lancer la publication.
+- Bêta 1 : branche `beta-1`, terminée. Bêta 2 : branche `beta-2`, terminée. Bêta 3 : branche `beta-3`, partie de `beta-2`, une seule PR en brouillon vers `beta-2`. Ne jamais fusionner ni lancer la publication.
 - `gh pr` et `gh issue` sont refusés dans le cloud : utiliser `gh api`.
 - Ne jamais dire qu'une chose marche sous Windows sans exécution GitHub Actions qui le prouve.
 - Ne jamais affaiblir un test pour qu'il passe.
+- L'IA est locale et facultative. Elle choisit dans une liste fermée de fonctions et ne contourne jamais une protection : les refus et les confirmations sont dans le code, jamais dans sa consigne.
+- « modèle », « serveur », « port » : seulement dans « Avancé ».
 - Versions figées dans `Directory.Packages.props`. xUnit reste en 3.2.x : Avalonia.Headless.XUnit 12 refuse la version 4.
 - `Avalonia.Controls.TreeDataGrid` est sous licence commerciale : ne pas l'utiliser.
 - Pas de commentaire dans le code sauf s'il évite une vraie erreur. Pas de code mort. Avertissements = erreurs.
