@@ -19,7 +19,7 @@ jobs:
         part:
           - { id: widget, name: Widget pendant 30 minutes, filter: "DisplayName~ready-made" }
           - { id: atelier, name: "Widget de l'atelier pendant 30 minutes", filter: "DisplayName~created" }
-          - { id: ouverture, name: "Ouverture, un million de fichiers", filter: "FullyQualifiedName~TheWindowOpensQuickly|FullyQualifiedName~AMillionFilesAreRead" }
+          - { id: ouverture, name: "Ouverture, un million de fichiers", filter: "FullyQualifiedName~TheWindowOpens|FullyQualifiedName~AMillionFilesAreRead" }
     runs-on: windows-latest
     timeout-minutes: 75
     steps:
@@ -32,6 +32,12 @@ jobs:
       - run: |
           tools/build.ps1
           "SHINTVIEW_APP=${{ github.workspace }}/artifacts/ShintView/ShintView.exe" >> $env:GITHUB_ENV
+      - if: matrix.part.id == 'ouverture' && github.ref_name == 'beta-2'
+        run: |
+          git fetch --depth 1 origin beta-1
+          git worktree add ../previous FETCH_HEAD
+          ../previous/tools/build.ps1
+          "SHINTVIEW_PREVIOUS_APP=$(Resolve-Path ../previous/artifacts/ShintView/ShintView.exe)" >> $env:GITHUB_ENV
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - run: tools/test-windows.ps1 "${{ matrix.part.filter }}" -LongestTest 45m
         env:

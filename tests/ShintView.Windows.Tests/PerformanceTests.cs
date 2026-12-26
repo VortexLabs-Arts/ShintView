@@ -96,7 +96,31 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         }
 
         output.WriteLine($"First opening: {times[0]} ms. Next ones: {string.Join(", ", times[1..])} ms.");
-        Assert.InRange(times[1..].Order().ElementAt(2), 0, 2000);
+        Assert.InRange(Middle(times[1..]), 0, 2000);
+    }
+
+    [Fact]
+    public void TheWindowOpensAsQuicklyAsInThePreviousVersion()
+    {
+        var previous = Environment.GetEnvironmentVariable("SHINTVIEW_PREVIOUS_APP");
+        Assert.SkipUnless(File.Exists(previous), "The previous version was not built.");
+        var (old, current) = (new List<long>(), new List<long>());
+        for (var turn = 0; turn < 10; turn++)
+        {
+            foreach (var (path, times) in new[] { (previous, old), (Places.App, current) })
+            {
+                Assert.True(new SettingsFile(Path.Combine(Places.Settings, "settings.json")).Save(Ready));
+                using var app = new RunningApp(Process.Start(path));
+                app.Find("What uses your PC the most");
+                times.Add(app.Watch.ElapsedMilliseconds);
+                app.Quit();
+            }
+        }
+
+        output.WriteLine($"Previous version: {string.Join(", ", old)} ms. This one: {string.Join(", ", current)} ms.");
+        var (before, now) = (Middle(old), Middle(current));
+        output.WriteLine($"Middle values: {before} ms before, {now} ms now");
+        Assert.InRange(now, 0, before * 1.15);
     }
 
     [Fact]
@@ -136,4 +160,6 @@ public sealed class PerformanceTests(ITestOutputHelper output)
             Directory.Delete(memory, recursive: true);
         }
     }
+
+    private static long Middle(List<long> times) => times.Order().ElementAt(times.Count / 2);
 }
