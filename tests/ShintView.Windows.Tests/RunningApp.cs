@@ -124,10 +124,10 @@ public sealed partial class RunningApp : IDisposable
 
     public void SkipWelcome()
     {
-        for (var step = 0; step < 3; step++)
-        {
-            Click("Skip", ControlType.Button);
-        }
+        Click("Skip", ControlType.Button);
+        Click("Skip", ControlType.Button);
+        Click("No, never connect to the internet", ControlType.RadioButton);
+        Click("Finish", ControlType.Button);
 
         Find("Home");
     }

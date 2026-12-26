@@ -81,7 +81,11 @@
 
     <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto">
       <Button Classes="quiet" Command="{Binding BackCommand}" Content="{t:Tr welcome.back}" IsVisible="{Binding CanGoBack}" />
-      <Button Grid.Column="2" Classes="quiet" Command="{Binding SkipCommand}" Content="{t:Tr welcome.skip}" />
+      <Button Grid.Column="2"
+              Classes="quiet"
+              Command="{Binding NextCommand}"
+              Content="{t:Tr welcome.skip}"
+              IsVisible="{Binding !IsUpdateStep}" />
       <Button Grid.Column="3"
               Classes="primary"
               Margin="8,0,0,0"

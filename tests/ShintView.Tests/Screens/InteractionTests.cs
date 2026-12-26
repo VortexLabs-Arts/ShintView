@@ -58,7 +58,7 @@ public sealed class InteractionTests
     }
 
     [AvaloniaFact]
-    public void TheFirstLaunchKeepsTheChoicesAndSkipKeepsNothing()
+    public void TheFirstLaunchKeepsTheChoices()
     {
         using var chosen = new Scene(isFirstLaunch: true);
         var welcome = chosen.Shell.Welcome!;
@@ -72,14 +72,30 @@ public sealed class InteractionTests
         Assert.True(chosen.Shell.Preferences.LooksForUpdates);
 
         using var skipped = new Scene(isFirstLaunch: true);
-        for (var step = 0; step < 3; step++)
-        {
-            skipped.Shell.Welcome!.SkipCommand.Execute(null);
-        }
-
-        Assert.Null(skipped.Shell.Welcome);
-        Assert.False(skipped.Shell.Preferences.LooksForUpdates);
+        var before = skipped.Shell.Preferences.Widget;
+        Click(skipped, Skip());
+        Click(skipped, Skip());
+        Assert.Equal(before, skipped.Shell.Preferences.Widget);
         Assert.False(skipped.Shell.Preferences.StartsWithWindows);
+        Assert.False(skipped.Shell.Preferences.LooksForUpdates);
+        Assert.False(Skip().IsEffectivelyVisible);
+
+        Button Skip() => skipped.Window.GetVisualDescendants().OfType<Button>().Single(button => button.Content is "Skip");
+    }
+
+    [AvaloniaFact]
+    public void SkippingAStepKeepsWhatWasJustChosen()
+    {
+        using var scene = new Scene(isFirstLaunch: true);
+        var welcome = scene.Shell.Welcome!;
+        welcome.NextCommand.Execute(null);
+        Scene.Settle();
+        welcome.SelectedModel = welcome.Models[2];
+        welcome.StartsWithWindows = true;
+        Click(scene, scene.Window.GetVisualDescendants().OfType<Button>().Single(button => button.Content is "Skip"));
+        Assert.True(welcome.IsUpdateStep);
+        Assert.Equal(WidgetModel.Complete, scene.Shell.Preferences.Widget.Model);
+        Assert.True(scene.Shell.Preferences.StartsWithWindows);
     }
 
     [AvaloniaFact]
