@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.Versioning;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
+using FlaUI.UIA3;
 using ShintView.Core.Alerts;
 using ShintView.Core.Assistant;
 using ShintView.Core.Services;
@@ -45,6 +46,7 @@ public sealed class RealAssistantTests(ITestOutputHelper output)
         Assert.Equal(AiProblem.None, model.Problem);
         output.WriteLine($"Installed after {watch.Elapsed.TotalSeconds:0} s: {model.Size:N0} bytes, {model.MemoryNeeded:N0} announced in memory");
 
+        MinimizeTheWindowOfOllama();
         CutTheInternetOf(Engine);
         CutTheInternetOf(Places.App);
         using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, Language = "fr", Quiet = Quiet.Always });
@@ -93,6 +95,14 @@ public sealed class RealAssistantTests(ITestOutputHelper output)
     }
 
     private static SoftwareState StateOf(AiSearch search) => search.Software.Single(found => found.Software == AiSoftware.Ollama).State;
+
+    private static void MinimizeTheWindowOfOllama()
+    {
+        using var automation = new UIA3Automation();
+        RunningApp.WaitFor("the window of Ollama", () => automation.GetDesktop()
+            .FindFirstChild(condition => condition.ByName("Ollama").And(condition.ByControlType(ControlType.Window))))
+            .Patterns.Window.Pattern.SetWindowVisualState(WindowVisualState.Minimized);
+    }
 
     private static void CutTheInternetOf(string program) => PowerShell.Run(
         $"New-NetFirewallRule -DisplayName 'ShintView test {Path.GetFileName(program)}' -Direction Outbound -Program '{program}' -Action Block | Out-Null");
