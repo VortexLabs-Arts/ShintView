@@ -168,7 +168,7 @@ public sealed partial class HomeViewModel : PageViewModel
         PastText = watched >= TimeSpan.FromMinutes(59)
             ? Text["past.nothing.hour"]
             : Text.Format("past.nothing.since", ("time", Format.Hour(past.WatchedSince)));
-        Slowdowns =
+        SlowdownRow[] rows =
         [
             .. past.Slowdowns.OrderByDescending(slowdown => slowdown.Start).Take(ShownSlowdowns).Select(slowdown => new SlowdownRow(
                 slowdown.Level,
@@ -188,6 +188,10 @@ public sealed partial class HomeViewModel : PageViewModel
                     ? Text.Format("past.programs", ("programs", string.Join(", ", slowdown.Programs)))
                     : Text["past.programs.unknown"])),
         ];
+        if (!rows.SequenceEqual(Slowdowns))
+        {
+            Slowdowns = rows;
+        }
     }
 
     partial void OnAreDetailsShownChanged(bool value) => ShowHistory();

@@ -17,6 +17,7 @@ public sealed class PcWatcher(IPcMeter meter, ShellViewModel shell, WidgetViewMo
     private readonly RuleEngine _rules = new();
     private readonly AlertCenter _alerts = new();
     private readonly MeasureHistory _history = new();
+    private readonly SlowdownRecorder _slowdowns = new();
     private readonly CancellationTokenSource _stopping = new();
     private IReadOnlyList<ProgramUsage> _programs = [];
     private int _secondsWithoutPrograms = SecondsBetweenProgramsInBackground;
@@ -59,7 +60,7 @@ public sealed class PcWatcher(IPcMeter meter, ShellViewModel shell, WidgetViewMo
             var programs = meter.ReadPrograms();
             if (_isWindowOpen)
             {
-                shell.Pictures.Prepare(programs);
+                shell.Pictures.Prepare(programs.Select(program => program.Id));
             }
 
             return (snapshot, programs);
@@ -105,6 +106,7 @@ public sealed class PcWatcher(IPcMeter meter, ShellViewModel shell, WidgetViewMo
         _programs = programs ?? _programs;
         _history.Add(snapshot);
         _verdict = _rules.Judge(snapshot, _programs, shell.Preferences.Thresholds);
+        _slowdowns.Add(snapshot.Time, _verdict, _programs);
         Judged?.Invoke(snapshot, _verdict);
         if (_alerts.Check(_verdict, snapshot.Time, shell.Preferences.IsQuietNow()) is { } alert)
         {
@@ -134,6 +136,7 @@ public sealed class PcWatcher(IPcMeter meter, ShellViewModel shell, WidgetViewMo
         if (_history.Count > 0)
         {
             shell.Home.Show(_history[^1], _verdict, _programs, _history);
+            shell.Home.Show(_slowdowns.Past);
             shell.Programs.Show(_programs);
         }
     }
