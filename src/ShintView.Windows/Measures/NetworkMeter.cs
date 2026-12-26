@@ -11,7 +11,7 @@ internal sealed class NetworkMeter
     private const byte RealCard = 1;
     private const byte Filter = 2;
 
-    private Dictionary<ulong, (ulong Received, ulong Sent)>? _before;
+    private Dictionary<ulong, CardCount>? _before;
     private long _moment;
 
     public unsafe (double? Received, double? Sent) Read()
@@ -22,14 +22,15 @@ internal sealed class NetworkMeter
             return (null, null);
         }
 
-        var now = new Dictionary<ulong, (ulong Received, ulong Sent)>();
+        var now = new Dictionary<ulong, CardCount>();
         var moment = Stopwatch.GetTimestamp();
         foreach (ref readonly var card in table->Table.AsSpan((int)table->NumEntries))
         {
             // A VPN or a virtual switch passes through a real card: only real cards are counted, once.
             if ((card.InterfaceAndOperStatusFlags._bitfield & (RealCard | Filter)) == RealCard)
             {
-                now[card.InterfaceLuid.Value] = (card.InOctets, card.OutOctets);
+                var address = card.PhysicalAddress.AsReadOnlySpan()[..(int)Math.Min(card.PhysicalAddressLength, (uint)card.PhysicalAddress.Length)];
+                now[card.InterfaceLuid.Value] = new CardCount(Convert.ToHexString(address), card.InOctets, card.OutOctets);
             }
         }
 
@@ -40,18 +41,17 @@ internal sealed class NetworkMeter
     }
 
     private static (double? Received, double? Sent) Compare(
-        Dictionary<ulong, (ulong Received, ulong Sent)> before, Dictionary<ulong, (ulong Received, ulong Sent)> now, TimeSpan time)
+        Dictionary<ulong, CardCount> before, Dictionary<ulong, CardCount> now, TimeSpan time)
     {
-        var (received, sent) = (0.0, 0.0);
-        foreach (var (card, count) in now)
-        {
-            if (before.TryGetValue(card, out var old) && count.Received >= old.Received && count.Sent >= old.Sent)
-            {
-                received += count.Received - old.Received;
-                sent += count.Sent - old.Sent;
-            }
-        }
-
-        return (received / time.TotalSeconds, sent / time.TotalSeconds);
+        // Windows can show the same card twice, with the same address: its traffic is counted once.
+        var cards = now.Where(card => before.TryGetValue(card.Key, out var old) && card.Value.Received >= old.Received && card.Value.Sent >= old.Sent)
+            .Select(card => (card.Value.Address, Received: card.Value.Received - before[card.Key].Received, Sent: card.Value.Sent - before[card.Key].Sent))
+            .GroupBy(card => card.Address)
+            .ToArray();
+        return (
+            cards.Sum(card => (double)card.Max(one => one.Received)) / time.TotalSeconds,
+            cards.Sum(card => (double)card.Max(one => one.Sent)) / time.TotalSeconds);
     }
+
+    private readonly record struct CardCount(string Address, ulong Received, ulong Sent);
 }

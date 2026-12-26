@@ -46,11 +46,15 @@ internal static class GraphicsCards
             adapter.CheckInterfaceSupport(typeof(IDXGIDevice).GUID, out var version);
             return $"{(version >> 48) & 0xFFFF}.{(version >> 32) & 0xFFFF}.{(version >> 16) & 0xFFFF}.{version & 0xFFFF}";
         }
-        catch (COMException)
+        catch (Exception error) when (IsRefusal(error))
         {
             return null;
         }
     }
+
+    // Windows refuses with a code that .NET turns into several kinds of exceptions.
+    private static bool IsRefusal(Exception error) =>
+        error is COMException or ArgumentException or InvalidCastException or NotImplementedException or NotSupportedException;
 
     // Windows says since version 2004 whether a graphics card is part of the processor.
     private sealed class KindReader(IDXCoreAdapterFactory factory)
@@ -87,7 +91,7 @@ internal static class GraphicsCards
                 adapter.GetProperty(DXCoreAdapterProperty.IsIntegrated, isIntegrated);
                 return isIntegrated[0] != 0;
             }
-            catch (COMException)
+            catch (Exception error) when (IsRefusal(error))
             {
                 return null;
             }
