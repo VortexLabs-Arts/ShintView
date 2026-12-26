@@ -24,7 +24,7 @@ public static class ScanMemory
             var entries = new List<Entry>();
             Visit(tree, DiskTree.Root, 0, (_, key, size) => entries.Add(new Entry(key, size)));
             file.Write(Format);
-            file.Write(now.Ticks);
+            file.Write(now.ToUniversalTime().Ticks);
             file.Write(entries.Count);
             file.Write(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(entries)));
         }

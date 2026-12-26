@@ -45,6 +45,7 @@ jobs:
       - run: dotnet test tests/ShintView.Tests --no-build --filter "${{ matrix.part.filter }}"
         env:
           SHINTVIEW_CAPTURES: captures
+          TZ: Europe/Paris
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: matrix.part.id == 'ecrans'
         with:
