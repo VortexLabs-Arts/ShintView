@@ -15,6 +15,20 @@ Référence : [cahier des charges, partie 13](CAHIER_DES_CHARGES.md). Une tâche
 
 L'application Windows n'affiche pas encore ces écrans : ses vraies fonctions arrivent à l'étape 2. Les captures et la démonstration utilisent les vrais écrans avec de fausses données.
 
+### Défauts trouvés en regardant les écrans comme un débutant pressé, puis corrigés
+
+| Défaut | Correction |
+|---|---|
+| L'IA ne répond pas : il fallait retaper sa question | Bouton « Réessayer » |
+| « Aucune IA sur votre PC » alors qu'Ollama était seulement fermé | « Votre logiciel d'IA est fermé », avec le bouton pour l'ouvrir |
+| « Installez Ollama » restait affiché alors qu'il était installé | Le conseil suit l'état réel |
+| Avec six IA, « Connecter » était caché en bas de la liste | Le bouton reste visible sous la liste |
+| Demande de plus d'une minute : deux boutons, dont un mort | Un seul bouton, « Fermer » |
+| Rien ne bougeait pendant que l'IA cherche | Icône animée, et « Arrêter » |
+| « Local a le plus grossi » ne voulait rien dire | « Le dossier Local a le plus grossi » |
+| Changer de langue laissait la page ouverte à moitié dans l'ancienne langue (défaut présent depuis la bêta 1) | Toute la page change, vérifié sur les sept pages |
+| Démo : la lettre « é » d'un clavier à l'écran disparaissait | Corrigé dans la démo |
+
 ## Étape 2 : fonctions
 
 | N° | Tâche | Preuve attendue |
