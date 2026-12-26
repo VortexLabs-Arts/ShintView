@@ -242,6 +242,8 @@
   "uninstall.text": "Le désinstallateur officiel de ce programme va s'ouvrir. Suivez ses étapes. ShintView ne supprime rien lui-même.",
   "uninstall.failed.title": "Le désinstallateur ne s'est pas ouvert",
   "uninstall.failed.text": "Essayez depuis les Paramètres de Windows, dans Applications installées.",
+  "uninstall.open.title": "Le désinstallateur est déjà ouvert",
+  "uninstall.open.text": "Terminez dans sa fenêtre, ou fermez-la, puis réessayez.",
   "recycle.erased.title": "Windows a effacé cet élément",
   "recycle.erased.text": "Il n'a pas pu aller à la Corbeille, et Windows l'a effacé sans demander. Cela ne devrait jamais arriver : merci de le signaler.",
   "recycle.moving": "Vérification, puis mise à la Corbeille…",

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -16,6 +17,8 @@ public static class InstalledPrograms
     private const string Key = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
     private const int Refused = 1223;
     private static readonly string[] Extensions = [".exe", ".cmd", ".bat"];
+
+    private static readonly ConcurrentDictionary<string, Process> Uninstallers = new();
 
     private static readonly (string Name, RegistryHive Hive, RegistryView View)[] Places =
     [
@@ -56,9 +59,24 @@ public static class InstalledPrograms
             return UninstallResult.Failed;
         }
 
+        if (Uninstallers.TryRemove(id, out var last))
+        {
+            if (IsOpen(last))
+            {
+                Uninstallers[id] = last;
+                return UninstallResult.AlreadyOpen;
+            }
+
+            last.Dispose();
+        }
+
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(file, arguments) { UseShellExecute = true });
+            if (Process.Start(new ProcessStartInfo(file, arguments) { UseShellExecute = true }) is { } process)
+            {
+                Uninstallers[id] = process;
+            }
+
             return UninstallResult.Opened;
         }
         catch (Win32Exception error)
@@ -96,6 +114,10 @@ public static class InstalledPrograms
         int NextProgram(int start) => Extensions.Select(extension => command.IndexOf(extension, start, StringComparison.OrdinalIgnoreCase))
             .Where(place => place >= 0).DefaultIfEmpty(-1).Min();
     }
+
+    // Many uninstallers start another program, then close. Keeping the first one open here also keeps its number from being reused.
+    private static bool IsOpen(Process uninstaller) =>
+        !uninstaller.HasExited || ProcessList.Read().Any(process => process.ParentId == uninstaller.Id);
 
     private static FoundItem Describe(DiskTree tree, Program program, bool isAlone)
     {

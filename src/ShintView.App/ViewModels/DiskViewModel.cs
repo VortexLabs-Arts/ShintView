@@ -602,9 +602,36 @@ public sealed partial class DiskViewModel : PageViewModel
     {
         var dialog = new DialogViewModel(
             Text.Format("uninstall.title", ("name", row.Name)), Text["uninstall.text"], Text["disk.uninstall"], Text["dialog.cancel"]);
-        if (await _ask(dialog) && await _actions.UninstallAsync(row.Item.ApplicationId ?? "") == UninstallResult.Failed)
+        if (!await _ask(dialog))
         {
-            await _ask(new DialogViewModel(Text["uninstall.failed.title"], Text["uninstall.failed.text"], Text["dialog.understood"]));
+            return;
+        }
+
+        DialogViewModel? problem = await _actions.UninstallAsync(row.Item.ApplicationId ?? "") switch
+        {
+            UninstallResult.AlreadyOpen => new(Text["uninstall.open.title"], Text["uninstall.open.text"], Text["dialog.understood"]),
+            UninstallResult.Failed => new(Text["uninstall.failed.title"], Text["uninstall.failed.text"], Text["dialog.understood"]),
+            _ => null,
+        };
+        if (problem is not null)
+        {
+            await _ask(problem);
+        }
+    }
+
+    public async Task ForgetUninstalledAsync()
+    {
+        if (Filter != DiskFilter.Applications || !HasFound)
+        {
+            return;
+        }
+
+        var installed = await _actions.FindInstalledAsync();
+        var left = _found.Items.Where(item => item.ApplicationId is not { } id || installed.Contains(id)).ToArray();
+        if (left.Length < _found.Items.Count)
+        {
+            _found = _found with { Items = left };
+            RefreshFound();
         }
     }
 

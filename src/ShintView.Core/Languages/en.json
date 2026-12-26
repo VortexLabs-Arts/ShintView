@@ -242,6 +242,8 @@
   "uninstall.text": "This program's official uninstaller will open. Follow its steps. ShintView removes nothing itself.",
   "uninstall.failed.title": "The uninstaller did not open",
   "uninstall.failed.text": "Try from Windows Settings, in Installed apps.",
+  "uninstall.open.title": "The uninstaller is already open",
+  "uninstall.open.text": "Finish in its window, or close it, then try again.",
   "recycle.erased.title": "Windows erased this item",
   "recycle.erased.text": "It could not go to the Recycle Bin, and Windows erased it without asking. This should never happen: please report it.",
   "recycle.moving": "Checking, then moving to the Recycle Bin…",
