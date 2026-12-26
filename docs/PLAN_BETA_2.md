@@ -17,8 +17,6 @@ Référence : [cahier des charges, partie 12](CAHIER_DES_CHARGES.md). Une tâche
 
 **Validée, avec 4 corrections faites avant l'étape 2 :** barre épaisse lisible, courbes plus hautes, « Sans fond », aperçus de style sans texte (`PieceTests`, `WorkshopTests`, captures `07-barre-epaisse-*`, `07-sans-fond-*`, `09-modele-*`, `09-modifier-*`).
 
-À la fin de l'étape 1, l'écran Composants n'affiche que « Non disponible » dans la vraie application : la lecture du matériel vient à l'étape 2. Les pièces « Réseau » aussi : la mesure de la vitesse n'est pas encore branchée.
-
 ## Étape 2 : fonctions
 
 | N° | Tâche | Preuve attendue |
@@ -33,6 +31,21 @@ Référence : [cahier des charges, partie 12](CAHIER_DES_CHARGES.md). Une tâche
 | 8 | Performance d'un widget créé | Moins de 1 % du processeur et 150 Mo pendant 30 minutes |
 | 9 | Relecture par un sous-agent neuf, corrections, CI complète, captures Windows regardées | Remarques et réponses dans la PR |
 
+**Tâches 1 à 7 faites, 8 et 9 en cours.** Relevé sur la machine Windows de GitHub :
+
+| Mesure | Résultat |
+|---|---|
+| Aperçu comparé au bureau, 8 modèles et tous les styles | 0,000 % de points différents à 100, 125, 150 et 175 % |
+| Même comparaison à 200 % | 0,000 %, mais simulée : l'écran de cette machine s'arrête à 175 % |
+| Vitesse reçue pendant un téléchargement | 1,85 Mo/s dans ShintView, 1,86 Mo/s dans Windows |
+| Widget créé dans l'atelier, 30 minutes | mesure en cours |
+
+Pas prouvé, à essayer sur de vrais PC :
+
+- Le vrai zoom à 200 %.
+- Une vraie carte graphique, intégrée ou dédiée : la machine de GitHub n'en a pas, l'écran affiche « Non disponible ».
+- Une batterie, plusieurs écrans, un portable : testés seulement avec des exemples inventés.
+
 ## Choix faits
 
 - Les températures auront leur place à droite de chaque fiche, à côté de « Détails ». Rien n'y est affiché aujourd'hui.
@@ -44,3 +57,6 @@ Référence : [cahier des charges, partie 12](CAHIER_DES_CHARGES.md). Une tâche
 - Une couleur d'état est toujours accompagnée de son icône, même sur une barre seule.
 - Style choisi dans « Modifier » : son nom est aussi écrit à côté de « Style », car une tablette n'a pas de survol.
 - Un modèle exporté est un fichier `.shintwidget`, lisible comme du texte.
+- La mémoire soudée d'un portable n'affiche ni barrettes ni emplacements.
+- Les disques virtuels ne sont pas affichés dans Composants.
+- Les images d'un modèle importé sont réduites à 512 × 512 points au plus.
