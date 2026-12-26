@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Runtime.Versioning;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
+using FlaUI.Core.WindowsAPI;
 using FlaUI.UIA3;
 using ShintView.Core.Alerts;
 using ShintView.Core.Assistant;
@@ -46,7 +48,7 @@ public sealed class RealAssistantTests(ITestOutputHelper output)
         Assert.Equal(AiProblem.None, model.Problem);
         output.WriteLine($"Installed after {watch.Elapsed.TotalSeconds:0} s: {model.Size:N0} bytes, {model.MemoryNeeded:N0} announced in memory");
 
-        MinimizeTheWindowOfOllama();
+        MinimizeEveryWindow();
         CutTheInternetOf(Engine);
         CutTheInternetOf(Places.App);
         using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, Language = "fr", Quiet = Quiet.Always });
@@ -96,12 +98,13 @@ public sealed class RealAssistantTests(ITestOutputHelper output)
 
     private static SoftwareState StateOf(AiSearch search) => search.Software.Single(found => found.Software == AiSoftware.Ollama).State;
 
-    private static void MinimizeTheWindowOfOllama()
+    private static void MinimizeEveryWindow()
     {
         using var automation = new UIA3Automation();
         RunningApp.WaitFor("the window of Ollama", () => automation.GetDesktop()
-            .FindFirstChild(condition => condition.ByName("Ollama").And(condition.ByControlType(ControlType.Window))))
-            .Patterns.Window.Pattern.SetWindowVisualState(WindowVisualState.Minimized);
+            .FindFirstChild(condition => condition.ByName("Ollama").And(condition.ByControlType(ControlType.Window))));
+        Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_M);
+        Thread.Sleep(1000);
     }
 
     private static void CutTheInternetOf(string program) => PowerShell.Run(
