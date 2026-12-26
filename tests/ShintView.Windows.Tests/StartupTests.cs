@@ -15,15 +15,12 @@ public sealed class StartupTests : IDisposable
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved";
     private const string Name = "ShintView test entry";
-    private const string PackageName = "ShintView.StartupTest";
-    private const string TaskName = "ShintViewTestTask";
 
     private static readonly string Link = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.Startup), $"{Name}.lnk");
 
     private readonly ITestOutputHelper _output;
     private readonly WindowsStartup _startup = new();
-    private readonly string _package = Path.Combine(Path.GetTempPath(), PackageName);
 
     public StartupTests(ITestOutputHelper output)
     {
@@ -79,49 +76,51 @@ public sealed class StartupTests : IDisposable
     [Fact]
     public async Task AnAppOfTheStoreIsTurnedOffAndOnAsInWindows()
     {
-        PowerShell.Run(@"New-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' -Force | Out-Null; Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' AllowDevelopmentWithoutDevLicense 1 -Type DWord");
-        Directory.CreateDirectory(_package);
-        foreach (var file in Directory.GetFiles(Path.GetDirectoryName(Places.TestProgram)!))
+        var id = (await _startup.FindAsync()).First(entry => entry.Id.StartsWith(@"store\Microsoft.WindowsTerminal_", StringComparison.Ordinal)).Id;
+        var wasOn = (await ReadAsync(id)).IsEnabled;
+        var others = Others(Photograph());
+        try
         {
-            File.Copy(file, Path.Combine(_package, Path.GetFileName(file)), overwrite: true);
+            foreach (var isOn in new[] { true, false, true })
+            {
+                await _startup.ChangeAsync(await ReadAsync(id), isOn);
+                var entry = await ReadAsync(id);
+                Assert.Equal(isOn, entry.IsEnabled);
+                Assert.Equal(isOn ? "On" : "Off", StateInSettings(entry.Name));
+            }
+
+            Assert.Equal(others, Others(Photograph()));
+        }
+        finally
+        {
+            await _startup.ChangeAsync(await ReadAsync(id), wasOn);
+        }
+    }
+
+    [Fact]
+    public async Task TheListIsTheSameAsInTheSettingsOfWindows()
+    {
+        using (var run = Registry.CurrentUser.CreateSubKey(RunKey))
+        {
+            run.SetValue(Name, $"\"{Places.TestProgram}\" window");
         }
 
-        File.WriteAllBytes(Path.Combine(_package, "logo.png"), Convert.FromBase64String(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
-        File.WriteAllText(Path.Combine(_package, "AppxManifest.xml"), $"""
-            <?xml version="1.0" encoding="utf-8"?>
-            <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
-                     xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
-                     xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
-                     xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-                     IgnorableNamespaces="uap desktop rescap">
-              <Identity Name="{PackageName}" Publisher="CN=ShintView" Version="1.0.0.0" ProcessorArchitecture="x64" />
-              <Properties>
-                <DisplayName>{Name}</DisplayName>
-                <PublisherDisplayName>ShintView tests</PublisherDisplayName>
-                <Logo>logo.png</Logo>
-              </Properties>
-              <Dependencies>
-                <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
-              </Dependencies>
-              <Resources><Resource Language="en-us" /></Resources>
-              <Applications>
-                <Application Id="App" Executable="ShintView.TestProgram.exe" EntryPoint="Windows.FullTrustApplication">
-                  <uap:VisualElements DisplayName="{Name}" Description="Test" BackgroundColor="transparent" Square150x150Logo="logo.png" Square44x44Logo="logo.png" />
-                  <Extensions>
-                    <desktop:Extension Category="windows.startupTask" Executable="ShintView.TestProgram.exe" EntryPoint="Windows.FullTrustApplication">
-                      <desktop:StartupTask TaskId="{TaskName}" Enabled="true" DisplayName="{Name}" />
-                    </desktop:Extension>
-                  </Extensions>
-                </Application>
-              </Applications>
-              <Capabilities><rescap:Capability Name="runFullTrust" /></Capabilities>
-            </Package>
-            """);
-        _output.WriteLine(PowerShell.Run($"Add-AppxPackage -Register '{Path.Combine(_package, "AppxManifest.xml")}' 2>&1 | Out-String; Get-AppxPackage {PackageName} | Out-String"));
-        var family = PowerShell.Run($"(Get-AppxPackage {PackageName}).PackageFamilyName");
-        _output.WriteLine(PowerShell.Run($@"Get-ChildItem 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\{family}' -Recurse | Out-String"));
-        await ProveAsync($@"store\{family}\{TaskName}");
+        _startup.OpenWindowsSettings();
+        using var automation = new UIA3Automation();
+        string[] ReadToggles() =>
+        [
+            .. automation.GetDesktop().FindAllDescendants(condition => condition.ByControlType(ControlType.Button).And(condition.ByFrameworkId("XAML")))
+                .Where(button => button.Patterns.Toggle.IsSupported && button.ClassName == "ToggleSwitch")
+                .Select(button => $"{button.Name} {button.Patterns.Toggle.Pattern.ToggleState.Value}")
+                .Order(StringComparer.Ordinal),
+        ];
+        RunningApp.WaitFor("the startup page of Settings", () => ReadToggles() is { Length: > 0 } ? "open" : null);
+        Thread.Sleep(2000);
+        var windows = ReadToggles();
+        RunningApp.Capture("demarrage liste de Windows");
+        var ours = (await _startup.FindAsync()).Select(entry => $"{entry.Name} {(entry.IsEnabled ? "On" : "Off")}").Order(StringComparer.Ordinal).ToArray();
+        _output.WriteLine($"Windows:\n{string.Join('\n', windows)}\n\nShintView:\n{string.Join('\n', ours)}");
+        Assert.Equal(windows, ours);
     }
 
     private static string[] Photograph() =>
@@ -233,10 +232,5 @@ public sealed class StartupTests : IDisposable
         }
 
         File.Delete(Link);
-        PowerShell.Run($"Get-AppxPackage {PackageName} | Remove-AppxPackage");
-        if (Directory.Exists(_package))
-        {
-            Directory.Delete(_package, recursive: true);
-        }
     }
 }
