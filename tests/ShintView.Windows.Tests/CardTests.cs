@@ -89,5 +89,13 @@ public sealed class CardTests(ITestOutputHelper output)
         output.WriteLine($"{before} then {after}");
         Assert.InRange(after!.Value - before!.Value, 3_000_000, 3_100_000);
         Assert.Equal(after, await bin.MeasureAsync());
+
+        bin.Open();
+        var seen = RunningApp.WaitFor("the window of the Recycle Bin", () => PowerShell.Run(
+            "(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Document.Folder.Self.Path }") is { } places
+            && places.Contains("645FF040-5081-101B-9F08-00AA002F954E", StringComparison.OrdinalIgnoreCase) ? places : null, seconds: 60);
+        output.WriteLine($"Opened: {seen}");
+        RunningApp.Capture("corbeille ouverte");
+        Assert.Equal(after, await bin.MeasureAsync());
     }
 }

@@ -29,6 +29,26 @@ public sealed class ComponentsTests(ITestOutputHelper output)
         app.Quit();
     }
 
+    [Fact]
+    public void TheCopiedDiagnosisIsTheShownTextAndHoldsNothingPersonal()
+    {
+        using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, ShowsWidget = false });
+        app.Click("Copy my diagnosis", ControlType.Button);
+        app.Find("Your diagnosis, for someone who helps you");
+        RunningApp.Capture("6 diagnostic de cette machine");
+        PowerShell.Run("Set-Clipboard -Value 'nothing yet'");
+        app.Click("Copy", ControlType.Button);
+        var report = PowerShell.Run("Get-Clipboard -Raw");
+        output.WriteLine(report);
+        Assert.Contains("State of my PC", report, StringComparison.Ordinal);
+        Assert.Contains("Windows Server", report, StringComparison.Ordinal);
+        Assert.All((string[])["Processor", "Memory (RAM)", "Disk"], line => Assert.Contains(
+            report.Split('\n'), shown => shown.StartsWith(line, StringComparison.Ordinal)));
+        Assert.All(Secrets(), secret => Assert.False(
+            report.Contains(secret.Value, StringComparison.OrdinalIgnoreCase), $"the diagnosis says the {secret.Key}"));
+        app.Quit();
+    }
+
     private Dictionary<string, string> Secrets()
     {
         const int Shortest = 4;
