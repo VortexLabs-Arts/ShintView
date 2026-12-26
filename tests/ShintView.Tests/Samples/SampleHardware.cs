@@ -35,7 +35,7 @@ public sealed record ExamplePc(string Name, params PcPart[] Parts)
         "portable-amd",
         new ProcessorPart { Name = "AMD Ryzen 7 7840U", Cores = 8, Threads = 16, Gigahertz = 3.3 },
         new BoardPart { Maker = "LENOVO", Model = "21K3", BiosVersion = "R2FET40W", BiosDate = new DateOnly(2024, 1, 9) },
-        new MemoryPart { Total = 16 * Gigabyte, Kind = "LPDDR5", Speed = 6400, Modules = 4, Slots = 4 },
+        new MemoryPart { Total = 16 * Gigabyte, Kind = "LPDDR5", Speed = 6400 },
         new GraphicsPart([new GraphicsCard { Name = "AMD Radeon 780M", IsDedicated = false, DriverVersion = "31.0.24002.92" }]),
         new DrivesPart([new PhysicalDrive { Name = "WD PC SN740", Kind = DriveKind.NvmeSsd, Size = 512 * DriveGigabyte, IsHealthy = true }]),
         new ScreensPart([new PcScreen { Width = 1920, Height = 1200, Hertz = 60 }]),

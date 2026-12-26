@@ -346,6 +346,26 @@ public sealed class WorkshopTests
     }
 
     [AvaloniaFact]
+    public void PartsAreReadAgainEachTimeTheScreenOpens()
+    {
+        using var scene = new Scene();
+        scene.Hardware.Broken.Add(PartKind.Screens);
+        scene.GoTo(scene.Shell.Components);
+        var rows = scene.Shell.Components.Rows;
+        Assert.Equal("Not available", rows[(int)PartKind.Screens].Sentence);
+        Assert.False(rows[(int)PartKind.Drives].HasProblem);
+
+        scene.GoTo(scene.Shell.Home);
+        scene.Hardware.Broken.Clear();
+        scene.Hardware.Broken.Add(PartKind.Board);
+        scene.Hardware.Pc = ExamplePc.OldTower with { Parts = [.. ExamplePc.OldTower.Parts, new ScreensPart([new PcScreen { Width = 800, Height = 600 }])] };
+        scene.GoTo(scene.Shell.Components);
+        Assert.Contains("800", rows[(int)PartKind.Screens].Sentence, StringComparison.Ordinal);
+        Assert.True(rows[(int)PartKind.Drives].HasProblem);
+        Assert.Equal("Not available", rows[(int)PartKind.Board].Sentence);
+    }
+
+    [AvaloniaFact]
     public void ARefusedCopyIsSaid()
     {
         using var scene = new Scene();

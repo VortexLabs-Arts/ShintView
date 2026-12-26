@@ -43,6 +43,8 @@ public sealed partial class PartRow(PartKind kind) : ObservableObject
 
     public PcPart? Part { get; set; }
 
+    public Task<PcPart?>? Reading { get; set; }
+
     [RelayCommand]
     private void Toggle() => IsOpen = !IsOpen;
 }
@@ -53,7 +55,7 @@ public sealed partial class ComponentsViewModel : PageViewModel
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(20);
 
     private readonly IHardware _hardware;
-    private Task? _loading;
+    private Task _loading = Task.CompletedTask;
 
     public ComponentsViewModel(IHardware hardware)
     {
@@ -107,7 +109,7 @@ public sealed partial class ComponentsViewModel : PageViewModel
         CopyFailed = false;
     }
 
-    public Task LoadAsync() => _loading ??= Task.WhenAll(Rows.Select(ReadAsync));
+    public Task LoadAsync() => _loading.IsCompleted ? _loading = Task.WhenAll(Rows.Select(ReadAsync)) : _loading;
 
     protected override void OnLanguageChanged()
     {
@@ -119,11 +121,17 @@ public sealed partial class ComponentsViewModel : PageViewModel
     {
         try
         {
-            row.Part = await _hardware.ReadAsync(row.Kind).WaitAsync(LongestWait);
+            if (row.Reading is not { IsCompleted: false })
+            {
+                row.Reading = _hardware.ReadAsync(row.Kind);
+            }
+
+            row.Part = await row.Reading.WaitAsync(LongestWait);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             System.Diagnostics.Trace.TraceError("{0} cannot be read: {1}", row.Kind, error);
+            row.Part = null;
         }
 
         row.IsRead = true;

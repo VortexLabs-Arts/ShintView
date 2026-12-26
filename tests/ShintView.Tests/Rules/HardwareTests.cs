@@ -16,6 +16,17 @@ public sealed class HardwareTests
     [InlineData("0000000000")]
     [InlineData("-")]
     [InlineData("...")]
+    [InlineData("To be filled by O.E.M")]
+    [InlineData("Filled By O.E.M.")]
+    [InlineData("Type2 - Board Product Name1")]
+    [InlineData("Type2 - Board Manufacturer")]
+    [InlineData("Product Name")]
+    [InlineData("Board Product Name")]
+    [InlineData("BaseBoard Product Name")]
+    [InlineData("Base Board Manufacturer")]
+    [InlineData("Not Defined")]
+    [InlineData("OEM_Unknown")]
+    [InlineData("No Asset Information")]
     public void NamesLeftEmptyByTheMakerAreNotNames(string? text) => Assert.Null(MakerText.Clean(text));
 
     [Theory]
@@ -61,6 +72,28 @@ public sealed class HardwareTests
         Assert.Equal(new MemoryPart { Modules = 2, Slots = 2 }, MemoryTable.Read(table));
         Assert.Equal(new MemoryPart(), MemoryTable.Read([]));
         Assert.Equal(new MemoryPart(), MemoryTable.Read(SampleMemoryTable.Of()));
+    }
+
+    [Theory]
+    [InlineData(0x05)]
+    [InlineData(0x0B)]
+    public void MemorySolderedToTheBoardIsNotCountedAsModules(byte shape)
+    {
+        var chip = SampleMemoryTable.Module(1, 2048, 0x23, 6400, realSpeed: 6400, shape: shape);
+        var table = SampleMemoryTable.Of([SampleMemoryTable.Bank(1), .. Enumerable.Repeat(chip, 8)]);
+        Assert.Equal(new MemoryPart { Total = 16L << 30, Kind = "LPDDR5", Speed = 6400 }, MemoryTable.Read(table));
+    }
+
+    [Fact]
+    public void TheBatteriesOfThePcAreAddedUp()
+    {
+        var (first, second, powerCuts) = (new BatteryReading(true, 24_000, 18_000), new BatteryReading(true, 48_000, 42_000), new BatteryReading(false, 9_000, 9_000));
+        Assert.Equal(new BatteryPart { DesignedCapacity = 72_000, FullCapacity = 60_000 }, BatteryPart.From([first, second, powerCuts]));
+        Assert.Equal(new BatteryPart { IsPresent = false }, BatteryPart.From([powerCuts]));
+        Assert.Equal(new BatteryPart(), BatteryPart.From([first, null]));
+        Assert.Equal(new BatteryPart(), BatteryPart.From([powerCuts, null]));
+        Assert.Equal(new BatteryPart(), BatteryPart.From([]));
+        Assert.Null(BatteryPart.From([first, new BatteryReading(true, null, 42_000)]).KeptPercent);
     }
 
     [Fact]

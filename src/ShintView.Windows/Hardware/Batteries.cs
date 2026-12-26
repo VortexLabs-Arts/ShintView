@@ -4,6 +4,7 @@ using Microsoft.Win32.SafeHandles;
 using ShintView.Core.Hardware;
 using Windows.Win32;
 using Windows.Win32.Devices.DeviceAndDriverInstallation;
+using Windows.Win32.Foundation;
 using Windows.Win32.Storage.FileSystem;
 using Windows.Win32.System.Power;
 
@@ -29,20 +30,26 @@ internal static class Batteries
             return new BatteryPart { IsPresent = false };
         }
 
-        var batteries = Places().Select(Describe).OfType<BATTERY_INFORMATION>()
-            .Where(battery => (battery.Capabilities & (OfThePc | IsForPowerCuts)) == OfThePc)
-            .ToArray();
-        return batteries.Length > 0 && batteries.All(battery => (battery.Capabilities & HasNoUnit) == 0)
-            ? new BatteryPart
+        var batteries = new List<BatteryReading?>();
+        foreach (var place in Places())
+        {
+            if (TryDescribe(place, out var battery))
             {
-                DesignedCapacity = Sum(batteries.Select(battery => battery.DesignedCapacity)),
-                FullCapacity = Sum(batteries.Select(battery => battery.FullChargedCapacity)),
+                batteries.Add(battery);
             }
-            : new BatteryPart();
+        }
+
+        return BatteryPart.From(batteries);
     }
 
-    private static long? Sum(IEnumerable<uint> capacities) =>
-        capacities.All(capacity => capacity is not (0 or Unknown)) ? capacities.Sum(capacity => (long)capacity) : null;
+    private static BatteryReading ReadingOf(BATTERY_INFORMATION battery)
+    {
+        var hasUnit = (battery.Capabilities & HasNoUnit) == 0;
+        return new BatteryReading(
+            (battery.Capabilities & (OfThePc | IsForPowerCuts)) == OfThePc,
+            hasUnit && battery.DesignedCapacity != Unknown ? battery.DesignedCapacity : null,
+            hasUnit && battery.FullChargedCapacity != Unknown ? battery.FullChargedCapacity : null);
+    }
 
     private static unsafe string[] Places()
     {
@@ -61,21 +68,33 @@ internal static class Batteries
         }
     }
 
-    private static BATTERY_INFORMATION? Describe(string place)
+    /// <summary>Says false for the empty place of a second battery.</summary>
+    private static bool TryDescribe(string place, out BatteryReading? reading)
     {
+        reading = null;
         const uint ReadAndWrite = 0xC0000000;
         using var battery = PInvoke.CreateFile(
             place, ReadAndWrite, FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE, null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, 0, null);
         uint wait = 0;
         uint tag = 0;
-        if (battery.IsInvalid || !Ask(battery, PInvoke.IOCTL_BATTERY_QUERY_TAG, wait, ref tag) || tag == 0)
+        if (battery.IsInvalid)
         {
-            return null;
+            return true;
+        }
+
+        if (!Ask(battery, PInvoke.IOCTL_BATTERY_QUERY_TAG, wait, ref tag))
+        {
+            return Marshal.GetLastPInvokeError() != (int)WIN32_ERROR.ERROR_FILE_NOT_FOUND;
         }
 
         var question = new BATTERY_QUERY_INFORMATION { BatteryTag = tag, InformationLevel = BATTERY_QUERY_INFORMATION_LEVEL.BatteryInformation };
         var answer = default(BATTERY_INFORMATION);
-        return Ask(battery, PInvoke.IOCTL_BATTERY_QUERY_INFORMATION, question, ref answer) ? answer : null;
+        if (Ask(battery, PInvoke.IOCTL_BATTERY_QUERY_INFORMATION, question, ref answer))
+        {
+            reading = ReadingOf(answer);
+        }
+
+        return true;
     }
 
     private static unsafe bool Ask<TQuestion, TAnswer>(SafeFileHandle battery, uint code, TQuestion question, ref TAnswer answer)

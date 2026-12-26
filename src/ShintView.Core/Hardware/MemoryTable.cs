@@ -9,6 +9,8 @@ public static class MemoryTable
     private const byte Slot = 17;
     private const byte End = 127;
     private const byte ForWindows = 3;
+    private const byte SolderedChip = 0x05;
+    private const byte SolderedRow = 0x0B;
     private const ushort Unknown = 0xFFFF;
     private const ushort SeeLongSize = 0x7FFF;
     private const ushort InKilobytes = 0x8000;
@@ -34,13 +36,14 @@ public static class MemoryTable
 
         slots.RemoveAll(slot => !arrays.Contains(slot.Array));
         var modules = slots.Where(slot => slot.Size != 0).ToArray();
+        var areModules = modules.Length > 0 && !modules.Any(module => module.IsSoldered);
         return new MemoryPart
         {
             Total = modules.Length > 0 && modules.All(module => module.Size > 0) ? modules.Sum(module => module.Size) : null,
             Kind = Same(modules.Select(module => module.Kind)),
             Speed = modules.Length > 0 && modules.All(module => module.Speed is not null) ? modules.Min(module => module.Speed) : null,
-            Modules = modules.Length > 0 ? modules.Length : null,
-            Slots = modules.Length > 0 ? slots.Count : null,
+            Modules = areModules ? modules.Length : null,
+            Slots = areModules ? slots.Count : null,
         };
     }
 
@@ -62,7 +65,8 @@ public static class MemoryTable
                 0 => null,
                 Unknown => item.Length >= 0x5C && BinaryPrimitives.ReadInt32LittleEndian(item[0x58..]) is > 0 and var speed ? speed : null,
                 var speed => speed,
-            });
+            },
+            item[0x0E] is SolderedChip or SolderedRow);
     }
 
     private static ushort Word(ReadOnlySpan<byte> item, int at) =>
@@ -91,5 +95,5 @@ public static class MemoryTable
         _ => null,
     };
 
-    private readonly record struct Module(ushort Array, long? Size, string? Kind, int? Speed);
+    private readonly record struct Module(ushort Array, long? Size, string? Kind, int? Speed, bool IsSoldered);
 }

@@ -97,8 +97,26 @@ public sealed record PcScreen
 
 public sealed record ScreensPart(IReadOnlyList<PcScreen> Screens) : PcPart;
 
+public readonly record struct BatteryReading(bool IsOfThePc, long? DesignedCapacity, long? FullCapacity);
+
 public sealed record BatteryPart : PcPart
 {
+    /// <summary>Adds up the batteries of the PC. A battery that does not answer is null, and hides the total.</summary>
+    public static BatteryPart From(IReadOnlyCollection<BatteryReading?> batteries)
+    {
+        if (batteries.Count > 0 && batteries.All(battery => battery is { IsOfThePc: false }))
+        {
+            return new BatteryPart { IsPresent = false };
+        }
+
+        var own = batteries.Where(battery => battery is not { IsOfThePc: false }).ToArray();
+        return new BatteryPart
+        {
+            DesignedCapacity = Total(own.Select(battery => battery?.DesignedCapacity)),
+            FullCapacity = Total(own.Select(battery => battery?.FullCapacity)),
+        };
+    }
+
     public bool IsPresent { get; init; } = true;
 
     public long? DesignedCapacity { get; init; }
@@ -108,6 +126,9 @@ public sealed record BatteryPart : PcPart
     public double? KeptPercent => DesignedCapacity is > 0 and { } designed && FullCapacity is > 0 and { } full
         ? Math.Min(100, 100.0 * full / designed)
         : null;
+
+    private static long? Total(IEnumerable<long?> capacities) =>
+        capacities.Any() && capacities.All(capacity => capacity > 0) ? capacities.Sum() : null;
 }
 
 public sealed record WindowsPart : PcPart

@@ -15,11 +15,12 @@ public static class SampleMemoryTable
         return [.. item, 0, 0];
     }
 
-    public static byte[] Module(ushort bank, ushort size, byte kind, ushort speed, int longSize = 0, ushort realSpeed = 0)
+    public static byte[] Module(ushort bank, ushort size, byte kind, ushort speed, int longSize = 0, ushort realSpeed = 0, byte shape = 9)
     {
         var item = Item(17, 0x5C, 100);
         Write(item, 0x04, bank);
         Write(item, 0x0C, size);
+        item[0x0E] = shape;
         item[0x12] = kind;
         Write(item, 0x15, speed);
         BinaryPrimitives.WriteInt32LittleEndian(item.AsSpan(0x1C), longSize);

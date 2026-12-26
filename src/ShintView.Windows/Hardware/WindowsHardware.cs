@@ -99,6 +99,7 @@ public sealed class WindowsHardware : IHardware
     private static DrivesPart ReadDrives()
     {
         const int Usb = 7;
+        const int FileOpenedAsADrive = 15;
         const int Nvme = 17;
         const int HardDisk = 3;
         const int Ssd = 4;
@@ -112,7 +113,7 @@ public sealed class WindowsHardware : IHardware
             using (disk)
             {
                 var size = Convert.ToInt64(disk["Size"], CultureInfo.InvariantCulture);
-                if (size == 0)
+                if (size == 0 || Number(disk["BusType"]) == FileOpenedAsADrive)
                 {
                     continue;
                 }

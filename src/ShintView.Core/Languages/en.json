@@ -464,7 +464,7 @@
   "part.graphics.memory": "Its own memory",
   "part.graphics.shared": "None: it uses the PC's memory",
   "part.graphics.driver": "Driver version",
-  "part.drives.item": "{kind}, {size}",
+  "part.drives.item": "{kind} ({size})",
   "part.drives.hdd": "Hard disk",
   "part.drives.ssd": "SSD",
   "part.drives.nvme": "NVMe SSD",

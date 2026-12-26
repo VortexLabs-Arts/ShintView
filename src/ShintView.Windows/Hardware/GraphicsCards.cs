@@ -9,6 +9,9 @@ namespace ShintView.Windows.Hardware;
 
 internal static class GraphicsCards
 {
+    // The drawing program that Windows uses without a graphics card is not always marked as software.
+    private static readonly (uint, uint) BasicRenderDriver = (0x1414, 0x8C);
+
     public static unsafe IReadOnlyList<GraphicsCard> Read()
     {
         var wanted = typeof(IDXGIFactory1).GUID;
@@ -21,6 +24,7 @@ internal static class GraphicsCards
         {
             var about = adapter.GetDesc1();
             if (((DXGI_ADAPTER_FLAG)about.Flags).HasFlag(DXGI_ADAPTER_FLAG.DXGI_ADAPTER_FLAG_SOFTWARE)
+                || (about.VendorId, about.DeviceId) == BasicRenderDriver
                 || !seen.Add((about.AdapterLuid.LowPart, about.AdapterLuid.HighPart)))
             {
                 continue;
