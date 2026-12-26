@@ -508,3 +508,27 @@ Termine par un rapport court en français simple :
 - les liens de la PR, de la démonstration et de l'installateur.
 
 Puis arrête-toi.
+
+### 13.9 Précisions données au début de l'étape 2
+
+Demande du propriétaire, reprise telle quelle. Elle remplace la partie 11 de 13.4 là où elle dit autre chose.
+
+AU DÉMARRAGE : c'est très important pour moi
+
+- Je veux voir tout ce qui se lance avec Windows et pouvoir le désactiver ici, sans chercher dans les Paramètres.
+- Boutons plus courts, avec les mots de Windows : « Désactiver » et « Réactiver ».
+- Afficher le nombre dans l'onglet, par exemple « Au démarrage (7) », et les programmes activés en premier.
+- Même liste que Windows : entrées de l'utilisateur, entrées de tout le PC, dossiers Démarrage et applications du Microsoft Store.
+- Désactiver directement tout ce qui est possible sans droits administrateur. Pour les autres, mettre sur la ligne un bouton qui ouvre la page Démarrage des Paramètres de Windows.
+- Relire le vrai état après chaque changement, à chaque ouverture de la page et au retour dans ShintView. Ne jamais afficher « Désactivé » sans l'avoir vérifié.
+- Appuyer sur le nom ouvre la fiche du programme.
+- Désactiver ne ferme pas le programme déjà ouvert : le dire simplement.
+- Preuves sur la machine Windows de GitHub, avec un programme de test sans danger : il apparaît, il est désactivé, Windows voit le même état, puis il est réactivé. Vérifier aussi qu'aucune autre entrée n'a changé.
+- Si un vrai redémarrage ne peut pas être testé sur GitHub, le dire et l'ajouter à la liste de ce que je dois essayer sur mon PC.
+
+CORBEILLE AVEC L'IA
+
+- Demande large, comme « supprime mes vieilles vidéos » : aucun fichier coché d'avance, c'est moi qui choisis.
+- Demande précise avec un seul fichier trouvé : il peut être coché.
+
+Le reste de la demande de départ ne change pas, avec les deux corrections de la bêta 2. Travaille seul jusqu'au rapport final. Ne fusionne rien, ne publie rien.

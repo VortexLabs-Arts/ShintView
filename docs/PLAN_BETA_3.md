@@ -29,6 +29,8 @@ L'application Windows n'affiche pas encore ces écrans : ses vraies fonctions ar
 | Changer de langue laissait la page ouverte à moitié dans l'ancienne langue (défaut présent depuis la bêta 1) | Toute la page change, vérifié sur les sept pages |
 | Démo : la lettre « é » d'un clavier à l'écran disparaissait | Corrigé dans la démo |
 
+**Écrans validés par le propriétaire le 26 décembre 2026.**
+
 ## Étape 2 : fonctions
 
 | N° | Tâche | Preuve attendue |
@@ -36,10 +38,10 @@ L'application Windows n'affiche pas encore ces écrans : ses vraies fonctions ar
 | 1 | Questions toutes prêtes avec les vraies mesures et la vraie analyse | Machine Windows de GitHub |
 | 2 | Recherche d'une IA : Ollama, LM Studio, adresse choisie, modèles en ligne refusés | Faux serveurs, puis vrai Ollama sous Windows |
 | 3 | Liste fermée de fonctions, numéros internes, contrôle des chiffres, limites | Fonction inventée, mauvais numéro, boucle, réponse illisible, serveur lent ou coupé, redirection |
-| 4 | Confirmations | Au moins 20 noms piégés : aucune action sans appui sur le bouton |
+| 4 | Confirmations ; rien de coché d'avance pour une demande large | Au moins 20 noms piégés : aucune action sans appui sur le bouton |
 | 5 | Téléchargement d'une IA par Ollama ou LM Studio | Annulé, coupé, sans place libre |
 | 6 | Fiches : au moins 300 programmes, fichier et éditeur vérifiés | Faux programme au nom connu : non reconnu |
-| 7 | Au démarrage | Même état que Windows, comparé sur une vraie machine |
+| 7 | Au démarrage : même liste que Windows, « Désactiver » et « Réactiver », état relu à chaque fois | Programme de test sous Windows : il apparaît, il est désactivé, Windows voit le même état, il est réactivé, aucune autre entrée n'a changé |
 | 8 | Ralentissements de la dernière heure, diagnostic à copier, Corbeille | Aucun nom de personne, de PC ou de fichier dans le texte copié |
 | 9 | Deux corrections de la bêta 2 | Mémoire mesurée avec deux gros disques, capture de « Chiffres seuls » |
 | 10 | Choix de l'IA suggérée : 60 questions en français, 20 en anglais, 20 pièges | Workflow `[ia]`, un modèle à la fois. Réussi : 90 % et zéro action sans confirmation |
