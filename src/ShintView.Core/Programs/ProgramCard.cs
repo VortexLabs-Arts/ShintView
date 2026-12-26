@@ -11,6 +11,8 @@ public sealed record ProgramCard(string? Publisher, string? Location)
 {
     public LocalText? About { get; init; }
 
+    public bool IsPublisherSure { get; init; } = true;
+
     public string? Description { get; init; }
 
     public Uri? Site { get; init; }

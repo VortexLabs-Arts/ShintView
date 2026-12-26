@@ -11,13 +11,23 @@ namespace ShintView.App.ViewModels;
 
 public sealed partial class ProgramSheetViewModel : ObservableObject
 {
+    private readonly string? _programId;
     private readonly ProgramCard _card;
     private readonly IBrowser _browser;
     private readonly Action _close;
 
     public ProgramSheetViewModel(
-        ProgramUsage program, ProgramCard card, Bitmap? picture, IBrowser browser, Action close, ICommand closeProgram)
+        string? programId,
+        string name,
+        ProgramUsage? program,
+        ProgramCard card,
+        Bitmap? picture,
+        IBrowser browser,
+        Action close,
+        ICommand closeProgram)
     {
+        _programId = programId;
+        Name = name;
         _card = card;
         _browser = browser;
         _close = close;
@@ -27,17 +37,14 @@ public sealed partial class ProgramSheetViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Facts))]
-    public partial ProgramUsage Program { get; private set; }
-
-    [ObservableProperty]
-    public partial bool IsStillOpen { get; private set; } = true;
+    [NotifyPropertyChangedFor(nameof(Facts), nameof(CanClose), nameof(LockReason), nameof(HasLockReason))]
+    public partial ProgramUsage? Program { get; private set; }
 
     public Bitmap? Picture { get; }
 
     public ICommand CloseProgramCommand { get; }
 
-    public string Name => Program.Name;
+    public string Name { get; }
 
     public string Initial => Name[..1];
 
@@ -47,9 +54,9 @@ public sealed partial class ProgramSheetViewModel : ObservableObject
 
     public bool HasSite => _card.Site is not null;
 
-    public bool CanClose => Program.Lock == ProgramLock.None && IsStillOpen;
+    public bool CanClose => Program?.Lock == ProgramLock.None;
 
-    public string? LockReason => ProgramsViewModel.LockReasonOf(Program.Lock);
+    public string? LockReason => Program is { } program ? ProgramsViewModel.LockReasonOf(program.Lock) : null;
 
     public bool HasLockReason => LockReason is not null;
 
@@ -62,27 +69,28 @@ public sealed partial class ProgramSheetViewModel : ObservableObject
             return
             [
                 .. !IsKnown && _card.Description is { } description ? (DialogFact[])[new(text["sheet.description"], description)] : [],
-                new(text["sheet.publisher"], _card.Publisher ?? text["sheet.publisher.unknown"]),
+                new(text["sheet.publisher"], PublisherOf(_card)),
                 new(text["sheet.location"], _card.Location ?? text["measure.unavailable"]),
-                new(text["sheet.use"], IsStillOpen
+                new(text["sheet.use"], Program is { } program
                     ? text.Format(
                         "sheet.use.value",
-                        ("processor", format.SmallPercent(Program.ProcessorPercent)),
-                        ("memory", format.Size(Program.MemoryBytes)),
-                        ("disk", format.Speed(Program.DiskBytesPerSecond)))
+                        ("processor", format.SmallPercent(program.ProcessorPercent)),
+                        ("memory", format.Size(program.MemoryBytes)),
+                        ("disk", format.Speed(program.DiskBytesPerSecond)))
                     : text["sheet.use.closed"]),
             ];
         }
     }
 
-    public void Refresh(IReadOnlyList<ProgramUsage> programs)
+    public static string PublisherOf(ProgramCard card) => card switch
     {
-        var program = programs.FirstOrDefault(other => other.Id == Program.Id);
-        IsStillOpen = program is not null;
-        Program = program ?? Program;
-        OnPropertyChanged(nameof(Facts));
-        OnPropertyChanged(nameof(CanClose));
-    }
+        { Publisher: null } => Texts.Current["sheet.publisher.unknown"],
+        { IsPublisherSure: false } => Texts.Current.Format("sheet.publisher.unsure", ("publisher", card.Publisher)),
+        _ => card.Publisher,
+    };
+
+    public void Refresh(IReadOnlyList<ProgramUsage> programs) =>
+        Program = programs.FirstOrDefault(program => string.Equals(program.Id, _programId, StringComparison.OrdinalIgnoreCase));
 
     [RelayCommand]
     private void Close() => _close();

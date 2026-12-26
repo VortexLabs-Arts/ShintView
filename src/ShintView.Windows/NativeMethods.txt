@@ -135,3 +135,17 @@ BATTERY_INFORMATION
 GetIfTable2
 FreeMibTable
 MAX_PATH
+GetPackagesByPackageFamily
+GetPackagePathByFullName
+SHLoadIndirectString
+ShellLink
+IShellLinkW
+IPersistFile
+SLGP_FLAGS
+WinVerifyTrust
+WTHelperProvDataFromStateData
+CRYPT_PROVIDER_SGNR
+CertGetNameString
+WINTRUST_ACTION_GENERIC_VERIFY_V2
+CERT_NAME_SIMPLE_DISPLAY_TYPE
+SHQueryRecycleBin
