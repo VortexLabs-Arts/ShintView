@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using ShintView.App.Controls;
 using ShintView.App.Theme;
@@ -17,6 +18,7 @@ using ShintView.Core.Measures;
 using ShintView.Core.Services;
 using ShintView.Core.Widgets;
 using ShintView.Tests.Samples;
+using SkiaSharp;
 
 namespace ShintView.Tests.Screens;
 
@@ -841,6 +843,56 @@ public sealed class InteractionTests
 
         widget.Style = style with { ColorsOnlyAlerts = true };
         Assert.All(widget.Lines, line => Assert.Equal(line.Measure.HasAlert, line.AreDigitsColored));
+    }
+
+    [AvaloniaFact]
+    public void TheAlertIconIsInLineWithItsDigitsInEveryFont()
+    {
+        using var scene = new Scene();
+        string[] fonts = ["Segoe UI", "Impact", "Consolas", "Georgia", "DejaVu Sans", "DejaVu Serif"];
+        var installed = fonts.Intersect(FontManager.Current.SystemFonts.Select(family => family.Name)).ToArray();
+        Assert.NotEmpty(installed);
+        Assert.All([WidgetStyle.DefaultFont, .. installed], CheckTheAlertIcon);
+    }
+
+    private static void CheckTheAlertIcon(string font)
+    {
+        var style = WidgetStyle.Default with { Model = WidgetModel.Numbers, IsColumn = true, Font = font, Scale = 2 };
+        var widget = new WidgetViewModel(style, MeasureThresholds.Defaults);
+        widget.Show(SamplePc.High.Snapshot, SamplePc.High.Verdict, null, []);
+        var view = new WidgetView { DataContext = widget };
+        var window = new Window { Content = view, Width = 600, Height = 400 };
+        window.Show();
+        Scene.Settle();
+
+        var texts = view.GetVisualDescendants().OfType<OutlinedText>().ToArray();
+        var digits = texts.Where(text => Grid.GetColumn(text) == 2).ToArray();
+        Assert.Single(digits.Select(text => text.TranslatePoint(default, view)!.Value.X).Distinct());
+
+        var icon = view.GetVisualDescendants().OfType<StateIcon>().Single(icon => icon.IsEffectivelyVisible);
+        var alert = digits.Single(text => ReferenceEquals(text.DataContext, icon.DataContext));
+        using var stream = new MemoryStream();
+        using (var frame = window.CaptureRenderedFrame())
+        {
+            frame!.Save(stream, PngBitmapEncoderOptions.Default);
+        }
+
+        using var picture = SKBitmap.Decode(stream.ToArray());
+        Assert.InRange(Math.Abs(MiddleOf(icon) - MiddleOf(alert)), 0, 1);
+        window.Close();
+
+        double MiddleOf(Visual part)
+        {
+            var area = part.GetTransformedBounds()!.Value;
+            var place = area.Bounds.TransformToAABB(area.Transform);
+            var ink = Assert.IsType<ISolidColorBrush>(alert.Foreground, exactMatch: false).Color;
+            var rows = Enumerable.Range((int)place.Top, (int)place.Height)
+                .Where(y => Enumerable.Range((int)place.Left, (int)place.Width).Any(x => IsNear(picture.GetPixel(x, y), ink))).ToArray();
+            return (rows[0] + rows[^1]) / 2.0;
+        }
+
+        static bool IsNear(SKColor seen, Color ink) =>
+            Math.Abs(seen.Red - ink.R) + Math.Abs(seen.Green - ink.G) + Math.Abs(seen.Blue - ink.B) < 60;
     }
 
     [AvaloniaFact]
