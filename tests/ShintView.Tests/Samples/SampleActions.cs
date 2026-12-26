@@ -106,8 +106,8 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
                 Application("Baldur's Gate 3", FileCategory.Games, 75, "Program Files (x86)", "Steam", "steamapps", "common", "Baldurs Gate 3"),
                 Application("Hogwarts Legacy", FileCategory.Games, 210, "Program Files (x86)", "Steam", "steamapps", "common", "Hogwarts Legacy"),
                 Application("Adobe Photoshop 2025", FileCategory.Applications, 300, "Program Files", "Adobe"),
-                Application("Microsoft Office", FileCategory.Applications, 640, "Program Files", "Microsoft Office"),
-                Application("Blender 4.5", FileCategory.Applications, 45, "Program Files", "Blender"),
+                Application("Microsoft Office", FileCategory.Applications, 640, "Program Files", "Microsoft Office") with { IsEstimated = true },
+                Application("Blender 4.5", FileCategory.Applications, 45, "Program Files", "Blender") with { Size = 0 },
             ]),
             DiskFilter.Grown => new(
                 [Grown(9.1, "Users", "Camille", "AppData", "Local"), Grown(6.4, "Users", "Camille", "Videos", "Captures")],

@@ -6,6 +6,7 @@ using System.Security;
 using Microsoft.Win32;
 using ShintView.Core.Disk;
 using ShintView.Core.Services;
+using ShintView.Windows.Disk;
 
 namespace ShintView.Windows.Programs;
 
@@ -31,12 +32,18 @@ public static class InstalledPrograms
     {
         var root = tree.Name(DiskTree.Root);
         var isSystemDrive = Environment.SystemDirectory.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+        var all = Read().DistinctBy(program => (program.Name, program.Folder.ToUpperInvariant()))
+            .Select(program => (Program: program, Paths: RecycleGuard.BothPaths(program.Folder).ToArray()))
+            .ToArray();
+        var personal = RecycleGuard.PersonalFolders;
         return
         [
-            .. Read()
-                .Where(program => program.Folder.Length > 0 ? program.Folder.StartsWith(root, StringComparison.OrdinalIgnoreCase) : isSystemDrive)
-                .DistinctBy(program => (program.Name, program.Folder))
-                .Select(program => Describe(tree, program))
+            .. all
+                .Where(one => one.Program.Folder.Length > 0 ? one.Program.Folder.StartsWith(root, StringComparison.OrdinalIgnoreCase) : isSystemDrive)
+                .Select(one => Describe(tree, one.Program, isAlone: !all.Where(other => other.Program != one.Program)
+                    .SelectMany(other => other.Paths)
+                    .Concat(personal)
+                    .Any(path => one.Paths.Any(folder => FolderPath.IsSameOrInside(path, folder)))))
                 .OrderByDescending(item => item.Size)
                 .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase),
         ];
@@ -90,17 +97,19 @@ public static class InstalledPrograms
             .Where(place => place >= 0).DefaultIfEmpty(-1).Min();
     }
 
-    private static FoundItem Describe(DiskTree tree, Program program)
+    private static FoundItem Describe(DiskTree tree, Program program, bool isAlone)
     {
         var node = program.Folder.Length > 0 ? tree.Find(program.Folder) : null;
+        var measured = isAlone && node is { } own ? tree.Size(own) : 0;
         return new FoundItem(
             program.Name,
             program.Folder.Length > 0 ? program.Folder : program.Publisher,
-            node is { } measured && tree.Size(measured) > 0 ? tree.Size(measured) : program.Size,
+            measured > 0 ? measured : program.Size,
             program.Installed,
             node is { } folder ? tree.Category(folder) : FileCategory.Applications)
         {
             ApplicationId = program.Id,
+            IsEstimated = measured == 0 && program.Size > 0,
         };
     }
 

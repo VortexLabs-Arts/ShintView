@@ -211,6 +211,8 @@
   "disk.show": "Ouvrir l'emplacement",
   "disk.recycle": "Mettre à la Corbeille",
   "disk.uninstall": "Désinstaller",
+  "disk.size.estimated": "estimation",
+  "disk.size.unknown": "Taille inconnue",
   "disk.toggle": "Ouvrir ou fermer ce dossier",
   "disk.suggest": "Vous avez analysé ce disque plusieurs fois de suite. Reprendre le dernier résultat ?",
   "disk.suggest.use": "Reprendre le dernier",

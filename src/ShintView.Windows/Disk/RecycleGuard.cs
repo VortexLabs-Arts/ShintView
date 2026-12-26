@@ -43,6 +43,14 @@ public static class RecycleGuard
 
     private static readonly string[] OneDriveNames = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
 
+    internal static string[] PersonalFolders =>
+    [
+        .. KeptPlaces.Select(Environment.GetFolderPath)
+            .Append(WindowsDisk.DownloadsFolder)
+            .Concat(OneDriveNames.Select(name => Environment.GetEnvironmentVariable(name) ?? ""))
+            .SelectMany(BothPaths),
+    ];
+
     public static RecycleResult Check(string path, out CheckedItem item)
     {
         item = new CheckedItem("", 0, 0);
@@ -144,16 +152,12 @@ public static class RecycleGuard
             .Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ShintView"))
             .SelectMany(BothPaths)
             .ToArray();
-        var kept = KeptPlaces.Select(Environment.GetFolderPath)
-            .Append(WindowsDisk.DownloadsFolder)
-            .Concat(OneDriveNames.Select(name => Environment.GetEnvironmentVariable(name) ?? ""))
-            .SelectMany(BothPaths)
-            .ToArray();
+        var kept = PersonalFolders;
 
         // Some installers register a whole personal folder as theirs: that must not lock everything in it.
-        var programs = InstalledPrograms.Folders.SelectMany(BothPaths).Where(place => !kept.Any(folder => IsSameOrInside(folder, place)));
-        return closed.Concat(programs).Any(place => IsSameOrInside(path, place) || IsSameOrInside(place, path))
-            || kept.Any(place => IsSameOrInside(place, path));
+        var programs = InstalledPrograms.Folders.SelectMany(BothPaths).Where(place => !kept.Any(folder => FolderPath.IsSameOrInside(folder, place)));
+        return closed.Concat(programs).Any(place => FolderPath.IsSameOrInside(path, place) || FolderPath.IsSameOrInside(place, path))
+            || kept.Any(place => FolderPath.IsSameOrInside(place, path));
     }
 
     private static RecycleResult CheckContent(string folder, long capacity)
@@ -210,10 +214,7 @@ public static class RecycleGuard
         }
     }
 
-    private static IEnumerable<string> BothPaths(string place) => Path.IsPathFullyQualified(place)
+    internal static IEnumerable<string> BothPaths(string place) => Path.IsPathFullyQualified(place)
         ? new[] { Path.GetFullPath(place), RealPath(place) }.OfType<string>().Select(path => path.TrimEnd('\\')).Distinct(StringComparer.OrdinalIgnoreCase)
         : [];
-
-    private static bool IsSameOrInside(string path, string folder) => path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)
-        && (path.Length == folder.Length || path[folder.Length] == '\\');
 }

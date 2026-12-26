@@ -13,11 +13,12 @@ public sealed record DriveChoice(DiskDrive Drive, string Name, string Usage, dou
 
 public sealed record Crumb(int Node, string Name, bool IsLast);
 
-public sealed record FoundRow(FoundItem Item, string Name, string Location, string Size, string Date, bool CanUninstall, bool IsLocked)
+public sealed record FoundRow(
+    FoundItem Item, string Name, string Location, string Size, string? SizeNote, string Date, bool CanUninstall, bool IsLocked)
 {
     public bool CanRecycle => !CanUninstall && !IsLocked;
 
-    public override string ToString() => $"{Name}, {Size}";
+    public override string ToString() => $"{Name}, {string.Join(' ', Size, SizeNote).Trim()}";
 }
 
 public sealed record Legend(string BrushKey, LiveText Text);
@@ -419,6 +420,9 @@ public sealed partial class DiskViewModel : PageViewModel
             ? Text.Format("disk.copy", ("number", $"{copy.Number}"), ("count", $"{copy.Count}"), ("location", item.Location))
             : item.Location,
         item.Growth is { } growth ? $"+{Format.Size(growth)}" : item.Size > 0 ? Format.Size(item.Size) : "",
+        item.IsEstimated ? Text["disk.size.estimated"]
+            : item is { ApplicationId: not null, Size: 0 } ? Text["disk.size.unknown"]
+            : null,
         item.Modified is { } date ? Format.Date(date) : "",
         CanUninstall: item.ApplicationId is not null,
         IsLocked: item.ApplicationId is null && KnownFolders.IsLocked(PathOf(item)));

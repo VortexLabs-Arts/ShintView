@@ -211,6 +211,8 @@
   "disk.show": "Show in folder",
   "disk.recycle": "Move to Recycle Bin",
   "disk.uninstall": "Uninstall",
+  "disk.size.estimated": "estimate",
+  "disk.size.unknown": "Unknown size",
   "disk.toggle": "Open or close this folder",
   "disk.suggest": "You have analyzed this disk several times in a row. Use the last result?",
   "disk.suggest.use": "Use the last result",

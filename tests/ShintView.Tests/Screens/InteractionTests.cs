@@ -255,6 +255,9 @@ public sealed class InteractionTests
         disk.FilterIndex = (int)DiskFilter.Applications;
         Scene.Settle();
         Assert.All(disk.Found, row => Assert.True(row is { CanUninstall: true, CanRecycle: false }));
+        Assert.Equal([null, null, null, "estimate", "Unknown size"], disk.Found.Select(row => row.SizeNote));
+        Assert.EndsWith("\u00A0GB estimate", disk.Found[3].ToString(), StringComparison.Ordinal);
+        Assert.Equal("Blender 4.5, Unknown size", disk.Found[4].ToString());
         disk.UninstallCommand.Execute(disk.Found[0]);
         scene.Shell.Dialog!.CancelCommand.Execute(null);
         Assert.Empty(scene.Disk.Uninstalled);
