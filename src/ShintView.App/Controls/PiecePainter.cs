@@ -12,8 +12,8 @@ internal sealed class PiecePainter(Control owner)
 {
     private const double Faint = 0.24;
 
-    private readonly Dictionary<byte[], Bitmap?> _pictures = [];
-
+    private Dictionary<byte[], Bitmap?> _lastPictures = [];
+    private Dictionary<byte[], Bitmap?> _pictures = [];
     private Dictionary<(string Text, double Size, Typeface Face, Color? Ink), FormattedText> _lastTexts = [];
     private Dictionary<(string Text, double Size, Typeface Face, Color? Ink), FormattedText> _texts = [];
     private WidgetStyle _style = WidgetStyle.Default;
@@ -22,6 +22,13 @@ internal sealed class PiecePainter(Control owner)
     {
         (_lastTexts, _texts) = (_texts, _lastTexts);
         _texts.Clear();
+        (_lastPictures, _pictures) = (_pictures, _lastPictures);
+        foreach (var unused in _pictures.Values)
+        {
+            unused?.Dispose();
+        }
+
+        _pictures.Clear();
     }
 
     public void Draw(DrawingContext context, WidgetStyle style, WidgetPiece piece, Mark mark)
@@ -269,8 +276,7 @@ internal sealed class PiecePainter(Control owner)
     {
         if (!_pictures.TryGetValue(bytes, out var picture))
         {
-            picture = WidgetPicture.Read(bytes);
-            _pictures[bytes] = picture;
+            _pictures[bytes] = picture = _lastPictures.Remove(bytes, out var last) ? last : WidgetPicture.Read(bytes);
         }
 
         return picture;

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -14,6 +15,8 @@ using ShintView.Core.Design;
 using ShintView.Core.Measures;
 using ShintView.Core.Settings;
 using ShintView.Core.Widgets;
+using ShintView.Tests.Samples;
+using SkiaSharp;
 
 namespace ShintView.Tests.Screens;
 
@@ -295,6 +298,32 @@ public sealed class PieceTests : IDisposable
         }
 
         Assert.InRange((GC.GetAllocatedBytesForCurrentThread() - before) / seconds / 1024, 1, mostKilobytes);
+    }
+
+    [AvaloniaFact]
+    public void PicturesNoLongerShownLeaveTheMemory()
+    {
+        var piece = Catalogue.Create(PieceValue.Decoration, PieceLook.Picture);
+        var tried = TryPictures(piece);
+        Draw([piece], ReadingOf(50, null), ThemeVariant.Dark);
+        Draw([piece], ReadingOf(50, AlertLevel.Calm), ThemeVariant.Dark);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Assert.All(tried, picture => Assert.False(picture.IsAlive));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private WeakReference[] TryPictures(WidgetPiece piece)
+    {
+        byte[][] pictures = [.. Enumerable.Range(1, 3).Select(ratio => SamplePictures.Photo(100 * ratio, 100, SKEncodedImageFormat.Jpeg))];
+        Picture[] drawings = [.. pictures.Select(Show)];
+        Assert.False(drawings[0].LooksLike(drawings[1]));
+        Assert.True(Show(pictures[0]).LooksLike(drawings[0]));
+        Assert.True(Show(pictures[1]).LooksLike(drawings[1]));
+        return [.. pictures.Select(picture => new WeakReference(picture))];
+
+        Picture Show(byte[] picture) => Draw([piece with { Picture = picture }], ReadingOf(50, null), ThemeVariant.Dark);
     }
 
     public void Dispose() => _window.Close();
