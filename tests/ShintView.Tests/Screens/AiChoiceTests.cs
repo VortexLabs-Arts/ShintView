@@ -146,7 +146,7 @@ public sealed class AiChoiceTests
         using var scene = Choose(SampleAi.OnlySoftware, out var choice);
         var suggestion = choice.Suggestion!;
         suggestion.InstallCommand.Execute(null);
-        Assert.Contains(scene.Shell.Dialog!.Facts, fact => fact.Value == "3\u00a0GB");
+        Assert.Contains(scene.Shell.Dialog!.Facts, fact => fact.Value == "2.8\u00a0GB");
         scene.Shell.Dialog.CancelCommand.Execute(null);
         Scene.Settle();
         Assert.Empty(scene.Ai.Installed);

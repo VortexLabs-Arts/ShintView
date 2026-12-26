@@ -67,7 +67,7 @@ public sealed class DesktopHost : IDisposable
         var loaded = _file.Load();
         Texts.Current.Use(loaded.Settings.Language);
         _preferences = new Preferences(loaded.Settings);
-        _ai = new LocalAi(new AiPlaces(() => _shell?.Disk.Tree), suggestion: null);
+        _ai = new LocalAi(new AiPlaces(() => _shell?.Disk.Tree), SuggestedAi.Tested);
         _shell = new ShellViewModel(_preferences, new AppServices(
             new ProgramCloser(_meter.Programs), _disk, _sounds, new ProgramIcons(),
             Updates.FromGitHub(() => _lifetime.Shutdown()), new WindowsHardware())

@@ -28,7 +28,7 @@ tools/test-windows.ps1 <filtre>         # Windows : tests, échoue si un résult
 - `src/ShintView.Windows` : mesures, programmes, disque, Corbeille, widget natif. Compile sous Linux, tourne sous Windows seulement.
 - `src/ShintView.Scanner` : lecture administrateur de la `$MFT`, lecture seule.
 - `tests/ShintView.Windows.Tests` : vraie application sur la machine Windows de GitHub, captures dans les artefacts `bureau-*`.
-- `.github/workflows` : `ci.yml` (chaque envoi), `mesures.yml` (30 minutes, si le message du commit contient `[mesures]`), `ia.yml` (vraies IA et 100 questions, si le message contient `[ia]`), `publication.yml` (à la main, jamais par Claude).
+- `.github/workflows` : `ci.yml` (chaque envoi), `mesures.yml` (30 minutes, si le message du commit contient `[mesures]`), `ia.yml` (vraie IA et 100 questions, si le message contient `[ia]` ; toutes les candidates avec `[ia toutes]`), `publication.yml` (à la main, jamais par Claude).
 
 ## Règles de travail
 

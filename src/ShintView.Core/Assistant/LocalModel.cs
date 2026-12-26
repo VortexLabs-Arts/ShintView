@@ -60,6 +60,10 @@ public sealed record AiSearch(
 
 public sealed record SuggestedAi(LocalModel Model, Uri Page)
 {
+    public static readonly SuggestedAi Tested = new(
+        new LocalModel("ministral-3:3b", "Ministral 3 3B", AiSoftware.Ollama, 2_953_840_808, 4_130_920_129),
+        new Uri("https://ollama.com/library/ministral-3")) { LmStudioId = "mistralai/ministral-3-3b" };
+
     public string? LmStudioId { get; init; }
 
     public string? IdFor(AiSoftware software) => software switch

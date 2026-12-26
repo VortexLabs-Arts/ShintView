@@ -11,7 +11,7 @@ public sealed class SampleAi : ILocalAi
 {
     private const long Gigabyte = 1L << 30;
 
-    public static LocalModel Ministral { get; } = new("ministral-3:3b", "Ministral 3 3B", AiSoftware.Ollama, 3 * Gigabyte, 5 * Gigabyte);
+    public static LocalModel Ministral { get; } = SuggestedAi.Tested.Model;
 
     public static LocalModel Qwen { get; } = new(
         "qwen3.5-4b", "Qwen3.5 4B", AiSoftware.LmStudio, (long)(3.4 * Gigabyte), 6 * Gigabyte) { IsLoaded = true };
@@ -77,7 +77,7 @@ public sealed class SampleAi : ILocalAi
 
     public List<AiSoftware> Installed { get; } = [];
 
-    public SuggestedAi? Suggestion { get; set; } = new(Ministral, new Uri("https://ollama.com/library/ministral-3")) { LmStudioId = "mistralai/ministral-3-3b" };
+    public SuggestedAi? Suggestion { get; set; } = SuggestedAi.Tested;
 
     public async Task<AiSearch> FindAsync(string? address, CancellationToken cancellation)
     {
