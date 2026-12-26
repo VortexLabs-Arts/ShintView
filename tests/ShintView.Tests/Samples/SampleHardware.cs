@@ -20,8 +20,8 @@ public sealed record ExamplePc(string Name, params PcPart[] Parts)
         ]),
         new DrivesPart(
         [
-            new PhysicalDrive { Name = "Samsung SSD 990 PRO", Kind = DriveKind.NvmeSsd, Size = 1000 * DriveGigabyte, IsHealthy = true },
-            new PhysicalDrive { Name = "Seagate BarraCuda", Kind = DriveKind.HardDisk, Size = 4000 * DriveGigabyte, IsHealthy = true },
+            new PhysicalDrive { Name = "Samsung SSD 990 PRO", Kind = DriveKind.NvmeSsd, Size = 1000 * DriveGigabyte, Health = DriveHealth.Good },
+            new PhysicalDrive { Name = "Seagate BarraCuda", Kind = DriveKind.HardDisk, Size = 4000 * DriveGigabyte, Health = DriveHealth.Good },
         ]),
         new ScreensPart(
         [
@@ -37,7 +37,7 @@ public sealed record ExamplePc(string Name, params PcPart[] Parts)
         new BoardPart { Maker = "LENOVO", Model = "21K3", BiosVersion = "R2FET40W", BiosDate = new DateOnly(2024, 1, 9) },
         new MemoryPart { Total = 16 * Gigabyte, Kind = "LPDDR5", Speed = 6400 },
         new GraphicsPart([new GraphicsCard { Name = "AMD Radeon 780M", IsDedicated = false, DriverVersion = "31.0.24002.92" }]),
-        new DrivesPart([new PhysicalDrive { Name = "WD PC SN740", Kind = DriveKind.NvmeSsd, Size = 512 * DriveGigabyte, IsHealthy = true }]),
+        new DrivesPart([new PhysicalDrive { Name = "WD PC SN740", Kind = DriveKind.NvmeSsd, Size = 512 * DriveGigabyte, Health = DriveHealth.Good }]),
         new ScreensPart([new PcScreen { Width = 1920, Height = 1200, Hertz = 60 }]),
         new BatteryPart { DesignedCapacity = 52_500, FullCapacity = 44_100 },
         new WindowsPart { Edition = "Windows 11 Pro", Version = "23H2", Build = "22631.4602" });
@@ -48,7 +48,7 @@ public sealed record ExamplePc(string Name, params PcPart[] Parts)
         new BoardPart { Maker = MakerText.Clean("To be filled by O.E.M."), Model = MakerText.Clean("Default string"), BiosVersion = "P1.40" },
         new MemoryPart { Total = 8 * Gigabyte, Modules = 1 },
         new GraphicsPart([new GraphicsCard { Name = "AMD Radeon RX 560", IsDedicated = true }]),
-        new DrivesPart([new PhysicalDrive { Kind = DriveKind.HardDisk, Size = 1000 * DriveGigabyte, IsHealthy = false }]),
+        new DrivesPart([new PhysicalDrive { Kind = DriveKind.HardDisk, Size = 1000 * DriveGigabyte, Health = DriveHealth.Errors }]),
         new BatteryPart { IsPresent = false },
         new WindowsPart { Edition = "Windows 10 Home", Version = "22H2", Build = "19045.5247" });
 }

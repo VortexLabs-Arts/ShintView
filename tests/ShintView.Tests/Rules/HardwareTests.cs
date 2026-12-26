@@ -1,3 +1,6 @@
+using Avalonia.Headless.XUnit;
+using ShintView.App.Theme;
+using ShintView.App.ViewModels;
 using ShintView.Core.Hardware;
 using ShintView.Tests.Samples;
 
@@ -121,5 +124,28 @@ public sealed class HardwareTests
         Assert.Equal(100, new BatteryPart { DesignedCapacity = 50_000, FullCapacity = 51_000 }.KeptPercent);
         Assert.Null(new BatteryPart { FullCapacity = 44_100 }.KeptPercent);
         Assert.Null(new BatteryPart { DesignedCapacity = 0, FullCapacity = 44_100 }.KeptPercent);
+    }
+
+    // The numbers are those of Microsoft's MSFT_StorageFaultDomain page: 5 predictive failure, 0xD007 input or output error.
+    [AvaloniaTheory]
+    [InlineData(0, new[] { 2 }, DriveHealth.Good, "Windows reports no problem.")]
+    [InlineData(1, new[] { 5 }, DriveHealth.FailurePredicted, "Windows expects a failure")]
+    [InlineData(0, new[] { 2, 5 }, DriveHealth.FailurePredicted, "Windows expects a failure")]
+    [InlineData(1, new[] { 3 }, DriveHealth.Errors, "Windows reports errors on a disk")]
+    [InlineData(1, new[] { 0xD007 }, DriveHealth.Errors, "Windows reports errors on a disk")]
+    [InlineData(2, new int[0], DriveHealth.Errors, "Windows reports errors on a disk")]
+    [InlineData(0, new[] { 6 }, DriveHealth.Errors, "Windows reports errors on a disk")]
+    [InlineData(5, new[] { 0 }, DriveHealth.Unknown, null)]
+    [InlineData(null, new int[0], DriveHealth.Unknown, null)]
+    public void AFailureIsOnlyAnnouncedWhenWindowsPredictsIt(int? health, int[] states, DriveHealth expected, string? sentence)
+    {
+        Texts.Current.Use("en");
+        var found = DriveStatus.Of(health, states);
+        Assert.Equal(expected, found);
+        var row = new PartRow(PartKind.Drives) { IsRead = true, Part = new DrivesPart([new PhysicalDrive { Health = found }]) };
+        PartText.Describe(row);
+        Assert.Equal(expected is DriveHealth.Errors or DriveHealth.FailurePredicted, row.HasProblem);
+        Assert.EndsWith(sentence is null ? "Disk." : "", row.Sentence, StringComparison.Ordinal);
+        Assert.Contains(sentence ?? "", row.Sentence, StringComparison.Ordinal);
     }
 }

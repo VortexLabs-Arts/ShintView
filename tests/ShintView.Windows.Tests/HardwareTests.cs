@@ -68,7 +68,7 @@ public sealed class HardwareTests(ITestOutputHelper output)
         Assert.All(windows.Zip(part.Drives), pair =>
         {
             Assert.InRange(pair.Second.Size!.Value, pair.First.GetProperty("Size").GetInt64(), pair.First.GetProperty("Size").GetInt64() + (16L << 20));
-            Assert.Equal(pair.First.GetProperty("Status").GetString() == "OK", pair.Second.IsHealthy);
+            Assert.Equal(pair.First.GetProperty("Status").GetString() == "OK", pair.Second.Health == DriveHealth.Good);
         });
     }
 

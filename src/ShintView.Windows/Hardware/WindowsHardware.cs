@@ -105,7 +105,7 @@ public sealed class WindowsHardware : IHardware
         const int Ssd = 4;
         using var search = new ManagementObjectSearcher(
             @"root\Microsoft\Windows\Storage",
-            "SELECT DeviceId, FriendlyName, MediaType, BusType, Size, HealthStatus FROM MSFT_PhysicalDisk");
+            "SELECT DeviceId, FriendlyName, MediaType, BusType, Size, HealthStatus, OperationalStatus FROM MSFT_PhysicalDisk");
         using var found = search.Get();
         var drives = new List<(int Number, PhysicalDrive Drive)>();
         foreach (var disk in found)
@@ -132,12 +132,8 @@ public sealed class WindowsHardware : IHardware
                             (_, Ssd) => DriveKind.Ssd,
                             _ => DriveKind.Unknown,
                         },
-                        IsHealthy = Number(disk["HealthStatus"]) switch
-                        {
-                            0 => true,
-                            1 or 2 => false,
-                            _ => null,
-                        },
+                        Health = DriveStatus.Of(
+                            Number(disk["HealthStatus"]), [.. (disk["OperationalStatus"] as ushort[] ?? []).Select(state => (int)state)]),
                     }));
             }
         }

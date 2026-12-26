@@ -83,15 +83,13 @@ public static class PartText
         var list = InOneSentence(drives.Select(drive => drive.Size is { } size
             ? Text.Format("part.drives.item", ("kind", Text[DriveKey(drive.Kind)]), ("size", DriveSize(size)))
             : Text[DriveKey(drive.Kind)]));
-        if (drives.Any(IsSick))
-        {
-            return $"{list}. {Text["part.drives.sick"]}";
-        }
-
-        return drives.All(drive => drive.IsHealthy == true) ? $"{list}. {Text["part.drives.healthy"]}" : $"{list}.";
+        return drives.Any(drive => drive.Health == DriveHealth.FailurePredicted) ? $"{list}. {Text["part.drives.failing"]}"
+            : drives.Any(drive => drive.Health == DriveHealth.Errors) ? $"{list}. {Text["part.drives.errors"]}"
+            : drives.All(drive => drive.Health == DriveHealth.Good) ? $"{list}. {Text["part.drives.healthy"]}"
+            : $"{list}.";
     }
 
-    private static bool IsSick(PhysicalDrive drive) => drive.IsHealthy == false;
+    private static bool IsSick(PhysicalDrive drive) => drive.Health is DriveHealth.Errors or DriveHealth.FailurePredicted;
 
     private static string InOneSentence(IEnumerable<string> items) => string.Join(", ", items.Select((item, index) =>
         index > 0 && char.IsLower(item[1]) ? $"{char.ToLower(item[0], Culture)}{item[1..]}" : item));
@@ -151,9 +149,13 @@ public static class PartText
         [
             Fact("part.drives.kind", drive.Kind == DriveKind.Unknown ? null : Text[DriveKey(drive.Kind)]),
             Fact("part.drives.size", drive.Size is { } size ? DriveSize(size) : null),
-            Fact("part.drives.health", drive.IsHealthy is { } isHealthy
-                ? Text[isHealthy ? "part.drives.health.good" : "part.drives.health.bad"]
-                : null),
+            Fact("part.drives.health", drive.Health switch
+            {
+                DriveHealth.Good => Text["part.drives.health.good"],
+                DriveHealth.Errors => Text["part.drives.health.errors"],
+                DriveHealth.FailurePredicted => Text["part.drives.health.failing"],
+                _ => null,
+            }),
         ]),
         ScreensPart screens => Groups(screens.Screens, screen => screen.Name, screen =>
         [

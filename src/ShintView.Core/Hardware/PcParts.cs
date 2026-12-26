@@ -79,7 +79,7 @@ public sealed record PhysicalDrive
 
     public long? Size { get; init; }
 
-    public bool? IsHealthy { get; init; }
+    public DriveHealth Health { get; init; }
 }
 
 public sealed record DrivesPart(IReadOnlyList<PhysicalDrive> Drives) : PcPart;
