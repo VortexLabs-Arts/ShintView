@@ -1,0 +1,191 @@
+using ShintView.Core.Alerts;
+using ShintView.Core.Disk;
+using ShintView.Core.Services;
+
+namespace ShintView.Tests.Samples;
+
+public sealed class SamplePrograms : IProgramActions
+{
+    public bool ClosesNicely { get; set; } = true;
+
+    public List<string> Asked { get; } = [];
+
+    public List<string> Forced { get; } = [];
+
+    public Task<bool> CloseAsync(string programId, CancellationToken cancellation)
+    {
+        Asked.Add(programId);
+        return Task.FromResult(ClosesNicely);
+    }
+
+    public Task ForceCloseAsync(string programId, CancellationToken cancellation)
+    {
+        Forced.Add(programId);
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
+{
+    public IReadOnlyList<DiskDrive> Drives { get; set; } = drives.Length > 0 ? drives : [SampleDisk.Main];
+
+    public Task<IReadOnlyList<DiskDrive>> FindDrivesAsync() => Task.FromResult(Drives);
+
+    public List<string> ScannedRoots { get; } = [];
+
+    public TaskCompletionSource? PendingRecycle { get; set; }
+
+    public TaskCompletionSource<DiskTree>? PendingScan { get; set; }
+
+    public ScanProgress? Progress { get; set; }
+
+    public List<string> Recycled { get; } = [];
+
+    public List<bool> Scans { get; } = [];
+
+    public async Task<DiskTree> ScanAsync(
+        DiskDrive drive, bool readsProtected, IProgress<ScanProgress> progress, CancellationToken cancellation)
+    {
+        Scans.Add(readsProtected);
+        ScannedRoots.Add(drive.Root);
+        if (readsProtected && !CanReadProtected)
+        {
+            throw new IOException();
+        }
+
+        if (Progress is { } reached)
+        {
+            progress.Report(reached);
+        }
+
+        return PendingScan is { } pending ? await pending.Task.WaitAsync(cancellation) : SampleDisk.Build();
+    }
+
+    public TaskCompletionSource? PendingSearch { get; set; }
+
+    public RecycleResult RecycleResult { get; set; }
+
+    public bool CanReadProtected { get; set; } = true;
+
+    public bool Uninstalls { get; set; } = true;
+
+    public List<string> Uninstalled { get; } = [];
+
+    public List<IReadOnlyList<string>> OtherCopies { get; } = [];
+
+    public List<DiskFilter> Searches { get; } = [];
+
+    public async Task<FoundItems> FindAsync(
+        DiskTree tree, DiskFilter filter, IProgress<double> progress, CancellationToken cancellation)
+    {
+        Searches.Add(filter);
+        if (PendingSearch is { } pending)
+        {
+            await pending.Task.WaitAsync(cancellation);
+        }
+
+        return filter switch
+        {
+            DiskFilter.Largest => new(DiskFinder.Largest(tree)),
+            DiskFilter.LargeAndOld => new(DiskFinder.LargeAndOld(tree, SamplePc.Now)),
+            DiskFilter.Downloads => new(DiskFinder.Inside(tree, @"C:\Users\Camille\Downloads")),
+            DiskFilter.Duplicates => new(
+            [
+                Copy(1, 1, 2, "Users", "Camille", "Videos", "Mariage Léa et Tom.mov"),
+                Copy(1, 2, 2, "Users", "Camille", "Downloads", "Mariage Léa et Tom (1).mov"),
+                Copy(2, 1, 2, "Users", "Camille", "Pictures", "Camera", "IMG_001.jpg") with { Size = 102 << 20 },
+                Copy(2, 2, 2, "Users", "Camille", "Downloads", "IMG_001 (1).jpg") with { Size = 102 << 20 },
+            ]),
+            DiskFilter.Applications => new(
+            [
+                Application("Baldur's Gate 3", FileCategory.Games, 75, "Program Files (x86)", "Steam", "steamapps", "common", "Baldurs Gate 3"),
+                Application("Hogwarts Legacy", FileCategory.Games, 210, "Program Files (x86)", "Steam", "steamapps", "common", "Hogwarts Legacy"),
+                Application("Adobe Photoshop 2025", FileCategory.Applications, 300, "Program Files", "Adobe"),
+                Application("Microsoft Office", FileCategory.Applications, 640, "Program Files", "Microsoft Office"),
+                Application("Blender 4.5", FileCategory.Applications, 45, "Program Files", "Blender"),
+            ]),
+            DiskFilter.Grown => new(
+                [Grown(9.1, "Users", "Camille", "AppData", "Local"), Grown(6.4, "Users", "Camille", "Videos", "Captures")],
+                SamplePc.Now.AddDays(-12)),
+            _ => new([]),
+        };
+
+        FoundItem Item(params string[] path) => DiskFinder.Describe(tree, SampleDisk.Find(tree, path));
+
+        FoundItem Copy(int group, int number, int count, params string[] path) =>
+            Item(path) with { Copy = new CopyOf(group, number, count) };
+
+        FoundItem Application(string name, FileCategory category, int days, params string[] path) => Item(path) with
+        {
+            Name = name,
+            Location = tree.FullPath(SampleDisk.Find(tree, path)),
+            Category = category,
+            Modified = SamplePc.Now.AddDays(-days),
+            ApplicationId = name,
+        };
+
+        FoundItem Grown(double gigabytes, params string[] path) => Item(path) with { Growth = (long)(gigabytes * (1L << 30)) };
+    }
+
+    public async Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies)
+    {
+        if (PendingRecycle is { } pending)
+        {
+            await pending.Task;
+        }
+
+        if (RecycleResult == RecycleResult.Done)
+        {
+            Recycled.Add(path);
+            OtherCopies.Add(otherCopies);
+        }
+
+        return RecycleResult;
+    }
+
+    public void ShowInFolder(string path)
+    {
+    }
+
+    public bool Uninstall(string applicationId)
+    {
+        Uninstalled.Add(applicationId);
+        return Uninstalls;
+    }
+}
+
+public sealed class SampleIcons : IProgramIcons
+{
+    public IconPixels? Load(string programId) => null;
+}
+
+public sealed class SampleSounds : ISoundPlayer
+{
+    public List<(AlertSound Sound, double Volume)> Played { get; } = [];
+
+    public void Play(AlertSound sound, double percent) => Played.Add((sound, percent));
+}
+
+public sealed class SampleUpdates : IUpdates
+{
+    public string? Newer { get; set; }
+
+    public int Looks { get; private set; }
+
+    public TaskCompletionSource<bool> Install { get; private set; } = new();
+
+    public IProgress<double>? Progress { get; private set; }
+
+    public Task<string?> FindAsync()
+    {
+        Looks++;
+        return Task.FromResult(Newer);
+    }
+
+    public Task<bool> InstallAsync(IProgress<double> progress)
+    {
+        Progress = progress;
+        Install = new TaskCompletionSource<bool>();
+        return Install.Task;
+    }
+}

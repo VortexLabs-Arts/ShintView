@@ -1,0 +1,74 @@
+using System.Runtime.InteropServices;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.UI.WindowsAndMessaging;
+
+namespace ShintView.Windows.Desktop;
+
+public static class DesktopWindow
+{
+    private const WINDOW_EX_STYLE Quiet = WINDOW_EX_STYLE.WS_EX_NOACTIVATE | WINDOW_EX_STYLE.WS_EX_TOOLWINDOW;
+    private const WINDOW_EX_STYLE ClickThrough = WINDOW_EX_STYLE.WS_EX_LAYERED | WINDOW_EX_STYLE.WS_EX_TRANSPARENT;
+
+    public static void NeverTakeFocus(nint window, bool passesClicks)
+    {
+        var handle = new HWND(window);
+        var current = (WINDOW_EX_STYLE)PInvoke.GetWindowLong(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+        var wanted = (current | Quiet) & ~WINDOW_EX_STYLE.WS_EX_APPWINDOW;
+        wanted = passesClicks ? wanted | ClickThrough : wanted & ~WINDOW_EX_STYLE.WS_EX_TRANSPARENT;
+        if (wanted == current)
+        {
+            return;
+        }
+
+        _ = PInvoke.SetWindowLong(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, (int)wanted);
+        if (passesClicks && !current.HasFlag(WINDOW_EX_STYLE.WS_EX_LAYERED))
+        {
+            // A layered window stays invisible until its opacity is given.
+            PInvoke.SetLayeredWindowAttributes(handle, default, 255, LAYERED_WINDOW_ATTRIBUTES_FLAGS.LWA_ALPHA);
+        }
+    }
+
+    public static void PutAboveEverything(nint window) => PInvoke.SetWindowPos(
+        new HWND(window),
+        HWND.HWND_TOPMOST,
+        0,
+        0,
+        0,
+        0,
+        SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+
+    public static unsafe bool IsScreenTaken(nint window)
+    {
+        var front = PInvoke.GetForegroundWindow();
+        if (front.IsNull || front == PInvoke.GetShellWindow() || IsDesktop(front) || HasTitleBar(front))
+        {
+            return false;
+        }
+
+        uint process;
+        _ = PInvoke.GetWindowThreadProcessId(front, &process);
+        var screen = PInvoke.MonitorFromWindow(front, MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST);
+        var here = PInvoke.MonitorFromWindow(new HWND(window), MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST);
+        var details = new MONITORINFO { cbSize = (uint)Marshal.SizeOf<MONITORINFO>() };
+        return process != Environment.ProcessId
+            && screen == here
+            && PInvoke.GetMonitorInfo(screen, ref details)
+            && PInvoke.GetWindowRect(front, out var area)
+            && area.left <= details.rcMonitor.left
+            && area.top <= details.rcMonitor.top
+            && area.right >= details.rcMonitor.right
+            && area.bottom >= details.rcMonitor.bottom;
+    }
+
+    private static bool HasTitleBar(HWND window) =>
+        ((WINDOW_STYLE)PInvoke.GetWindowLong(window, WINDOW_LONG_PTR_INDEX.GWL_STYLE)).HasFlag(WINDOW_STYLE.WS_CAPTION);
+
+    private static bool IsDesktop(HWND window)
+    {
+        Span<char> name = stackalloc char[64];
+        var length = PInvoke.GetClassName(window, name);
+        return name[..length] is "WorkerW" or "Progman";
+    }
+}

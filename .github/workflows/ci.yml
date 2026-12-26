@@ -1,0 +1,106 @@
+name: Vérification
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.part.name }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        part:
+          - name: Écrans
+            id: ecrans
+            filter: FullyQualifiedName~CaptureTests
+          - name: Règles et clics
+            id: regles
+            filter: FullyQualifiedName!~CaptureTests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - name: Les sons viennent bien du script
+        if: runner.os == 'Linux' && matrix.part.id == 'regles'
+        run: python3 tools/generate-sounds.py && git diff --exit-code
+      - run: dotnet restore --locked-mode
+      - run: dotnet build --no-restore
+      - run: dotnet test tests/ShintView.Tests --no-build --filter "${{ matrix.part.filter }}"
+        env:
+          SHINTVIEW_CAPTURES: captures
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: matrix.part.id == 'ecrans'
+        with:
+          name: captures-${{ matrix.os }}
+          path: captures
+          retention-days: 7
+
+  windows:
+    name: Vraie machine Windows (${{ matrix.part.id }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { id: mesures, filter: "FullyQualifiedName~MeasureTests|FullyQualifiedName~ProgramTests" }
+          - { id: application, filter: "FullyQualifiedName~AppTests" }
+          - { id: installateur, filter: "FullyQualifiedName~InstallerTests" }
+          - { id: disque, filter: "FullyQualifiedName~DiskTests|FullyQualifiedName~RecycleTests|FullyQualifiedName~InstalledTests" }
+          - { id: disque-systeme, filter: "FullyQualifiedName~SystemDriveTests" }
+          - { id: widget, filter: "FullyQualifiedName~WidgetTests" }
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - run: dotnet restore --locked-mode
+      - run: dotnet build --no-restore
+      - name: ShintView et Scanner comme dans l'installateur
+        if: matrix.part.id != 'mesures' && matrix.part.id != 'installateur'
+        run: |
+          tools/build.ps1
+          "SHINTVIEW_APP=${{ github.workspace }}/artifacts/ShintView/ShintView.exe" >> $env:GITHUB_ENV
+      - name: Installateur de cette version et de la suivante
+        if: matrix.part.id == 'installateur'
+        run: |
+          tools/pack.ps1
+          tools/pack.ps1 -Version 9.9.9 -Output artifacts/next
+          "SHINTVIEW_INSTALLER=${{ github.workspace }}/artifacts/release/ShintView-Setup.exe" >> $env:GITHUB_ENV
+          "SHINTVIEW_NEXT=${{ github.workspace }}/artifacts/next" >> $env:GITHUB_ENV
+      - name: Écran de taille courante
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - run: dotnet test tests/ShintView.Windows.Tests --no-build --filter "${{ matrix.part.filter }}" --logger "console;verbosity=detailed" --blame-hang-timeout 20m
+        env:
+          SHINTVIEW_CAPTURES: ${{ github.workspace }}/captures
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: bureau-${{ matrix.part.id }}
+          path: captures
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Installateur à essayer
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: matrix.part.id == 'installateur'
+        with:
+          name: ShintView-Setup
+          path: |
+            artifacts/release/ShintView-Setup.exe
+            artifacts/release/ShintView-Setup.exe.sha256
+          if-no-files-found: error
+          retention-days: 30

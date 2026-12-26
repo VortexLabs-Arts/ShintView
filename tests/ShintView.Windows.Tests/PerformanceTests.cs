@@ -1,0 +1,123 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.Versioning;
+using System.Security.Cryptography;
+using ShintView.Core.Services;
+using ShintView.Core.Settings;
+using ShintView.Windows.Disk;
+
+namespace ShintView.Windows.Tests;
+
+[SupportedOSPlatform("windows10.0.17763")]
+public sealed class PerformanceTests(ITestOutputHelper output)
+{
+    private static readonly AppSettings Ready = new() { HasFinishedWelcome = true, Language = "en" };
+
+    [Fact]
+    public void TheWidgetAloneStaysLightForALongTime()
+    {
+        var length = TimeSpan.FromMinutes(double.Parse(
+            Environment.GetEnvironmentVariable("SHINTVIEW_MINUTES") ?? "1", CultureInfo.InvariantCulture));
+        using var app = new RunningApp(settings: Ready, arguments: "--background");
+        Thread.Sleep(TimeSpan.FromSeconds(20));
+        var readings = new List<(double Processor, double Memory)>();
+        var watch = Stopwatch.StartNew();
+        var before = app.Process.TotalProcessorTime;
+        var start = before;
+        while (watch.Elapsed < length)
+        {
+            Thread.Sleep(TimeSpan.FromSeconds(10));
+            app.Process.Refresh();
+            var now = app.Process.TotalProcessorTime;
+            readings.Add((Share(now - before, TimeSpan.FromSeconds(10)), app.Process.PrivateMemorySize64 / 1048576.0));
+            before = now;
+        }
+
+        var average = Share(app.Process.TotalProcessorTime - start, watch.Elapsed);
+        output.WriteLine($"{watch.Elapsed.TotalMinutes:0.0} minutes, {Environment.ProcessorCount} cores");
+        output.WriteLine($"Processor: {average:0.00} % on average, {readings.Max(reading => reading.Processor):0.00} % at most over 10 s");
+        output.WriteLine($"Memory: {readings.Average(reading => reading.Memory):0} MB on average, {readings.Max(reading => reading.Memory):0} MB at most");
+        output.WriteLine($"Working set at the end: {app.Process.WorkingSet64 / 1048576.0:0} MB");
+        foreach (var part in readings.Chunk(Math.Max(1, readings.Count / 10)))
+        {
+            output.WriteLine($"  {part.Average(reading => reading.Processor):0.00} %  {part.Average(reading => reading.Memory):0.0} MB");
+        }
+
+        RunningApp.Capture("widget apres la mesure");
+        app.ChooseInTray("Open ShintView");
+        app.Find("What uses your PC the most");
+        Thread.Sleep(TimeSpan.FromSeconds(5));
+        output.WriteLine($"Memory with the window open: {MemoryOf(app):0} MB");
+        app.Window.Close();
+        Thread.Sleep(TimeSpan.FromSeconds(20));
+        output.WriteLine($"Memory 20 s after closing it: {MemoryOf(app):0} MB");
+        Assert.InRange(average, 0, 1);
+        Assert.InRange(readings.Max(reading => reading.Memory), 0, 150);
+        var third = readings.Count / 3;
+        Assert.InRange(
+            readings[^third..].Average(reading => reading.Memory) - readings[third..^third].Average(reading => reading.Memory), -150, 5);
+        app.Quit();
+
+        static double MemoryOf(RunningApp app)
+        {
+            app.Process.Refresh();
+            return app.Process.PrivateMemorySize64 / 1048576.0;
+        }
+
+        static double Share(TimeSpan used, TimeSpan elapsed) => 100 * used / elapsed / Environment.ProcessorCount;
+    }
+
+    [Fact]
+    public void TheWindowOpensQuickly()
+    {
+        var times = new List<long>();
+        for (var turn = 0; turn < 6; turn++)
+        {
+            using var app = new RunningApp(settings: Ready);
+            app.Find("What uses your PC the most");
+            times.Add(app.Watch.ElapsedMilliseconds);
+            app.Quit();
+        }
+
+        output.WriteLine($"First opening: {times[0]} ms. Next ones: {string.Join(", ", times[1..])} ms.");
+        Assert.InRange(times[1..].Order().ElementAt(2), 0, 2000);
+    }
+
+    [Fact]
+    public async Task AMillionFilesAreRead()
+    {
+        const int Folders = 1000;
+        const int FilesInEach = 1000;
+        using var drive = new TestDrive();
+        var watch = Stopwatch.StartNew();
+        Parallel.For(0, Folders, index =>
+        {
+            var folder = Directory.CreateDirectory($@"{drive.Root}{index / 100}\{index}").FullName;
+            for (var file = 0; file < FilesInEach; file++)
+            {
+                using var _ = File.Create($@"{folder}\{file}.txt");
+            }
+        });
+        output.WriteLine($"{Folders * FilesInEach:N0} files created in {watch.Elapsed.TotalSeconds:0} s");
+
+        var memory = Directory.CreateTempSubdirectory("shintview-").FullName;
+        var disk = new WindowsDisk(
+            memory, new ProtectedScan(Places.Scanner, Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Places.Scanner)))));
+        try
+        {
+            foreach (var readsProtected in new[] { false, true })
+            {
+                watch.Restart();
+                var tree = await disk.ScanAsync(
+                    drive.Drive, readsProtected, new Progress<ScanProgress>(), TestContext.Current.CancellationToken);
+                output.WriteLine($"{(readsProtected ? "With" : "Without")} rights: {tree.Count:N0} elements in {watch.Elapsed.TotalSeconds:0.0} s");
+                Assert.InRange(tree.Count, Folders * FilesInEach, int.MaxValue);
+                Assert.InRange(watch.Elapsed.TotalSeconds, 0, 15);
+            }
+        }
+        finally
+        {
+            Directory.Delete(memory, recursive: true);
+        }
+    }
+}

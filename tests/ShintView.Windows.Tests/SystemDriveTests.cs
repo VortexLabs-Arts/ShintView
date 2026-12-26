@@ -1,0 +1,54 @@
+using System.Diagnostics;
+using System.Runtime.Versioning;
+using System.Security.Cryptography;
+using ShintView.Core.Disk;
+using ShintView.Core.Services;
+using ShintView.Windows.Disk;
+
+namespace ShintView.Windows.Tests;
+
+[SupportedOSPlatform("windows10.0.17763")]
+public sealed class SystemDriveTests(ITestOutputHelper output) : IDisposable
+{
+    private readonly string _memory = Path.Combine(Path.GetTempPath(), $"shintview-{Guid.NewGuid():N}");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_memory))
+        {
+            Directory.Delete(_memory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task TheSystemDriveIsReadWithAndWithoutRights()
+    {
+        var disk = new WindowsDisk(
+            _memory, new ProtectedScan(Places.Scanner, Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Places.Scanner)))));
+        var drive = WindowsDisk.Drives.Single(drive => drive.Root == @"C:\");
+        output.WriteLine($"{drive.Used / 1e9:0.0} GB used for Windows");
+
+        var whole = await Scan("With rights", true);
+        var normal = await Scan("Without rights, first time", false);
+        await Scan("Without rights, second time", false);
+
+        foreach (var node in whole.Children(DiskTree.Root).ToArray().Take(16))
+        {
+            var other = normal.Find(whole.FullPath(node));
+            output.WriteLine(
+                $"{whole.Size(node) / 1e9,8:0.00} GB, {(other is { } seen ? normal.Size(seen) / 1e9 : 0),6:0.00} GB without rights: {whole.Name(node)}");
+        }
+
+        Assert.InRange((double)whole.Size(DiskTree.Root) / drive.Used, 0.95, 1.02);
+        Assert.InRange((double)normal.Size(DiskTree.Root) / drive.Used, 0.8, 1.02);
+        Assert.Empty(Process.GetProcessesByName("ShintView.Scanner"));
+
+        async Task<DiskTree> Scan(string name, bool readsProtected)
+        {
+            var watch = Stopwatch.StartNew();
+            var tree = await disk.ScanAsync(drive, readsProtected, new Progress<ScanProgress>(), TestContext.Current.CancellationToken);
+            output.WriteLine($"{name}: {tree.Count:N0} elements in {watch.Elapsed.TotalSeconds:0.0} s, {tree.Size(DiskTree.Root) / 1e9:0.0} GB seen");
+            return tree;
+        }
+    }
+}

@@ -1,0 +1,662 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using ShintView.App.Theme;
+using ShintView.Core.Disk;
+using ShintView.Core.Services;
+
+namespace ShintView.App.ViewModels;
+
+public sealed record DriveChoice(DiskDrive Drive, string Name, string Usage, double Percent)
+{
+    public override string ToString() => $"{Name}, {Usage}";
+}
+
+public sealed record Crumb(int Node, string Name, bool IsLast);
+
+public sealed record FoundRow(FoundItem Item, string Name, string Location, string Size, string Date, bool CanUninstall, bool IsLocked)
+{
+    public bool CanRecycle => !CanUninstall && !IsLocked;
+
+    public override string ToString() => $"{Name}, {Size}";
+}
+
+public sealed record Legend(string BrushKey, LiveText Text);
+
+public sealed record DiskSelection(string Name, string Size, string Facts, string Path, string? Explanation, bool IsLocked);
+
+public sealed partial class DiskViewModel : PageViewModel
+{
+    private const int ManyScans = 10;
+    private const long WorthReading = 1L << 30;
+
+    private readonly IDiskActions _actions;
+    private readonly Func<DialogViewModel, Task<bool>> _ask;
+    private readonly HashSet<int> _expanded = [];
+    private readonly Queue<DateTime> _recentScans = new();
+    private readonly TimeProvider _clock;
+    private ScanProgress _progress = new(0, 0);
+    private FoundItems _found = new([]);
+    private CancellationTokenSource? _scan;
+    private CancellationTokenSource? _search;
+    private double _searchPercent;
+    private bool _isTranslating;
+    private long _unread;
+    private string? _analyzedRoot;
+
+    public DiskViewModel(IDiskActions actions, Func<DialogViewModel, Task<bool>> ask, TimeProvider? clock = null)
+    {
+        _actions = actions;
+        _ask = ask;
+        _clock = clock ?? TimeProvider.System;
+        Filters = DescribeFilters();
+        State = PageState.Empty;
+        MapDescription = Describe;
+        MapSize = node => Tree is { } tree ? Format.Size(tree.Size(node)) : "";
+        SmallItems = count => Text.Format("disk.small", ("count", Format.Count(count)));
+        _ = RefreshDrivesAsync();
+    }
+
+    public static IReadOnlyList<Legend> Legends { get; } =
+    [
+        .. Enum.GetValues<FileCategory>().Select(category => new Legend($"Map.{category}", new LiveText(CategoryKey(category)))),
+    ];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<DriveChoice> Drives { get; private set; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AnalyzeCommand))]
+    public partial DriveChoice? SelectedDrive { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<Choice<DiskFilter>> Filters { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsMap), nameof(ShowsList))]
+    public partial int FilterIndex { get; set; }
+
+    [ObservableProperty]
+    public partial DiskTree? Tree { get; private set; }
+
+    [ObservableProperty]
+    public partial int Folder { get; private set; }
+
+    [ObservableProperty]
+    public partial int Revision { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ShowsSelection))]
+    public partial int? Selected { get; set; }
+
+    [ObservableProperty]
+    public partial DiskSelection? Selection { get; private set; }
+
+    [ObservableProperty]
+    public partial DiskRows? Rows { get; private set; }
+
+    [ObservableProperty]
+    public partial DiskRow? SelectedRow { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<Crumb> Crumbs { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<FoundRow> Found { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string FoundNote { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FindsNothing))]
+    public partial bool IsSearching { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsSelection))]
+    [NotifyCanExecuteChangedFor(nameof(AnalyzeCommand), nameof(ReadProtectedCommand))]
+    public partial bool IsMoving { get; private set; }
+
+    [ObservableProperty]
+    public partial bool SuggestsLastResult { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanReadProtected))]
+    public partial bool HasReadProtected { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanReadProtected))]
+    public partial string Unread { get; private set; } = "";
+
+    public bool CanReadProtected => Unread.Length > 0 && !HasReadProtected;
+
+    public Func<int, string> MapDescription { get; }
+
+    public Func<int, string> MapSize { get; }
+
+    public Func<int, string> SmallItems { get; }
+
+    public bool HasSelection => Selected is not null;
+
+    public bool ShowsSelection => HasSelection && !IsMoving;
+
+    public bool ShowsMap => IsReady && Filter == DiskFilter.Everything;
+
+    public bool ShowsList => IsReady && Filter != DiskFilter.Everything;
+
+    public bool IsFirstScan => Tree is null;
+
+    public string AnalyzeText => Text[Tree is null ? "disk.analyze" : "disk.analyze.again"];
+
+    public double ProgressPercent => _progress.Percent;
+
+    public string ProgressText => Text.Format(
+        "disk.progress", ("count", Format.Count(_progress.Files)), ("percent", Format.Percent(_progress.Percent)));
+
+    public bool HasFound => Found.Count > 0;
+
+    public bool FindsNothing => !HasFound && !IsSearching;
+
+    public string SearchText => Text.Format("disk.searching", ("percent", Format.Percent(_searchPercent)));
+
+    public string SizeColumn => Text[Filter == DiskFilter.Grown ? "column.growth" : "column.size"];
+
+    public string DateColumn => Text[Filter == DiskFilter.Applications ? "column.installed" : "column.modified"];
+
+    private DiskFilter Filter => (DiskFilter)Math.Max(0, FilterIndex);
+
+    public static string CategoryKey(FileCategory category) => category switch
+    {
+        FileCategory.Games => "category.games",
+        FileCategory.Videos => "category.videos",
+        FileCategory.Images => "category.images",
+        FileCategory.Applications => "category.applications",
+        FileCategory.Documents => "category.documents",
+        FileCategory.Archives => "category.archives",
+        FileCategory.System => "category.system",
+        _ => "category.other",
+    };
+
+    protected override void OnLanguageChanged()
+    {
+        var filter = FilterIndex;
+        ShowDrives([.. Drives.Select(choice => choice.Drive)]);
+        _isTranslating = true;
+        Filters = DescribeFilters();
+        FilterIndex = filter;
+        _isTranslating = false;
+        RefreshRows();
+        RefreshSelection();
+        RefreshFound();
+        RefreshUnread();
+        base.OnLanguageChanged();
+    }
+
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName == nameof(State))
+        {
+            OnPropertyChanged(nameof(ShowsMap));
+            OnPropertyChanged(nameof(ShowsList));
+        }
+    }
+
+    partial void OnTreeChanged(DiskTree? value)
+    {
+        OnPropertyChanged(nameof(IsFirstScan));
+        OnPropertyChanged(nameof(AnalyzeText));
+        _expanded.Clear();
+        Selected = null;
+        Open(DiskTree.Root);
+    }
+
+    partial void OnSelectedChanged(int? value)
+    {
+        if (value is { } node && Tree is { } tree)
+        {
+            var isNewlyExpanded = false;
+            for (var parent = tree.Parent(node); parent > DiskTree.Root && parent != Folder; parent = tree.Parent(parent))
+            {
+                isNewlyExpanded |= _expanded.Add(parent);
+            }
+
+            if (isNewlyExpanded)
+            {
+                RefreshRows();
+            }
+        }
+
+        SelectedRow = Rows?.Of(value);
+        RefreshSelection();
+    }
+
+    partial void OnSelectedRowChanged(DiskRow? value)
+    {
+        if (value is not null)
+        {
+            Selected = value.Node;
+        }
+    }
+
+    partial void OnFilterIndexChanged(int value)
+    {
+        if (!_isTranslating)
+        {
+            FindCommand.Execute(null);
+        }
+    }
+
+    private static string FilterKey(DiskFilter filter) => filter switch
+    {
+        DiskFilter.Everything => "disk.filter.everything",
+        DiskFilter.Largest => "disk.filter.largest",
+        DiskFilter.LargeAndOld => "disk.filter.old",
+        DiskFilter.Duplicates => "disk.filter.duplicates",
+        DiskFilter.Applications => "disk.filter.applications",
+        DiskFilter.Downloads => "disk.filter.downloads",
+        _ => "disk.filter.grown",
+    };
+
+    private static Choice<DiskFilter>[] DescribeFilters() =>
+        [.. Enum.GetValues<DiskFilter>().Select(filter => new Choice<DiskFilter>(filter, Text[FilterKey(filter)]))];
+
+    public async Task RefreshDrivesAsync()
+    {
+        var drives = await _actions.FindDrivesAsync();
+        if (!drives.SequenceEqual(Drives.Select(choice => choice.Drive)))
+        {
+            ShowDrives(drives);
+        }
+    }
+
+    private void ShowDrives(IReadOnlyList<DiskDrive> drives)
+    {
+        var root = SelectedDrive?.Drive.Root;
+        Drives =
+        [
+            .. drives.Select(drive => new DriveChoice(
+                drive,
+                $"{drive.Label} ({drive.Root[..2]})",
+                Text.Format("measure.used", ("used", Format.Size(drive.Used)), ("total", Format.Size(drive.Total))),
+                100.0 * drive.Used / drive.Total)),
+        ];
+        SelectedDrive = Drives.FirstOrDefault(choice => choice.Drive.Root == root) ?? (Drives.Count == 1 ? Drives[0] : null);
+    }
+
+    private string Describe(int node)
+    {
+        if (Tree is not { } tree)
+        {
+            return "";
+        }
+
+        return string.Join(
+            Environment.NewLine,
+            tree.Name(node),
+            $"{Format.Size(tree.Size(node))}, {ShareOf(tree, node)}",
+            KindOf(tree, node),
+            Text.Format("disk.modified", ("date", Format.Date(tree.Modified(node)))),
+            tree.FolderPath(node));
+    }
+
+    private static string KindOf(DiskTree tree, int node)
+    {
+        var category = Text[CategoryKey(tree.Category(node))];
+        return tree.IsFolder(node) ? Text.Format("disk.kind.folder", ("category", category)) : category;
+    }
+
+    private static string ShareOf(DiskTree tree, int node) => Text.Format(
+        "disk.share", ("percent", Format.SmallPercent(Share(tree, node, DiskTree.Root))));
+
+    private static double Share(DiskTree tree, int node, int whole) =>
+        tree.Size(whole) > 0 ? 100.0 * tree.Size(node) / tree.Size(whole) : 0;
+
+    private void RefreshRows()
+    {
+        if (Tree is not { } tree)
+        {
+            return;
+        }
+
+        var selected = Selected;
+        Rows = new DiskRows(tree, Folder, _expanded);
+        Selected = selected;
+        SelectedRow = Rows.Of(selected);
+
+        var crumbs = new List<Crumb>();
+        for (var node = Folder; ; node = tree.Parent(node))
+        {
+            crumbs.Insert(0, new Crumb(node, tree.Name(node), IsLast: node == Folder));
+            if (node == DiskTree.Root)
+            {
+                break;
+            }
+        }
+
+        Crumbs = crumbs;
+    }
+
+    private void RefreshSelection()
+    {
+        if (Tree is not { } tree || Selected is not { } node)
+        {
+            Selection = null;
+            return;
+        }
+
+        var path = tree.FullPath(node);
+        Selection = new DiskSelection(
+            tree.Name(node),
+            Format.Size(tree.Size(node)),
+            string.Join(
+                ", ",
+                ShareOf(tree, node),
+                KindOf(tree, node),
+                Text.Format("disk.modified", ("date", Format.Date(tree.Modified(node))))),
+            tree.FolderPath(node),
+            KnownFolders.TextKeyOf(path) is { } key ? Text[key] : null,
+            KnownFolders.IsLocked(path));
+    }
+
+    private void RefreshFound()
+    {
+        Found = [.. _found.Items.Select(Describe)];
+        FoundNote = _found.ComparedWith is { } date
+            ? Text.Format("disk.filter.grown.since", ("date", Format.Date(date)))
+            : Text[$"{FilterKey(Filter)}.note"];
+        OnPropertyChanged(nameof(HasFound));
+        OnPropertyChanged(nameof(FindsNothing));
+        OnPropertyChanged(nameof(SizeColumn));
+        OnPropertyChanged(nameof(DateColumn));
+        OnPropertyChanged(nameof(SearchText));
+    }
+
+    private static FoundRow Describe(FoundItem item) => new(
+        item,
+        item.Name,
+        item.Copy is { } copy
+            ? Text.Format("disk.copy", ("number", $"{copy.Number}"), ("count", $"{copy.Count}"), ("location", item.Location))
+            : item.Location,
+        item.Growth is { } growth ? $"+{Format.Size(growth)}" : item.Size > 0 ? Format.Size(item.Size) : "",
+        item.Modified is { } date ? Format.Date(date) : "",
+        CanUninstall: item.ApplicationId is not null,
+        IsLocked: item.ApplicationId is null && KnownFolders.IsLocked(PathOf(item)));
+
+    private static string PathOf(FoundItem item) => $@"{item.Location.TrimEnd('\\')}\{item.Name}";
+
+    private bool CanAnalyze() => SelectedDrive is not null && !IsMoving;
+
+    private bool CanReadEverything() => !IsMoving;
+
+    [RelayCommand(CanExecute = nameof(CanAnalyze))]
+    private Task AnalyzeAsync() => ScanAsync(SelectedDrive?.Drive.Root, readsProtected: false);
+
+    [RelayCommand(CanExecute = nameof(CanReadEverything))]
+    private async Task ReadProtectedAsync()
+    {
+        var dialog = new DialogViewModel(
+            Text["disk.protected.title"], Text["disk.protected.text"], Text["disk.protected.confirm"], Text["dialog.cancel"]);
+        if (await _ask(dialog))
+        {
+            await ScanAsync(_analyzedRoot, readsProtected: true);
+        }
+    }
+
+    private async Task ScanAsync(string? root, bool readsProtected)
+    {
+        var now = _clock.GetUtcNow().UtcDateTime;
+        _recentScans.Enqueue(now);
+        while (now - _recentScans.Peek() > TimeSpan.FromMinutes(1))
+        {
+            _recentScans.Dequeue();
+        }
+
+        SuggestsLastResult = _recentScans.Count >= ManyScans && Tree is not null;
+
+        using var scan = new CancellationTokenSource();
+        _scan = scan;
+        Report(new ScanProgress(0, 0));
+        State = PageState.Loading;
+        try
+        {
+            await RefreshDrivesAsync();
+            var drive = Drives.FirstOrDefault(choice => choice.Drive.Root == root)?.Drive ?? throw new IOException($"{root} is gone.");
+            Tree = await _actions.ScanAsync(drive, readsProtected, new Progress<ScanProgress>(Report), scan.Token);
+            HasReadProtected = readsProtected;
+            _analyzedRoot = root;
+            _unread = drive.IsNtfs ? drive.Used - Tree.Size(DiskTree.Root) : 0;
+            RefreshUnread();
+            State = PageState.Ready;
+            if (Filter != DiskFilter.Everything)
+            {
+                await FindAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            State = Tree is null ? PageState.Empty : PageState.Ready;
+        }
+        catch (IOException) when (readsProtected && Tree is not null)
+        {
+            State = PageState.Ready;
+            await _ask(new DialogViewModel(
+                Text["disk.protected.failed.title"], Text["disk.protected.failed.text"], Text["dialog.understood"]));
+        }
+        catch (IOException)
+        {
+            State = PageState.Failed;
+        }
+        finally
+        {
+            _scan = null;
+        }
+    }
+
+    [RelayCommand]
+    private void Stop() => _scan?.Cancel();
+
+    [RelayCommand]
+    private void UseLastResult()
+    {
+        SuggestsLastResult = false;
+        Stop();
+    }
+
+    [RelayCommand]
+    private void DismissSuggestion() => SuggestsLastResult = false;
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task FindAsync()
+    {
+        _search?.Cancel();
+        _found = new([]);
+        ReportSearch(0);
+        if (Tree is not { } tree || Filter == DiskFilter.Everything)
+        {
+            return;
+        }
+
+        using var search = new CancellationTokenSource();
+        _search = search;
+        IsSearching = true;
+        RefreshFound();
+        try
+        {
+            var found = await _actions.FindAsync(tree, Filter, new Progress<double>(ReportSearch), search.Token);
+            if (_search == search)
+            {
+                _found = found;
+            }
+        }
+        catch (OperationCanceledException) when (search.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            if (_search == search)
+            {
+                _search = null;
+                IsSearching = false;
+                RefreshFound();
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void Open(int node)
+    {
+        if (Tree is not { } tree || !tree.IsFolder(node))
+        {
+            return;
+        }
+
+        Folder = node;
+        RefreshRows();
+    }
+
+    [RelayCommand]
+    private void OpenParent()
+    {
+        if (Tree is { } tree && Folder != DiskTree.Root)
+        {
+            Open(tree.Parent(Folder));
+        }
+    }
+
+    [RelayCommand]
+    private void Toggle(DiskRow row)
+    {
+        if (!_expanded.Remove(row.Node))
+        {
+            _expanded.Add(row.Node);
+        }
+
+        RefreshRows();
+    }
+
+    [RelayCommand]
+    private void ShowInFolder()
+    {
+        if (Tree is { } tree && Selected is { } node)
+        {
+            _actions.ShowInFolder(tree.FullPath(node));
+        }
+    }
+
+    [RelayCommand]
+    private Task RecycleAsync() => Tree is { } tree && Selected is { } node
+        ? AskAndRecycleAsync(DiskFinder.Describe(tree, node))
+        : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task RecycleFoundAsync(FoundRow row) => AskAndRecycleAsync(row.Item);
+
+    [RelayCommand]
+    private async Task UninstallAsync(FoundRow row)
+    {
+        var dialog = new DialogViewModel(
+            Text.Format("uninstall.title", ("name", row.Name)), Text["uninstall.text"], Text["disk.uninstall"], Text["dialog.cancel"]);
+        if (await _ask(dialog) && !_actions.Uninstall(row.Item.ApplicationId ?? ""))
+        {
+            await _ask(new DialogViewModel(Text["uninstall.failed.title"], Text["uninstall.failed.text"], Text["dialog.understood"]));
+        }
+    }
+
+    private async Task AskAndRecycleAsync(FoundItem item)
+    {
+        var dialog = new DialogViewModel(
+            Text["recycle.title"], Text["recycle.text"], Text["recycle.confirm"], Text["dialog.cancel"])
+        {
+            Facts =
+            [
+                new(Text["recycle.name"], item.Name),
+                new(Text["recycle.size"], Format.Size(item.Size)),
+                new(Text["recycle.location"], item.Location),
+            ],
+        };
+        if (!await _ask(dialog))
+        {
+            return;
+        }
+
+        var tree = Tree;
+        string[] otherCopies = item.Copy is null
+            ? []
+            : [.. _found.Items.Where(other => other.Copy?.Group == item.Copy.Group && other != item).Select(PathOf)];
+        IsMoving = true;
+        RecycleResult result;
+        try
+        {
+            result = await _actions.RecycleAsync(PathOf(item), otherCopies);
+        }
+        finally
+        {
+            IsMoving = false;
+        }
+
+        if (result == RecycleResult.Done)
+        {
+            Forget(tree, item);
+            return;
+        }
+
+        if (result == RecycleResult.Erased)
+        {
+            Forget(tree, item);
+            await _ask(new DialogViewModel(Text["recycle.erased.title"], Text["recycle.erased.text"], Text["dialog.understood"]));
+            return;
+        }
+
+        await _ask(new DialogViewModel(Text["recycle.refused.title"], Text[RefusalKey(result)], Text["dialog.understood"]));
+    }
+
+    private void Forget(DiskTree? tree, FoundItem item)
+    {
+        if (tree is null || tree != Tree || item.Node is not { } node)
+        {
+            return;
+        }
+
+        tree.Remove(node);
+        _found = _found with { Items = DuplicateFinder.Renumber([.. _found.Items.Where(found => found.Node is not { } other || !tree.Is(other, NodeKinds.Removed))]) };
+        Revision++;
+        Selected = null;
+        if (tree.Is(Folder, NodeKinds.Removed))
+        {
+            Folder = tree.Parent(node);
+        }
+
+        RefreshRows();
+        RefreshFound();
+    }
+
+    private static string RefusalKey(RecycleResult result) => result switch
+    {
+        RecycleResult.Locked => "recycle.refused.locked",
+        RecycleResult.NotThere => "recycle.refused.gone",
+        RecycleResult.TooBigForTheBin => "recycle.refused.big",
+        RecycleResult.NoBinOnThisDrive => "recycle.refused.nobin",
+        RecycleResult.InUse => "recycle.refused.inuse",
+        RecycleResult.LastCopy => "recycle.refused.lastcopy",
+        RecycleResult.OnlyOnline => "recycle.refused.online",
+        RecycleResult.Link => "recycle.refused.link",
+        _ => "recycle.refused.windows",
+    };
+
+    private void RefreshUnread()
+    {
+        Unread = _unread > WorthReading ? Text.Format("disk.unread", ("size", Format.Size(_unread))) : "";
+    }
+
+    private void ReportSearch(double percent)
+    {
+        _searchPercent = percent;
+        OnPropertyChanged(nameof(SearchText));
+    }
+
+    private void Report(ScanProgress progress)
+    {
+        _progress = progress;
+        OnPropertyChanged(nameof(ProgressPercent));
+        OnPropertyChanged(nameof(ProgressText));
+    }
+}

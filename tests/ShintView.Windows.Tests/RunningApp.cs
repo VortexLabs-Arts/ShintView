@@ -1,0 +1,175 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Capturing;
+using FlaUI.Core.Definitions;
+using FlaUI.UIA3;
+using ShintView.Core.Settings;
+
+namespace ShintView.Windows.Tests;
+
+public sealed partial class RunningApp : IDisposable
+{
+    private const uint TrayMessage = 0x0400 + 1;
+    private const nint ContextMenu = 0x007B;
+
+    private readonly UIA3Automation _automation = new();
+
+    public RunningApp(Process process)
+    {
+        Watch = Stopwatch.StartNew();
+        Process = process;
+    }
+
+    public RunningApp(bool isFirstLaunch = true, AppSettings? settings = null, params string[] arguments)
+    {
+        Assert.SkipUnless(
+            Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true", "These tests replace the settings of ShintView.");
+        if (isFirstLaunch && Directory.Exists(Places.Settings))
+        {
+            Directory.Delete(Places.Settings, recursive: true);
+        }
+
+        if (settings is not null)
+        {
+            Assert.True(new SettingsFile(Path.Combine(Places.Settings, "settings.json")).Save(settings));
+        }
+
+        Watch = Stopwatch.StartNew();
+        Process = Process.Start(Places.App, arguments);
+    }
+
+    public Stopwatch Watch { get; }
+
+    public Process Process { get; }
+
+    public static nint TrayWindow
+    {
+        get
+        {
+            var tray = FindWindowEx(0, 0, "ShintView.Tray", null);
+            Assert.NotEqual(0, tray);
+            return tray;
+        }
+    }
+
+    public Window Window => WaitFor("the window", FindWindow);
+
+    public bool HasWindow => FindWindow() is not null;
+
+    public static T WaitFor<T>(string what, Func<T?> find, int seconds = 20)
+        where T : class
+    {
+        var watch = Stopwatch.StartNew();
+        while (watch.Elapsed.TotalSeconds < seconds)
+        {
+            if (find() is { } found)
+            {
+                return found;
+            }
+
+            Thread.Sleep(50);
+        }
+
+        Capture($"echec {what}");
+        throw new TimeoutException($"Never seen: {what}");
+    }
+
+    public static void Capture(string name)
+    {
+        if (Environment.GetEnvironmentVariable("SHINTVIEW_CAPTURES") is { Length: > 0 } folder)
+        {
+            Directory.CreateDirectory(folder);
+            using var image = FlaUI.Core.Capturing.Capture.Screen();
+            image.ToFile(Path.Combine(folder, $"{name}.png"));
+        }
+    }
+
+    public static string DescribeWindows()
+    {
+        using var automation = new UIA3Automation();
+        return string.Join('\n', automation.GetDesktop().FindAllChildren()
+            .Where(window => window.Properties.ProcessId.ValueOrDefault == Environment.ProcessId)
+            .SelectMany(window => window.FindAllDescendants().Prepend(window))
+            .Select(part => $"{part.Properties.ControlType.ValueOrDefault} {part.Properties.ClassName.ValueOrDefault} {part.Properties.Name.ValueOrDefault}"));
+    }
+
+    public AutomationElement Find(string name, ControlType? type = null) => WaitFor(name, () => Window
+        .FindAllDescendants(condition => condition.ByName(name))
+        .FirstOrDefault(element => !element.IsOffscreen && (type is null || element.ControlType == type)));
+
+    public bool Shows(string name) => FindWindow()?.FindFirstDescendant(condition => condition.ByName(name)) is { IsOffscreen: false };
+
+    public void Click(string name, ControlType? type = null)
+    {
+        Find(name, type).Click();
+        Thread.Sleep(300);
+    }
+
+    public AutomationElement FindLast(string name, ControlType type) => WaitFor(name, () => Window
+        .FindAllDescendants(condition => condition.ByName(name).And(condition.ByControlType(type)))
+        .LastOrDefault(element => !element.IsOffscreen && element.IsEnabled));
+
+    public void WaitUntilGone(string name) => WaitFor($"the end of {name}", () => Shows(name) ? null : "gone");
+
+    public void AnalyzeDrive(string root)
+    {
+        Click("Disk", ControlType.ListItem);
+        Click("Choose a disk", ControlType.ComboBox);
+        WaitFor("the drive", () => Window.FindAllDescendants(condition => condition.ByControlType(ControlType.ListItem))
+            .FirstOrDefault(item => item.Name.Contains($"({root[..2]})", StringComparison.Ordinal))).Click();
+        Click("Analyze", ControlType.Button);
+        Find("Analyze again", ControlType.Button);
+    }
+
+    public void SkipWelcome()
+    {
+        for (var step = 0; step < 3; step++)
+        {
+            Click("Skip", ControlType.Button);
+        }
+
+        Find("Home");
+    }
+
+    public void ChooseInTray(string name)
+    {
+        var tray = TrayWindow;
+        PostMessage(tray, TrayMessage, (300 << 16) | 300, ContextMenu);
+        var item = WaitFor($"menu {name}", () => _automation.GetDesktop()
+            .FindFirstDescendant(condition => condition.Menu())?
+            .FindFirstDescendant(condition => condition.ByName(name)));
+        Capture("menu de l'icone");
+        item.Click();
+        Thread.Sleep(300);
+    }
+
+    public void Quit()
+    {
+        ChooseInTray("Quit ShintView");
+        Assert.True(Process.WaitForExit(10_000));
+        Assert.Equal(0, Process.ExitCode);
+    }
+
+    public void Dispose()
+    {
+        if (!Process.HasExited)
+        {
+            Process.Kill();
+            Process.WaitForExit();
+        }
+
+        Process.Dispose();
+        _automation.Dispose();
+    }
+
+    private Window? FindWindow() => _automation.GetDesktop()
+        .FindFirstChild(condition => condition.ByName("ShintView").And(condition.ByProcessId(Process.Id)))?.AsWindow();
+
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindowEx(nint parent, nint after, string kind, string? title);
+
+    [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PostMessage(nint window, uint message, nint first, nint second);
+}

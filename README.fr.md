@@ -1,0 +1,49 @@
+# ShintView
+
+[English](README.md)
+
+Comprendre en 10 secondes pourquoi votre PC rame ou est plein. Gratuit, sans publicité et sans compte.
+
+![Accueil : ce qui ralentit le PC et quoi faire](docs/captures/sombre-fr/02-accueil-3-orange.png)
+
+- **Accueil** : une phrase simple, une cause, un conseil.
+- **Programmes** : ce qui utilise votre PC, et un bouton pour le fermer.
+- **Disque** : une carte de ce qui prend de la place, les doublons, les gros fichiers anciens, les jeux et applications, ce qui a grossi.
+- **Widget** : un petit affichage sur le bureau, à vos couleurs.
+
+![Carte du disque](docs/captures/clair-fr/04-disque-3-carte.png)
+
+## Installer
+
+1. Télécharger `ShintView-Setup.exe` sur la [page des versions](https://github.com/VortexLabs-Arts/ShintView/releases).
+2. L'ouvrir. Aucun droit administrateur n'est demandé.
+
+Windows peut afficher « Windows a protégé votre ordinateur ». Cela arrive avec les nouveaux programmes sans signature payante. Cliquer sur **Informations complémentaires**, puis **Exécuter quand même**. Le fichier `ShintView-Setup.exe.sha256` permet de vérifier que le téléchargement est le bon.
+
+Windows 10 (1809 ou plus récent) ou Windows 11, 64 bits. Pour retirer ShintView : Paramètres de Windows, Applications. Il ne reste rien.
+
+## Vos fichiers et votre vie privée
+
+- Rien sur vous ni sur votre PC n'est jamais envoyé. La seule connexion cherche les nouvelles versions sur GitHub, et vous pouvez la refuser.
+- ShintView n'efface jamais un fichier pour toujours. Il le met à la Corbeille, après avoir demandé. Si c'est impossible, il refuse.
+- Les dossiers de Windows et des programmes sont verrouillés.
+- Seul « Tout lire » demande les droits administrateur, quand vous cliquez. Il lit seulement les noms et les tailles, puis s'arrête.
+
+## Pas encore testé
+
+Chaque changement est testé sur une vraie machine Windows chez GitHub (Windows Server 2025). Ceci n'a pas été testé :
+
+- Windows 10 et Windows 11 sur un PC de maison ;
+- le widget au-dessus d'un vrai jeu ;
+- un PC qui se met vraiment en veille, plusieurs écrans, un vrai dossier OneDrive.
+
+## Construire
+
+```bash
+dotnet build
+dotnet test
+```
+
+Sous Windows, `tools/pack.ps1` fabrique l'installateur.
+
+Licence [MIT](LICENSE). Éléments utilisés : [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

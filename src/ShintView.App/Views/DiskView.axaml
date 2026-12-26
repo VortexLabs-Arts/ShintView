@@ -1,0 +1,262 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.DiskView"
+             x:DataType="vm:DiskViewModel">
+  <UserControl.Styles>
+    <Style Selector="ListBox.tree ListBoxItem">
+      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="Padding" Value="8,0,12,0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="BorderThickness" Value="2,0,0,0" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.tree ListBoxItem:selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+    </Style>
+  </UserControl.Styles>
+  <Grid Margin="32,44,32,24" RowDefinitions="Auto,Auto,*">
+    <Grid ColumnDefinitions="Auto,*,Auto">
+      <TextBlock Classes="display" Text="{t:Tr disk.title}" />
+      <ComboBox Grid.Column="1"
+                Width="336"
+                Margin="20,0,0,0"
+                AutomationProperties.Name="{t:Tr disk.choose}"
+                IsEnabled="{Binding !IsLoading}"
+                ItemsSource="{Binding Drives}"
+                SelectedItem="{Binding SelectedDrive}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:DriveChoice">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="trim" Text="{Binding Name}" />
+              <TextBlock Grid.Column="1" Classes="soft" Margin="12,0,0,0" Text="{Binding Usage}" />
+            </Grid>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <Panel Grid.Column="2">
+        <Button Classes.primary="{Binding IsFirstScan}"
+                Command="{Binding AnalyzeCommand}"
+                Content="{Binding AnalyzeText}"
+                IsVisible="{Binding !IsLoading}" />
+        <Button Command="{Binding StopCommand}" Content="{t:Tr disk.stop}" IsVisible="{Binding IsLoading}" />
+      </Panel>
+    </Grid>
+
+    <c:Notice Grid.Row="1"
+              Margin="0,16,0,0"
+              Text="{t:Tr disk.suggest}"
+              Dismiss="{Binding DismissSuggestionCommand}"
+              IsVisible="{Binding SuggestsLastResult}">
+      <Button Classes="small" Margin="0,0,8,0" Command="{Binding UseLastResultCommand}" Content="{t:Tr disk.suggest.use}" />
+    </c:Notice>
+
+    <c:PageMessage Grid.Row="2"
+                   Title="{t:Tr disk.empty.title}"
+                   Text="{t:Tr disk.empty.text}"
+                   Icon="{StaticResource Icon.Disk}"
+                   IsVisible="{Binding IsEmpty}" />
+    <c:PageMessage Grid.Row="2"
+                   Title="{t:Tr disk.failed.title}"
+                   Text="{t:Tr disk.failed.text}"
+                   Icon="{StaticResource Icon.Watch}"
+                   IsVisible="{Binding IsFailed}" />
+    <StackPanel Grid.Row="2" Width="400" VerticalAlignment="Center" IsVisible="{Binding IsLoading}" Spacing="16">
+      <TextBlock Classes="title" HorizontalAlignment="Center" Text="{t:Tr disk.scanning}" />
+      <c:MeterBar Percent="{Binding ProgressPercent}" />
+      <TextBlock Classes="soft" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite" Text="{Binding ProgressText}" />
+    </StackPanel>
+
+    <Grid Grid.Row="2" Margin="0,8,0,0" RowDefinitions="Auto,*" IsVisible="{Binding IsReady}">
+      <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+        <ListBox Classes="tabs"
+                 AutomationProperties.Name="{t:Tr disk.filter.label}"
+                 ItemsSource="{Binding Filters}"
+                 SelectedIndex="{Binding FilterIndex}">
+          <ListBox.ItemTemplate>
+            <DataTemplate><TextBlock Text="{ReflectionBinding Label}" /></DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+
+      <Grid Grid.Row="1" RowDefinitions="Auto,*,Auto,Auto" IsVisible="{Binding ShowsMap}">
+        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="12" IsVisible="{Binding CanReadProtected}">
+          <TextBlock Classes="small soft" Text="{Binding Unread}" />
+          <Button Classes="link" Command="{Binding ReadProtectedCommand}" Content="{t:Tr disk.unread.read}" />
+        </StackPanel>
+        <ItemsControl Margin="0,8" HorizontalAlignment="Left" ItemsSource="{Binding Crumbs}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:Crumb">
+              <StackPanel Height="24" Orientation="Horizontal">
+                <Button Classes="link"
+                        Command="{Binding $parent[ItemsControl].((vm:DiskViewModel)DataContext).OpenCommand}"
+                        CommandParameter="{Binding Node}"
+                        IsVisible="{Binding !IsLast}">
+                  <TextBlock Text="{Binding Name}" />
+                </Button>
+                <c:LineIcon Width="14"
+                            Height="14"
+                            Margin="4,0"
+                            Data="{StaticResource Icon.Right}"
+                            Foreground="{DynamicResource InkSoft}"
+                            IsVisible="{Binding !IsLast}" />
+                <TextBlock Classes="strong" Text="{Binding Name}" IsVisible="{Binding IsLast}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Grid Grid.Row="1" ColumnDefinitions="3*,16,2*">
+          <c:DiskMap Name="Map"
+                     AutomationProperties.Name="{t:Tr disk.map}"
+                     Description="{Binding MapDescription}"
+                     Folder="{Binding Folder}"
+                     Revision="{Binding Revision}"
+                     Selected="{Binding Selected}"
+                     SizeText="{Binding MapSize}"
+                     SmallItemsText="{Binding SmallItems}"
+                     Tree="{Binding Tree}" />
+          <Border Grid.Column="2" Classes="card" ClipToBounds="True">
+            <ListBox Name="Tree"
+                     Classes="tree"
+                     AutomationProperties.Name="{t:Tr disk.tree}"
+                     ItemsSource="{Binding Rows}"
+                     SelectedItem="{Binding SelectedRow}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:DiskRow">
+                  <Grid ColumnDefinitions="Auto,Auto,Auto,*,48,72" Background="Transparent">
+                    <Border Width="{Binding Indent}" />
+                    <Panel Grid.Column="1" Width="24">
+                      <Button Classes="icon"
+                              Width="24"
+                              MinHeight="24"
+                              AutomationProperties.Name="{t:Tr disk.toggle}"
+                              Command="{Binding $parent[ListBox].((vm:DiskViewModel)DataContext).ToggleCommand}"
+                              CommandParameter="{Binding}"
+                              Focusable="False"
+                              IsVisible="{Binding IsFolder}">
+                        <c:LineIcon Width="14" Height="14" Data="{StaticResource Icon.Right}">
+                          <c:LineIcon.RenderTransform>
+                            <RotateTransform Angle="{Binding IsExpanded, Converter={x:Static t:Converters.QuarterTurn}}" />
+                          </c:LineIcon.RenderTransform>
+                        </c:LineIcon>
+                      </Button>
+                    </Panel>
+                    <Panel Grid.Column="2" Margin="4,0,8,0">
+                      <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Folder}" Foreground="{DynamicResource InkSoft}" IsVisible="{Binding IsFolder}" />
+                      <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.File}" Foreground="{DynamicResource InkSoft}" IsVisible="{Binding !IsFolder}" />
+                    </Panel>
+                    <TextBlock Grid.Column="3" Classes="trim" Text="{Binding Name}" ToolTip.Tip="{Binding Name}" />
+                    <c:MeterBar Grid.Column="4" Margin="8,0,0,0" Percent="{Binding Percent}" />
+                    <TextBlock Grid.Column="5" Classes="number" Text="{Binding Size}" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Border>
+        </Grid>
+
+        <ItemsControl Grid.Row="2" Margin="0,12,0,0" ItemsSource="{x:Static vm:DiskViewModel.Legends}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel ItemSpacing="16" LineSpacing="4" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:Legend">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <c:Swatch Width="12" Height="12" BrushKey="{Binding BrushKey}" />
+                <TextBlock Classes="small soft" Text="{Binding Text.Value}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Border Grid.Row="3" Margin="0,12,0,0" Padding="0,12,0,0" MinHeight="84" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+          <Panel>
+            <TextBlock Classes="body soft" Text="{t:Tr disk.select}" IsVisible="{Binding !HasSelection}" />
+            <TextBlock Classes="body soft" AutomationProperties.LiveSetting="Polite" Text="{t:Tr recycle.moving}" IsVisible="{Binding IsMoving}" />
+            <Grid ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding ShowsSelection}">
+              <StackPanel VerticalAlignment="Center" Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <TextBlock Classes="heading" Text="{Binding Selection.Name}" />
+                  <TextBlock Classes="heading" Text="{Binding Selection.Size}" />
+                </StackPanel>
+                <TextBlock Classes="soft trim" Text="{Binding Selection.Facts}" />
+                <TextBlock Classes="body" Text="{Binding Selection.Explanation}" IsVisible="{Binding Selection.Explanation, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="soft trim" Text="{Binding Selection.Path}" IsVisible="{Binding Selection.Explanation, Converter={x:Static ObjectConverters.IsNull}}" />
+              </StackPanel>
+              <Button Grid.Column="1" Margin="16,0,0,0" Command="{Binding ShowInFolderCommand}" Content="{t:Tr disk.show}" />
+              <Button Grid.Column="2"
+                      Margin="8,0,0,0"
+                      Command="{Binding RecycleCommand}"
+                      Content="{t:Tr disk.recycle}"
+                      IsVisible="{Binding !Selection.IsLocked}" />
+              <StackPanel Grid.Column="2" Margin="16,0,0,0" MaxWidth="200" Orientation="Horizontal" Spacing="8" IsVisible="{Binding Selection.IsLocked}">
+                <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Lock}" Foreground="{DynamicResource InkSoft}" />
+                <TextBlock Classes="small soft" Width="168" Text="{t:Tr disk.locked}" TextWrapping="Wrap" />
+              </StackPanel>
+            </Grid>
+          </Panel>
+        </Border>
+      </Grid>
+
+      <Grid Grid.Row="1" RowDefinitions="Auto,*" IsVisible="{Binding ShowsList}">
+        <TextBlock Classes="body soft" Margin="0,16" Text="{Binding FoundNote}" IsVisible="{Binding !IsMoving}" />
+        <TextBlock Classes="body soft" Margin="0,16" AutomationProperties.LiveSetting="Polite" Text="{t:Tr recycle.moving}" IsVisible="{Binding IsMoving}" />
+        <TextBlock Grid.Row="1" Classes="soft" HorizontalAlignment="Center" Text="{t:Tr disk.found.empty}" IsVisible="{Binding FindsNothing}" />
+        <TextBlock Grid.Row="1" Classes="soft" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite" Text="{Binding SearchText}" IsVisible="{Binding IsSearching}" />
+        <Border Grid.Row="1" Classes="card" ClipToBounds="True" VerticalAlignment="Top" IsVisible="{Binding HasFound}">
+          <Grid RowDefinitions="Auto,*">
+            <Grid Margin="20,0" Height="36" ColumnDefinitions="*,96,120,200">
+              <TextBlock Classes="small soft" Text="{t:Tr column.name}" />
+              <TextBlock Grid.Column="1" Classes="small soft number" Text="{Binding SizeColumn}" />
+              <TextBlock Grid.Column="2" Classes="small soft number" Text="{Binding DateColumn}" />
+            </Grid>
+            <ListBox Grid.Row="1" Classes="rows" AutomationProperties.Name="{Binding FoundNote}" ItemsSource="{Binding Found}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:FoundRow">
+                  <Grid Margin="0,8" ColumnDefinitions="*,96,120,200">
+                    <StackPanel Margin="0,0,16,0" Spacing="2">
+                      <TextBlock Classes="trim" Text="{Binding Name}" />
+                      <TextBlock Classes="small soft trim" Text="{Binding Location}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Classes="number" Text="{Binding Size}" />
+                    <TextBlock Grid.Column="2" Classes="number" Text="{Binding Date}" />
+                    <Button Grid.Column="3"
+                            Classes="small"
+                            HorizontalAlignment="Right"
+                            Command="{Binding $parent[ListBox].((vm:DiskViewModel)DataContext).RecycleFoundCommand}"
+                            CommandParameter="{Binding}"
+                            Content="{t:Tr disk.recycle}"
+                            IsVisible="{Binding CanRecycle}" />
+                    <Button Grid.Column="3"
+                            Classes="small"
+                            HorizontalAlignment="Right"
+                            Command="{Binding $parent[ListBox].((vm:DiskViewModel)DataContext).UninstallCommand}"
+                            CommandParameter="{Binding}"
+                            Content="{t:Tr disk.uninstall}"
+                            IsVisible="{Binding CanUninstall}" />
+                    <StackPanel Grid.Column="3"
+                                HorizontalAlignment="Right"
+                                Background="Transparent"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                ToolTip.Tip="{t:Tr disk.locked}"
+                                IsVisible="{Binding IsLocked}">
+                      <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Lock}" Foreground="{DynamicResource InkSoft}" />
+                      <TextBlock Classes="soft" Text="{t:Tr programs.locked}" />
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>

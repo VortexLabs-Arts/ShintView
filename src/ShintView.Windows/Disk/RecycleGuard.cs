@@ -1,0 +1,205 @@
+using System.IO.Enumeration;
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+using Microsoft.Win32.SafeHandles;
+using ShintView.Core.Disk;
+using ShintView.Core.Services;
+using ShintView.Windows.Programs;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.Storage.FileSystem;
+
+namespace ShintView.Windows.Disk;
+
+[SupportedOSPlatform("windows10.0.17763")]
+public static class RecycleGuard
+{
+    private const uint Fixed = 3;
+    private const uint ReadAttributes = 0x80;
+    private const int LongestPath = 240;
+    private const string LongPath = @"\\?\";
+
+    private static readonly Environment.SpecialFolder[] ClosedPlaces =
+    [
+        Environment.SpecialFolder.Windows,
+        Environment.SpecialFolder.ProgramFiles,
+        Environment.SpecialFolder.ProgramFilesX86,
+        Environment.SpecialFolder.CommonApplicationData,
+    ];
+
+    private static readonly Environment.SpecialFolder[] KeptPlaces =
+    [
+        Environment.SpecialFolder.UserProfile,
+        Environment.SpecialFolder.ApplicationData,
+        Environment.SpecialFolder.LocalApplicationData,
+        Environment.SpecialFolder.DesktopDirectory,
+        Environment.SpecialFolder.MyDocuments,
+        Environment.SpecialFolder.MyMusic,
+        Environment.SpecialFolder.MyPictures,
+        Environment.SpecialFolder.MyVideos,
+    ];
+
+    private static readonly string[] OneDriveNames = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
+
+    public static RecycleResult Check(string path, out string realPath)
+    {
+        realPath = "";
+        if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            return RecycleResult.NoBinOnThisDrive;
+        }
+
+        using var handle = Open(path);
+        if (handle.IsInvalid)
+        {
+            return (WIN32_ERROR)Marshal.GetLastPInvokeError() is WIN32_ERROR.ERROR_FILE_NOT_FOUND or WIN32_ERROR.ERROR_PATH_NOT_FOUND
+                ? RecycleResult.NotThere
+                : RecycleResult.Refused;
+        }
+
+        if (RealPathOf(handle) is not { } real)
+        {
+            return RecycleResult.NoBinOnThisDrive;
+        }
+
+        realPath = real;
+        var attributes = File.GetAttributes(LongPath + real);
+        if (OnlineFiles.IsOnlineOnly(attributes))
+        {
+            return RecycleResult.OnlyOnline;
+        }
+
+        if (attributes.HasFlag(FileAttributes.ReparsePoint) && new FileInfo(LongPath + real).LinkTarget is not null)
+        {
+            return RecycleResult.Link;
+        }
+
+        // Without its \\?\ prefix, Windows would read such a name as the one next to it.
+        if (real.Split('\\').Any(name => name.EndsWith(' ') || name.EndsWith('.')))
+        {
+            return RecycleResult.Refused;
+        }
+
+        if (IsLocked(real))
+        {
+            return RecycleResult.Locked;
+        }
+
+        if (PInvoke.GetDriveType(Path.GetPathRoot(real)!) != Fixed)
+        {
+            return RecycleResult.NoBinOnThisDrive;
+        }
+
+        var bin = BinSettings.Of(Path.GetPathRoot(real)!);
+        if (!bin.IsOn)
+        {
+            return RecycleResult.NoBinOnThisDrive;
+        }
+
+        return attributes.HasFlag(FileAttributes.Directory) ? CheckContent(real, bin.Capacity)
+            : new FileInfo(LongPath + real).Length < bin.Capacity ? RecycleResult.Done
+            : RecycleResult.TooBigForTheBin;
+    }
+
+    public static string? RealPath(string path)
+    {
+        using var handle = Open(path, FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS);
+        return handle.IsInvalid ? null : RealPathOf(handle);
+    }
+
+    private static SafeFileHandle Open(
+        string path,
+        FILE_FLAGS_AND_ATTRIBUTES flags = FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_OPEN_REPARSE_POINT) => PInvoke.CreateFile(
+        LongPath + path,
+        ReadAttributes,
+        FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE,
+        null,
+        FILE_CREATION_DISPOSITION.OPEN_EXISTING,
+        flags,
+        null);
+
+    private static bool IsLocked(string path)
+    {
+        if (KnownFolders.IsLocked(path))
+        {
+            return true;
+        }
+
+        var closed = ClosedPlaces.Select(Environment.GetFolderPath)
+            .Append(AppContext.BaseDirectory)
+            .Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ShintView"))
+            .SelectMany(BothPaths)
+            .ToArray();
+        var kept = KeptPlaces.Select(Environment.GetFolderPath)
+            .Append(WindowsDisk.DownloadsFolder)
+            .Concat(OneDriveNames.Select(name => Environment.GetEnvironmentVariable(name) ?? ""))
+            .SelectMany(BothPaths)
+            .ToArray();
+
+        // Some installers register a whole personal folder as theirs: that must not lock everything in it.
+        var programs = InstalledPrograms.Folders.SelectMany(BothPaths).Where(place => !kept.Any(folder => IsSameOrInside(folder, place)));
+        return closed.Concat(programs).Any(place => IsSameOrInside(path, place) || IsSameOrInside(place, path))
+            || kept.Any(place => IsSameOrInside(place, path));
+    }
+
+    private static RecycleResult CheckContent(string folder, long capacity)
+    {
+        try
+        {
+            var everything = new FileSystemEnumerable<FileSystemInfo>(
+                LongPath + folder,
+                (ref FileSystemEntry entry) => entry.ToFileSystemInfo(),
+                new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false, RecurseSubdirectories = true })
+            {
+                ShouldRecursePredicate = (ref FileSystemEntry entry) =>
+                    !entry.Attributes.HasFlag(FileAttributes.ReparsePoint) || entry.ToFileSystemInfo().LinkTarget is null,
+            };
+            long size = 0;
+            foreach (var item in everything)
+            {
+                size += item is FileInfo file ? file.Length : 0;
+                if (size >= capacity || item.FullName.Length - LongPath.Length > LongestPath)
+                {
+                    return RecycleResult.TooBigForTheBin;
+                }
+
+                if (OnlineFiles.IsOnlineOnly(item.Attributes))
+                {
+                    return RecycleResult.OnlyOnline;
+                }
+
+                if (item.Attributes.HasFlag(FileAttributes.Directory) && KnownFolders.IsLocked(item.FullName[LongPath.Length..]))
+                {
+                    return RecycleResult.Locked;
+                }
+            }
+
+            return RecycleResult.Done;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return RecycleResult.Refused;
+        }
+    }
+
+    private static unsafe string? RealPathOf(SafeHandle handle)
+    {
+        var buffer = new char[32_768];
+        fixed (char* start = buffer)
+        {
+            var length = PInvoke.GetFinalPathNameByHandle(
+                (HANDLE)handle.DangerousGetHandle(), start, (uint)buffer.Length, GETFINALPATHNAMEBYHANDLE_FLAGS.VOLUME_NAME_DOS);
+            var path = new string(start, 0, (int)Math.Min(length, (uint)buffer.Length));
+            return path.StartsWith(LongPath, StringComparison.Ordinal) && path.Length > LongPath.Length + 2 && path[LongPath.Length + 1] == ':'
+                ? path[LongPath.Length..]
+                : null;
+        }
+    }
+
+    private static IEnumerable<string> BothPaths(string place) => Path.IsPathFullyQualified(place)
+        ? new[] { Path.GetFullPath(place), RealPath(place) }.OfType<string>().Select(path => path.TrimEnd('\\')).Distinct(StringComparer.OrdinalIgnoreCase)
+        : [];
+
+    private static bool IsSameOrInside(string path, string folder) => path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)
+        && (path.Length == folder.Length || path[folder.Length] == '\\');
+}

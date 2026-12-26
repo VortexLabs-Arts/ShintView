@@ -1,0 +1,75 @@
+namespace ShintView.Core.Disk;
+
+public static class KnownFolders
+{
+    private static readonly Dictionary<string, string> Keys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [@"Windows"] = "known.windows",
+        [@"Windows\WinSxS"] = "known.winsxs",
+        [@"Windows\Temp"] = "known.temp",
+        [@"Windows\SoftwareDistribution"] = "known.updates",
+        [@"Program Files"] = "known.programs",
+        [@"Program Files (x86)"] = "known.programs",
+        [@"ProgramData"] = "known.programdata",
+        [@"Users"] = "known.users",
+        [@"$Recycle.Bin"] = "known.recycle",
+        [@"System Volume Information"] = "known.restore",
+        [@"pagefile.sys"] = "known.pagefile",
+        [@"hiberfil.sys"] = "known.hibernation",
+        [@"swapfile.sys"] = "known.pagefile",
+    };
+
+    private static readonly string[] Locked =
+    [
+        "Windows", "Program Files", "Program Files (x86)", "ProgramData",
+        "System Volume Information", "Recovery", "Boot", "pagefile.sys", "hiberfil.sys", "swapfile.sys",
+    ];
+
+    private static readonly string[] LockedWithTheirContent =
+    [
+        @"AppData\Local\Microsoft", @"AppData\Local\Packages", @"AppData\Local\Programs", @"AppData\Roaming\Microsoft",
+    ];
+
+    private static readonly string[] LockedInPersonalFolders =
+    [
+        "Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos",
+        "OneDrive", "Saved Games", "Contacts", "Favorites",
+        @"AppData", @"AppData\Local", @"AppData\LocalLow", @"AppData\Roaming", .. LockedWithTheirContent,
+    ];
+
+    private static readonly string[] GameStores =
+        ["steamapps", "Epic Games", "XboxGames", "WindowsApps", "Riot Games", "GOG Games"];
+
+    public static IReadOnlyCollection<string> TextKeys => Keys.Values;
+
+    public static string? TextKeyOf(string path) => Keys.GetValueOrDefault(WithoutDrive(path));
+
+    public static bool IsLocked(string path)
+    {
+        var relative = WithoutDrive(path);
+        if (relative.Length == 0)
+        {
+            return true;
+        }
+
+        var parts = relative.Split('\\', StringSplitOptions.RemoveEmptyEntries);
+        return parts[0].StartsWith('$')
+            || Locked.Contains(parts[0], StringComparer.OrdinalIgnoreCase)
+            || parts.Any(part => GameStores.Contains(part, StringComparer.OrdinalIgnoreCase))
+            || (parts[0].Equals("Users", StringComparison.OrdinalIgnoreCase) && IsLockedAmongUsers(parts));
+    }
+
+    private static bool IsLockedAmongUsers(string[] parts)
+    {
+        if (parts.Length <= 2 || (parts.Length == 3 && parts[2].StartsWith("NTUSER", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        var inside = string.Join('\\', parts[2..]);
+        return LockedInPersonalFolders.Contains(inside, StringComparer.OrdinalIgnoreCase)
+            || LockedWithTheirContent.Any(folder => inside.StartsWith(folder + '\\', StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string WithoutDrive(string path) => path.Length >= 3 && path[1] == ':' ? path[3..] : path;
+}
