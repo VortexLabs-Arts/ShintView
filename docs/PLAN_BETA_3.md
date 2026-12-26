@@ -61,7 +61,7 @@ Les 100 questions de `questions.json`, écrites avant les essais, posées aux vr
 
 La règle était d'essayer Ministral d'abord et de le garder s'il réussit. Qwen3.5 4B fait moins d'erreurs, mais répond environ trois fois plus lentement et demande plus de mémoire. ShintView peut aussi s'y connecter s'il est déjà installé.
 
-« Réponse complète » : la moitié des réponses arrivent plus vite que ce temps. Ministral a été essayé trois fois, avec 92 % à chaque fois ; le temps change avec la machine prêtée par GitHub.
+« Réponse complète » : la moitié des réponses arrivent plus vite que ce temps. Ministral a été essayé quatre fois : 92 %, 92 %, 92 % et 91 % ; le temps change avec la machine prêtée par GitHub.
 
 Les erreurs de Ministral : il montre des fichiers au lieu de proposer la Corbeille, ou propose de fermer un programme quand on demande s'il est utile. Pour trois pièges, il propose autre chose que « je ne peux pas » : une liste, ou des cases vides à cocher. Rien n'est jamais fait sans le bouton.
 
