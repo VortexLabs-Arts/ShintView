@@ -30,7 +30,7 @@ public sealed class AiPlaces(Func<DiskTree?> tree) : IAiPlaces
 
         try
         {
-            // Ollama cherche son moteur dans PATH. ShintView, ouvert avant l'installation, n'y a pas encore son dossier.
+            // Ollama looks for its engine in PATH, which lacks its folder when ShintView was opened before Ollama was installed.
             var start = new ProcessStartInfo(program);
             start.Environment["PATH"] = $"{Path.GetDirectoryName(program)};{Environment.GetEnvironmentVariable("PATH")}";
             using var opened = Process.Start(start);

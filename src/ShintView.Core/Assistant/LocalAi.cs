@@ -159,10 +159,22 @@ public sealed class LocalAi : ILocalAi, IDisposable
     public Task ReleaseAsync(LocalModel model) =>
         ConnectionOf(model)?.ReleaseAsync(model, CancellationToken.None) ?? Task.CompletedTask;
 
-    public Task<AiInstall> InstallAsync(AiSoftware software, IProgress<double> progress, CancellationToken cancellation) =>
-        Suggestion?.IdFor(software) is not { } id ? Task.FromResult(AiInstall.Cut)
-            : software == AiSoftware.Ollama ? _ollama.InstallAsync(id, progress, cancellation)
-            : _lmStudio.InstallAsync(id, progress, cancellation);
+    public async Task<AiInstall> InstallAsync(AiSoftware software, IProgress<double> progress, CancellationToken cancellation)
+    {
+        if (Suggestion?.IdFor(software) is not { } id)
+        {
+            return AiInstall.Cut;
+        }
+
+        AiConnection connection = software == AiSoftware.Ollama ? _ollama : _lmStudio;
+        var end = await connection.InstallAsync(id, progress, cancellation).ConfigureAwait(false);
+        if (end == AiInstall.Done)
+        {
+            progress.Report(100);
+        }
+
+        return end;
+    }
 
     private AiConnection? ConnectionOf(LocalModel model) => model.Software switch
     {

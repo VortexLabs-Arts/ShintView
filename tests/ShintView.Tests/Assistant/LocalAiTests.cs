@@ -295,7 +295,9 @@ public sealed class LocalAiTests : IAsyncDisposable
         _server.Answers["/api/pull"] = lines.Replace('|', '\n');
         var suggestion = new SuggestedAi(new LocalModel("small:3b", "Small", AiSoftware.Ollama, 1, 1), new Uri("https://ollama.com"));
         using var ai = new LocalAi(_places, suggestion, _server.Address, Nobody);
-        Assert.Equal(end, await ai.InstallAsync(AiSoftware.Ollama, new Progress<double>(), Cancellation));
+        var reached = new Reached();
+        Assert.Equal(end, await ai.InstallAsync(AiSoftware.Ollama, reached, Cancellation));
+        Assert.Equal(end == AiInstall.Done ? 100 : lines.Contains("completed") ? 40 : 0, reached.Percent);
         Assert.Contains("small:3b", _server.Asked.Single(asked => asked.Path == "/api/pull").Body, StringComparison.Ordinal);
     }
 
@@ -395,4 +397,11 @@ public sealed class LocalAiTests : IAsyncDisposable
     private static async Task<LocalModel> FindAsync(LocalAi ai) => Assert.Single((await ai.FindAsync(null, Cancellation)).Models);
 
     private LocalAi Ollama() => new(_places, null, _server.Address, Nobody);
+
+    private sealed class Reached : IProgress<double>
+    {
+        public double Percent { get; private set; }
+
+        public void Report(double value) => Percent = value;
+    }
 }
