@@ -9,7 +9,8 @@ Comprendre en 10 secondes pourquoi votre PC rame ou est plein. Gratuit, sans pub
 - **Accueil** : une phrase simple, une cause, un conseil.
 - **Programmes** : ce qui utilise votre PC, et un bouton pour le fermer.
 - **Disque** : une carte de ce qui prend de la place, les doublons, les gros fichiers anciens, les jeux et applications, ce qui a grossi.
-- **Widget** : un petit affichage sur le bureau, à vos couleurs.
+- **Composants** : ce qu'il y a dans votre PC, expliqué simplement.
+- **Widget** : un petit affichage sur le bureau, à vos couleurs. Dans l'atelier, vous le construisez pièce par pièce.
 
 ![Carte du disque](docs/captures/clair-fr/04-disque-3-carte.png)
 
