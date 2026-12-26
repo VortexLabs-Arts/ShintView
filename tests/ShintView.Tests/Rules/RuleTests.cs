@@ -1,3 +1,6 @@
+using Avalonia.Headless.XUnit;
+using ShintView.App.Theme;
+using ShintView.App.ViewModels;
 using ShintView.Core.Alerts;
 using ShintView.Core.Measures;
 using ShintView.Tests.Samples;
@@ -100,6 +103,21 @@ public sealed class RuleTests
             Assert.NotEqual(ProgramLock.Windows, verdict.Main.Program!.Lock);
             return verdict.Main.Message;
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(75, 20, "The memory is 75% full.")]
+    [InlineData(85, 20, "The memory is 85% full.")]
+    [InlineData(95, 20, "The memory is 95% full.")]
+    [InlineData(40, 95, "The processor has been working hard for 10 minutes.")]
+    public void WithoutAKnownProgramNobodyIsBlamed(double memory, double processor, string expected)
+    {
+        Texts.Current.Use("en");
+        var verdict = After(601, processor: processor, memory: memory, programs: []);
+        var text = DiagnosisText.From(verdict.Main, Snapshot(processor, memory, 45));
+        Assert.EndsWith(".unknown", verdict.Main.Message, StringComparison.Ordinal);
+        Assert.StartsWith(expected, text.Cause.Replace('\u00A0', ' '), StringComparison.Ordinal);
+        Assert.DoesNotContain("Windows", text.Title + text.Cause + text.Advice, StringComparison.Ordinal);
     }
 
     [Fact]

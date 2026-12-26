@@ -49,15 +49,15 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
 
     public Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies) => Task.Run(async () =>
     {
-        var answer = RecycleGuard.Check(path, out var realPath);
+        var answer = RecycleGuard.Check(path, out var item);
         if (answer != RecycleResult.Done)
         {
             return answer;
         }
 
-        return otherCopies.Count > 0 && !otherCopies.Any(copy => RecycleGuard.RealPath(copy) != realPath && DuplicateFinder.AreSame(copy, realPath))
+        return otherCopies.Count > 0 && !otherCopies.Any(copy => RecycleGuard.RealPath(copy) != item.Path && DuplicateFinder.AreSame(copy, item.Path))
             ? RecycleResult.LastCopy
-            : await RecycleBin.MoveAsync(realPath);
+            : await RecycleBin.MoveAsync(item);
     });
 
     public unsafe void ShowInFolder(string path)
@@ -69,7 +69,9 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
         }
     }
 
-    public bool Uninstall(string applicationId) => InstalledPrograms.Uninstall(applicationId);
+    public Task<UninstallResult> UninstallAsync(string applicationId) => Task.Run(() => InstalledPrograms.Uninstall(applicationId));
+
+    public Task<IReadOnlySet<string>> FindInstalledAsync() => Task.Run(() => InstalledPrograms.Ids);
 
     private static DiskDrive? Describe(DriveInfo drive)
     {
@@ -79,6 +81,7 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
                 ? new DiskDrive(drive.Name, drive.VolumeLabel, drive.TotalSize - drive.TotalFreeSpace, drive.TotalSize)
                 {
                     IsNtfs = drive.DriveFormat == "NTFS",
+                    Serial = SerialOf(drive.Name),
                 }
                 : null;
         }

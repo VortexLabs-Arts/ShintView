@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -6,6 +7,7 @@ using System.Security;
 using Microsoft.Win32;
 using ShintView.Core.Disk;
 using ShintView.Core.Services;
+using ShintView.Windows.Disk;
 
 namespace ShintView.Windows.Programs;
 
@@ -16,6 +18,8 @@ public static class InstalledPrograms
     private const int Refused = 1223;
     private static readonly string[] Extensions = [".exe", ".cmd", ".bat"];
 
+    private static readonly ConcurrentDictionary<string, Process> Uninstallers = new();
+
     private static readonly (string Name, RegistryHive Hive, RegistryView View)[] Places =
     [
         ("all", RegistryHive.LocalMachine, RegistryView.Registry64),
@@ -25,36 +29,61 @@ public static class InstalledPrograms
 
     public static IReadOnlyList<string> Folders => [.. Read().Select(program => program.Folder).Where(folder => folder.Length > 0)];
 
+    public static IReadOnlySet<string> Ids => Read().Select(program => program.Id).ToHashSet();
+
     public static IReadOnlyList<FoundItem> On(DiskTree tree)
     {
         var root = tree.Name(DiskTree.Root);
         var isSystemDrive = Environment.SystemDirectory.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+        var all = Read().DistinctBy(program => (program.Name, program.Folder.ToUpperInvariant()))
+            .Select(program => (Program: program, Paths: RecycleGuard.BothPaths(program.Folder).ToArray()))
+            .ToArray();
+        var personal = RecycleGuard.PersonalFolders;
         return
         [
-            .. Read()
-                .Where(program => program.Folder.Length > 0 ? program.Folder.StartsWith(root, StringComparison.OrdinalIgnoreCase) : isSystemDrive)
-                .DistinctBy(program => (program.Name, program.Folder))
-                .Select(program => Describe(tree, program))
+            .. all
+                .Where(one => one.Program.Folder.Length > 0 ? one.Program.Folder.StartsWith(root, StringComparison.OrdinalIgnoreCase) : isSystemDrive)
+                .Select(one => Describe(tree, one.Program, isAlone: !all.Where(other => other.Program != one.Program)
+                    .SelectMany(other => other.Paths)
+                    .Concat(personal)
+                    .Any(path => one.Paths.Any(folder => FolderPath.IsSameOrInside(path, folder)))))
                 .OrderByDescending(item => item.Size)
                 .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase),
         ];
     }
 
-    public static bool Uninstall(string id)
+    public static UninstallResult Uninstall(string id)
     {
         if (Read().FirstOrDefault(program => program.Id == id) is not { } found || Split(found.Command) is not var (file, arguments))
         {
-            return false;
+            return UninstallResult.Failed;
+        }
+
+        if (Uninstallers.TryRemove(id, out var last))
+        {
+            if (IsOpen(last))
+            {
+                Uninstallers[id] = last;
+                return UninstallResult.AlreadyOpen;
+            }
+
+            last.Dispose();
         }
 
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(file, arguments) { UseShellExecute = true });
-            return true;
+            // Steam and others uninstall from their own window, then stay open: nothing tells when they are done.
+            if (Process.Start(new ProcessStartInfo(file, arguments) { UseShellExecute = true }) is { } process
+                && !arguments.Contains("://", StringComparison.Ordinal))
+            {
+                Uninstallers[id] = process;
+            }
+
+            return UninstallResult.Opened;
         }
         catch (Win32Exception error)
         {
-            return error.NativeErrorCode == Refused;
+            return error.NativeErrorCode == Refused ? UninstallResult.Cancelled : UninstallResult.Failed;
         }
     }
 
@@ -88,17 +117,23 @@ public static class InstalledPrograms
             .Where(place => place >= 0).DefaultIfEmpty(-1).Min();
     }
 
-    private static FoundItem Describe(DiskTree tree, Program program)
+    // Many uninstallers start another program, then close. Keeping the first one open here also keeps its number from being reused.
+    private static bool IsOpen(Process uninstaller) =>
+        !uninstaller.HasExited || ProcessList.Read().Any(process => process.ParentId == uninstaller.Id);
+
+    private static FoundItem Describe(DiskTree tree, Program program, bool isAlone)
     {
         var node = program.Folder.Length > 0 ? tree.Find(program.Folder) : null;
+        var measured = isAlone && node is { } own ? tree.Size(own) : 0;
         return new FoundItem(
             program.Name,
             program.Folder.Length > 0 ? program.Folder : program.Publisher,
-            node is { } measured && tree.Size(measured) > 0 ? tree.Size(measured) : program.Size,
+            measured > 0 ? measured : program.Size,
             program.Installed,
             node is { } folder ? tree.Category(folder) : FileCategory.Applications)
         {
             ApplicationId = program.Id,
+            IsEstimated = measured == 0 && program.Size > 0,
         };
     }
 

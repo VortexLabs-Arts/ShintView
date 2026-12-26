@@ -34,6 +34,8 @@ public sealed record AppSettings
 
     public WidgetStyle Widget { get; init; } = WidgetStyle.Default;
 
+    public WidgetStyle? WorkInProgress { get; init; }
+
     public WidgetPlace WidgetPlace { get; init; } = WidgetPlace.Default;
 
     public IReadOnlyList<SavedStyle> SavedStyles { get; init; } = [];

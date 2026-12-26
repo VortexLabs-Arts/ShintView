@@ -42,7 +42,8 @@ public sealed class HistoryChart : Control
         GridProperty,
         WatchProperty,
         HighProperty,
-        CriticalProperty);
+        CriticalProperty,
+        Halo.IsShownProperty);
 
     public IReadOnlyList<double>? Points
     {
@@ -110,11 +111,7 @@ public sealed class HistoryChart : Control
             return;
         }
 
-        foreach (var (level, geometry) in Curves(points, width, height))
-        {
-            var pen = new Pen(BrushOf(level), 1.5, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-            context.DrawGeometry(null, pen, geometry);
-        }
+        Draw(context, new Size(width, height), points, LevelOf, BrushOf, 1.5, hasHalo: Halo.GetIsShown(this));
 
         if (PointedShare is { } pointed)
         {
@@ -122,6 +119,40 @@ public sealed class HistoryChart : Control
             var x = width * index / (points.Count - 1);
             context.DrawLine(new Pen(Line, 1), new Point(x, 0), new Point(x, height));
             context.DrawEllipse(BrushOf(LevelOf(points[index])), null, new Point(x, Y(points[index], height)), 3, 3);
+        }
+    }
+
+    public static void Draw(
+        DrawingContext context,
+        Size size,
+        IReadOnlyList<double> points,
+        Func<double, AlertLevel> levelOf,
+        Func<AlertLevel, IBrush?> brushOf,
+        double thickness,
+        bool isFilled = false,
+        bool hasHalo = false)
+    {
+        const double shade = 0.4;
+        var curves = Curves(points, size.Width, size.Height, levelOf);
+        foreach (var (level, line) in hasHalo ? curves : [])
+        {
+            context.DrawGeometry(
+                null,
+                new Pen(Halo.Around(brushOf(level)), thickness + (2 * Halo.Width), lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round),
+                new PolylineGeometry(line, isFilled: false));
+        }
+
+        foreach (var (level, line) in curves)
+        {
+            var brush = brushOf(level);
+            if (isFilled && brush is ISolidColorBrush solid)
+            {
+                Point[] around = [new Point(line[0].X, size.Height), .. line, new Point(line[^1].X, size.Height)];
+                context.DrawGeometry(new SolidColorBrush(solid.Color, shade), null, new PolylineGeometry(around, isFilled: true));
+            }
+
+            context.DrawGeometry(
+                null, new Pen(brush, thickness, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), new PolylineGeometry(line, isFilled: false));
         }
     }
 
@@ -140,33 +171,21 @@ public sealed class HistoryChart : Control
     private static double Y(double percent, double height) =>
         1 + ((height - 2) * (1 - (Math.Clamp(percent, 0, 100) / 100)));
 
-    private List<(AlertLevel Level, Geometry Geometry)> Curves(
-        IReadOnlyList<double> points, double width, double height)
+    private static List<(AlertLevel Level, Point[] Line)> Curves(
+        IReadOnlyList<double> points, double width, double height, Func<double, AlertLevel> levelOf)
     {
-        var curves = new List<(AlertLevel, Geometry)>();
+        var curves = new List<(AlertLevel, Point[])>();
         var start = 0;
         while (start < points.Count - 1)
         {
-            var level = LevelOf(Math.Max(points[start], points[start + 1]));
+            var level = levelOf(Math.Max(points[start], points[start + 1]));
             var end = start + 1;
-            while (end < points.Count - 1 && LevelOf(Math.Max(points[end], points[end + 1])) == level)
+            while (end < points.Count - 1 && levelOf(Math.Max(points[end], points[end + 1])) == level)
             {
                 end++;
             }
 
-            var geometry = new StreamGeometry();
-            using (var drawing = geometry.Open())
-            {
-                drawing.BeginFigure(PointAt(start), isFilled: false);
-                for (var index = start + 1; index <= end; index++)
-                {
-                    drawing.LineTo(PointAt(index));
-                }
-
-                drawing.EndFigure(isClosed: false);
-            }
-
-            curves.Add((level, geometry));
+            curves.Add((level, [.. Enumerable.Range(start, end - start + 1).Select(PointAt)]));
             start = end;
         }
 

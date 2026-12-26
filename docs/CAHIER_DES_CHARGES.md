@@ -237,3 +237,85 @@ Cases cochées en neutre, comme le bouton principal. Le bleu reste réservé à 
 ### 11.6 Surveillance de la PR
 
 Seulement pour réparer les tests qui échouent sur cette branche. Aucun commentaire appliqué sans accord. Ne pas fusionner, ne pas lancer la publication.
+
+## 12. Bêta 2 : atelier du widget et fiches des composants
+
+Demandes validées par le propriétaire. Toutes les règles de la bêta 1 restent valables : design, code propre, preuves, sécurité, anglais et français.
+
+### 12.1 L'atelier du widget
+
+**Règle principale : l'utilisateur ne construit rien lui-même.** Il choisit des pièces dans un catalogue, puis il les modifie. Seules les pièces du catalogue existent : un widget cassé est impossible. Cette version remplace la première demande (blocs libres).
+
+**Catalogue**
+
+- Valeurs : processeur, RAM, carte graphique, disque, réseau, heure, programme le plus gourmand.
+- Pour chaque valeur, toutes les pièces prêtes avec un aperçu animé. Un clic ajoute la pièce, déjà branchée et déjà jolie.
+- Au moins 8 styles pour chaque valeur en pourcentage, 3 ou 4 pour le réseau, l'heure et le programme. Vraiment différents.
+- « Décoration » : titre, petit texte, icône, séparateur, image.
+
+**Modifier une pièce**
+
+- Texte, police, couleurs, taille, épaisseur, icône, avec ou sans pourcentage, avec ou sans nom.
+- Le style ou la valeur change sans supprimer la pièce.
+- Limites sûres : pas de texte coupé, pas de pièce trop petite, pas de réglage inutile pour la pièce.
+- Réglages utiles visibles, les autres derrière « Plus d'options ».
+
+**Placer**
+
+- Les pièces se glissent et s'alignent seules sur une grille. Elles ne se chevauchent pas et ne sortent pas du widget, qui s'adapte à leur taille. 30 pièces au plus, avec un message clair.
+- « Ranger » et « Mêmes couleurs partout ». Dupliquer, supprimer, annuler, rétablir. Tout marche aussi au clavier.
+
+**Modèles**
+
+- 8 modèles faits seulement avec les pièces du catalogue : minimal, chiffres seuls, jeu, travail, graphiques, cercles, tout voir, disque.
+- Modifier un modèle crée une copie. L'original reste disponible.
+
+**Lisible partout**
+
+- Le nom et le chiffre d'une barre sont au-dessus, jamais dessus. Un dessin de la couleur du fond reçoit un fin contour.
+- Courbes : le nom à gauche, le chiffre à droite. L'échelle part toujours de 0 et monte par quarts (25, 50, 75 ou 100 %), avec une ligne par quart. Une valeur stable reste une ligne droite.
+- « Sans fond », pour tout widget : ni fond ni cadre, un fin contour autour des chiffres et des dessins. Le modèle « Chiffres seuls » l'utilise, avec des chiffres dans la couleur de leur état.
+- Les petits aperçus de style montrent la forme sans texte. Leur nom s'affiche au survol et il est lu par le lecteur d'écran.
+
+**Couleurs d'état, derrière « Avancé »**
+
+- 4 boutons, Vert, Jaune, Orange et Rouge, montrent tout de suite le widget dans cet état. Un curseur simule une valeur de 0 à 100 %.
+- Couleur et seuil réglables pour chaque niveau. Ces couleurs ne changent que le widget.
+- Avertissement si deux niveaux se ressemblent trop ou si c'est illisible. « Remettre les couleurs de départ ».
+
+**Toujours valable**
+
+- L'écran Widget reste ; l'atelier s'ouvre avec un bouton. Aperçu sur fond clair, sombre et image.
+- Travail en cours sauvegardé tout seul.
+- Résultat identique dans l'aperçu et sur le bureau, à 100, 125, 150 et 200 %.
+- Images : PNG et JPEG seulement, réduites et réenregistrées par l'application, sans leurs informations cachées.
+- Exporter et importer un modèle. Le fichier contient seulement des réglages et des images : ni code, ni lien internet, ni chemin du PC. Taille limitée, tout vérifié, fichier abîmé ou piégé refusé proprement.
+- Les styles de la bêta 1 continuent de marcher.
+
+### 12.2 Les fiches des composants
+
+- Écran « Composants » : processeur, carte mère, RAM, carte graphique, disques, écran, batterie, Windows.
+- Une phrase simple par composant, puis les détails techniques derrière un bouton.
+- Carte graphique : DXGI, jamais AdapterRAM de WMI. Carte intégrée et carte dédiée distinguées.
+- RAM : quantité, type, vitesse réelle, barrettes, emplacements libres. La mémoire soudée d'un portable n'est pas comptée comme des barrettes.
+- Écran : définition réelle et fréquence, sans l'effet du zoom Windows.
+- Batterie : usure seulement si Windows donne la capacité actuelle et celle d'origine.
+- Santé des disques seulement si Windows la donne sans droits administrateur.
+- Information absente ou nom vide du fabricant (« To be filled by O.E.M. », « Default string ») : « Non disponible », jamais une valeur inventée.
+- Relues à chaque ouverture de l'écran. Lecture en arrière-plan ; une information qui échoue ne bloque ni la fenêtre ni les autres.
+- « Copier ma fiche », sans numéro de série, nom d'utilisateur ni adresse réseau.
+- Tests avec des exemples variés, présentés comme des exemples et pas comme de vrais PC.
+
+### 12.3 Interdit
+
+Températures, ventilateurs, pilote, IA, réseau par programme. La place des températures est prévue dans les fiches, sans rien afficher de faux.
+
+### 12.4 Réussi quand
+
+- Un débutant crée un widget simple en quelques étapes évidentes ; les clics sont comptés et réduits.
+- Chaque pièce est testée avec chaque valeur, en tailles minimum et maximum, à 0, 50, 100 % et « Non disponible », en anglais et en français, sur fond clair et sombre. Une pièce qui échoue est corrigée ou retirée.
+- 500 widgets créés au hasard : aucun ne plante, ne coupe un texte ni ne se chevauche.
+- Un modèle exporté puis importé donne exactement le même widget.
+- 20 fichiers abîmés ou piégés sont refusés sans planter.
+- Un test prouve que « Copier ma fiche » ne contient aucune donnée personnelle.
+- Un widget de l'atelier reste sous 1 % du processeur et 150 Mo.

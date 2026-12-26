@@ -25,19 +25,25 @@ public sealed partial class MeasureTests(ITestOutputHelper output) : IDisposable
     public void TheMemoryTakenByAProgramIsSeen()
     {
         var before = WaitForStableMemory();
-        using var load = new TestProgram("memory", "800");
-        Thread.Sleep(4000);
-        var after = _meter.ReadSystem(DateTime.Now)!;
-        var windows = MemoryUsedForWindows();
-        output.WriteLine($"Memory used: {windows >> 20} MB for Windows, {after.MemoryUsed >> 20} MB for ShintView");
-        Assert.InRange(after.MemoryUsed, windows - (50L << 20), windows + (50L << 20));
-        var megabytes = (after.MemoryUsed - before.MemoryUsed) / 1024d / 1024;
+        SystemSnapshot after;
+        using (var load = new TestProgram("memory", "800"))
+        {
+            Thread.Sleep(4000);
+            after = _meter.ReadSystem(DateTime.Now)!;
+            var windows = MemoryUsedForWindows();
+            output.WriteLine($"Memory used: {windows >> 20} MB for Windows, {after.MemoryUsed >> 20} MB for ShintView");
+            Assert.InRange(after.MemoryUsed, windows - (50L << 20), windows + (50L << 20));
+            var program = Find(load);
+            output.WriteLine($"Program: {program.MemoryBytes / 1024 / 1024} MB");
+            Assert.InRange(program.MemoryBytes / 1024d / 1024, 795, 860);
+        }
+
+        // Windows can free the memory of something else meanwhile: the readings before and after the program are averaged.
+        var closed = WaitForStableMemory();
+        var megabytes = (after.MemoryUsed - ((before.MemoryUsed + closed.MemoryUsed) / 2)) / 1024d / 1024;
+        output.WriteLine($"{before.MemoryUsed >> 20} MB before, {closed.MemoryUsed >> 20} MB after closing");
         output.WriteLine($"800 MB taken, {megabytes:0} MB seen, {after.MemoryTotal / 1024 / 1024} MB in this PC");
         Assert.InRange(megabytes, 650, 1000);
-
-        var program = Find(load);
-        output.WriteLine($"Program: {program.MemoryBytes / 1024 / 1024} MB");
-        Assert.InRange(program.MemoryBytes / 1024d / 1024, 795, 860);
     }
 
     [Fact]
@@ -93,6 +99,8 @@ public sealed partial class MeasureTests(ITestOutputHelper output) : IDisposable
 
     private SystemSnapshot WaitForStableMemory()
     {
+        // The processor needs two readings apart: one made right after the start can be empty.
+        Thread.Sleep(1100);
         var before = _meter.ReadSystem(DateTime.Now)!;
         for (var attempt = 0; attempt < 30; attempt++)
         {

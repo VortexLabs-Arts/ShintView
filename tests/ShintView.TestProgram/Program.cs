@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
 using ShintView.Windows.Desktop;
 using Velopack;
 using Velopack.Locators;
@@ -33,11 +35,25 @@ internal static class Program
             case "window":
                 Application.Run(new Form { Text = "ShintView test", ShowInTaskbar = true });
                 break;
+            case "uninstall":
+                Process.Start(Environment.ProcessPath!, ["uninstall-window", arguments[1]]);
+                break;
+            case "uninstall-silent":
+                Thread.Sleep(2000);
+                Registry.CurrentUser.DeleteSubKey(arguments[1]);
+                break;
+            case "uninstall-window":
+                Application.Run(new Form { Text = "ShintView test uninstaller" });
+                Registry.CurrentUser.DeleteSubKey(arguments[1]);
+                break;
             case "fullscreen":
                 Application.Run(FullScreen(isTopmost: arguments.Contains("topmost")));
                 break;
             case "update":
                 Update(arguments[1], arguments[2], arguments[3]).Wait();
+                break;
+            case "preview":
+                PreviewAndWidget.Run(arguments[1], arguments.Contains("dark"), int.Parse(arguments[3], null));
                 break;
             case "stubborn":
                 var stubborn = new Form { Text = "ShintView stubborn test" };
@@ -60,7 +76,7 @@ internal static class Program
         var updates = new Updates(
             new UpdateManager(new SimpleFileSource(new DirectoryInfo(source)), null, place), () => Environment.Exit(0));
         File.WriteAllText(Path.Combine(source, "found.txt"), await updates.FindAsync());
-        Environment.Exit(await updates.InstallAsync(new Progress<double>()) ? 0 : 1);
+        Environment.Exit(await updates.InstallAsync(new Progress<double>(), CancellationToken.None) ? 0 : 1);
     }
 
     private static Form FullScreen(bool isTopmost)

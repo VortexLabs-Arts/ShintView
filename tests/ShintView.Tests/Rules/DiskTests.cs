@@ -236,6 +236,14 @@ public sealed class DiskTests
     [InlineData(@"C:\Users\Camille\AppData\Local\Microsoftish")]
     public void PersonalFilesAreNotLocked(string path) => Assert.False(KnownFolders.IsLocked(path));
 
+    [Theory]
+    [InlineData(@"C:\Games", @"c:\games", true)]
+    [InlineData(@"C:\Games\One", @"C:\Games", true)]
+    [InlineData(@"C:\Games and more", @"C:\Games", false)]
+    [InlineData(@"C:\Games", @"C:\Games\One", false)]
+    public void AFolderIsRecognizedInsideAnother(string path, string folder, bool expected) =>
+        Assert.Equal(expected, FolderPath.IsSameOrInside(path, folder));
+
     private static bool Overlap(TileBounds first, TileBounds second) =>
         first.X < second.Right - 0.01 && second.X < first.Right - 0.01
         && first.Y < second.Bottom - 0.01 && second.Y < first.Bottom - 0.01;

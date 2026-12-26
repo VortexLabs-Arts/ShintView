@@ -13,6 +13,7 @@ using ShintView.App.ViewModels;
 using ShintView.App.Views;
 using ShintView.Core.Alerts;
 using ShintView.Core.Disk;
+using ShintView.Core.Hardware;
 using ShintView.Core.Measures;
 using ShintView.Core.Services;
 using ShintView.Core.Widgets;
@@ -44,6 +45,176 @@ public sealed class CaptureTests
         Save(scene, "01-premier-lancement-2-widget", theme, language);
         scene.Shell.Welcome.NextCommand.Execute(null);
         Save(scene, "01-premier-lancement-3-versions", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void Workshop(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        scene.GoTo(scene.Shell.Widget);
+        Save(scene, "09-atelier-01-bouton-creer", theme, language);
+        var workshop = scene.OpenWorkshop();
+        Save(scene, "09-atelier-02-depart", theme, language);
+        workshop.StartEmptyCommand.Execute(null);
+        Save(scene, "09-atelier-03-page-vide", theme, language);
+        workshop.AddPieceCommand.Execute(workshop.Catalogue.Pieces[4]);
+        Save(scene, "09-atelier-04-piece-ajoutee", theme, language);
+        workshop.LeaveCommand.Execute(null);
+        scene.OpenWorkshop();
+        Save(scene, "09-atelier-05-travail-garde", theme, language);
+        scene.Shell.Workshop!.ChooseCommand.Execute(scene.Shell.Workshop.Templates[1]);
+        Save(scene, "09-atelier-06-recommencer", theme, language);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        scene.Shell.Workshop.UseCommand.Execute(null);
+        Save(scene, "09-atelier-07-widget-pose", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void WorkshopCatalogue(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        var workshop = StartFrom(scene, 0);
+        workshop.PanelIndex = (int)WorkshopPanel.Catalogue;
+        for (var index = 0; index < ValueChoice.All.Count; index++)
+        {
+            workshop.Catalogue.ValueIndex = index;
+            Save(scene, $"09-catalogue-{index + 1}-{Slug(ValueChoice.All[index].Value)}", theme, language, height: 1080);
+        }
+
+        static string Slug(PieceValue value) => value switch
+        {
+            PieceValue.Processor => "processeur",
+            PieceValue.Memory => "ram",
+            PieceValue.Graphics => "graphique",
+            PieceValue.Disk => "disque",
+            PieceValue.Network => "reseau",
+            PieceValue.Clock => "heure",
+            PieceValue.Program => "programme",
+            _ => "decoration",
+        };
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void WorkshopTemplates(string theme, string language)
+    {
+        string[] names = ["minimal", "chiffres-seuls", "jeu", "travail", "graphiques", "cercles", "tout-voir", "disque"];
+        for (var index = 0; index < names.Length; index++)
+        {
+            using var scene = Open(theme, language);
+            StartFrom(scene, index);
+            Save(scene, $"09-modele-{index + 1}-{names[index]}", theme, language);
+        }
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void WorkshopPiece(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        var workshop = StartFrom(scene, 6);
+        workshop.Select(2);
+        Save(scene, "09-modifier-1-piece-choisie", theme, language);
+        workshop.Piece.Look = workshop.Piece.Looks.Single(look => look.Piece.Look == PieceLook.ThickBar);
+        workshop.Piece.Text = language == "fr" ? "Ma mémoire" : "My memory";
+        workshop.Piece.Drawing.Color = App.Theme.WidgetColors.Named("Widget.Sea");
+        Save(scene, "09-modifier-2-style-nom-couleur", theme, language);
+        workshop.Piece.ShowsMore = true;
+        Save(scene, "09-modifier-3-plus-d-options", theme, language, height: 1400);
+        workshop.UseSameColorsCommand.Execute(null);
+        Save(scene, "09-modifier-4-memes-couleurs", theme, language);
+        workshop.TidyCommand.Execute(null);
+        Save(scene, "09-modifier-5-ranger", theme, language);
+        workshop.Piece.Letters.Color = App.Theme.WidgetColors.Named("Widget.Coal");
+        workshop.Change(workshop.Style with { Background = App.Theme.WidgetColors.Named("Widget.Navy") });
+        Save(scene, "09-modifier-6-illisible", theme, language);
+
+        using var other = Open(theme, language);
+        var blank = StartFrom(other, 0);
+        foreach (var look in Catalogue.LooksOf(PieceValue.Decoration))
+        {
+            blank.Add(Catalogue.Create(PieceValue.Decoration, look));
+            blank.PanelIndex = (int)WorkshopPanel.Piece;
+            Save(other, $"09-modifier-7-decoration-{(int)look - (int)PieceLook.Title + 1}", theme, language);
+        }
+
+        while (blank.Add(Catalogue.Create(PieceValue.Decoration, PieceLook.Icon)))
+        {
+        }
+
+        Save(other, "09-modifier-8-trente-pieces", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void WorkshopStates(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        var workshop = StartFrom(scene, 6);
+        workshop.PanelIndex = (int)WorkshopPanel.Widget;
+        Save(scene, "09-etats-0-tout-le-widget", theme, language);
+        workshop.Frame.HasNoBackground = true;
+        Save(scene, "09-etats-6-sans-fond", theme, language);
+        workshop.Frame.HasNoBackground = false;
+        workshop.States.IsOpen = true;
+        string[] names = ["vert", "jaune", "orange", "rouge"];
+        for (var level = 0; level < names.Length; level++)
+        {
+            workshop.States.LevelIndex = level;
+            Save(scene, $"09-etats-{level + 1}-{names[level]}", theme, language, height: 1240);
+        }
+
+        workshop.States.HasOwnLimits = true;
+        workshop.States.Rows[1].Color.Color = App.Theme.WidgetColors.Named("Widget.Plum");
+        workshop.States.Rows[2].Color.Color = App.Theme.WidgetColors.Named("Widget.Plum");
+        workshop.States.Percent = 74;
+        Save(scene, "09-etats-5-couleurs-a-moi", theme, language, height: 1240);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void SmallestWorkshop(string theme, string language)
+    {
+        using var scene = new Scene(ThemeOf(theme), language, 1024, 640);
+        scene.OpenWorkshop();
+        Save(scene, "11-atelier-petite-fenetre-1-modeles", theme, language);
+        var workshop = StartFrom(scene, 6);
+        workshop.PanelIndex = (int)WorkshopPanel.Catalogue;
+        Save(scene, "11-atelier-petite-fenetre-2-catalogue", theme, language);
+        workshop.Select(2);
+        workshop.PanelIndex = (int)WorkshopPanel.Piece;
+        Save(scene, "11-atelier-petite-fenetre-3-modifier", theme, language);
+        workshop.LeaveCommand.Execute(null);
+        scene.GoTo(scene.Shell.Components);
+        Save(scene, "11-composants-petite-fenetre-exemple", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void Components(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        scene.GoTo(scene.Shell.Components);
+        Save(scene, "10-composants-1-tour-exemple", theme, language);
+        scene.Shell.Components.Rows[3].IsOpen = true;
+        Save(scene, "10-composants-2-details-exemple", theme, language);
+
+        foreach (var (pc, number) in new[] { (ExamplePc.Laptop, 3), (ExamplePc.OldTower, 4) })
+        {
+            using var other = Open(theme, language);
+            other.Hardware.Pc = pc;
+            other.GoTo(other.Shell.Components);
+            Save(other, $"10-composants-{number}-{pc.Name}-exemple", theme, language);
+        }
+
+        using var waiting = Open(theme, language);
+        waiting.Hardware.Slow.UnionWith([PartKind.Graphics, PartKind.Drives]);
+        waiting.Hardware.Broken.Add(PartKind.Board);
+        waiting.GoTo(waiting.Shell.Components);
+        Save(waiting, "10-composants-5-lecture-en-cours", theme, language);
     }
 
     [AvaloniaTheory]
@@ -242,6 +413,8 @@ public sealed class CaptureTests
         free.Flyout!.ShowAt(free);
         Save(scene, "05-widget-6-palette", theme, language);
         free.Flyout.Hide();
+        editor.HasNoBackground = true;
+        Save(scene, "05-widget-7-sans-fond", theme, language);
     }
 
     [AvaloniaTheory]
@@ -251,13 +424,7 @@ public sealed class CaptureTests
         using var scene = Open(theme, language);
         var numbers = WidgetStyle.Default with { Model = WidgetModel.Numbers };
         var board = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto") };
-        IBrush[] walls =
-        [
-            new SolidColorBrush(Color.Parse("#FFFFFF")),
-            new SolidColorBrush(Color.Parse("#000000")),
-            new SolidColorBrush(Color.Parse("#808080")),
-            new ImageBrush(new Bitmap(AssetLoader.Open(new Uri("avares://ShintView/Assets/Backdrop.jpg")))) { Stretch = Stretch.UniformToFill },
-        ];
+        var walls = Walls();
         for (var row = 0; row < walls.Length; row++)
         {
             var line = new WrapPanel { Margin = new Thickness(24), ItemSpacing = 32, LineSpacing = 16 };
@@ -276,6 +443,60 @@ public sealed class CaptureTests
 
         SaveBoard(board, 1000, "07-chiffres-seuls-sur-4-fonds", theme, language);
     }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void AnyWidgetWithoutBackground(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        WidgetStyle[] styles =
+        [
+            WidgetStyle.Default with { Model = WidgetModel.Mini },
+            WidgetStyle.Default,
+            WidgetStyle.Default with { Display = WidgetDisplay.Ring },
+            WidgetStyle.Default with { Model = WidgetModel.Complete },
+            .. WidgetTemplates.All().Skip(1).Select(template => template.Style),
+        ];
+        var board = new StackPanel();
+        foreach (var wall in Walls())
+        {
+            var line = new WrapPanel { Margin = new Thickness(24), ItemSpacing = 32, LineSpacing = 24 };
+            line.Children.AddRange(styles.Select(style => WidgetOf(style with { HasNoBackground = true }, SamplePc.High)));
+            board.Children.Add(new Border { Background = wall, Child = line });
+        }
+
+        SaveBoard(board, 1400, "07-sans-fond-sur-4-fonds", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void ThickBarsInEveryColor(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        var board = new WrapPanel { Margin = new Thickness(24), ItemSpacing = 24, LineSpacing = 12 };
+        board.Children.Add(new TextBlock { Width = 760, Text = App.Theme.Texts.Current[CataloguePiece.NameKey(PieceLook.ThickBar)] });
+        foreach (var color in PieceViewModel.Drawings.Select(choice => choice.Color))
+        {
+            foreach (var percent in new[] { 0, 50, 100 })
+            {
+                var bar = Catalogue.Create(PieceValue.Memory, PieceLook.ThickBar) with { Id = 1, Drawing = color, FollowsState = false };
+                var widget = new WidgetViewModel(
+                    WidgetTemplates.Blank with { Design = new WidgetDesign { Pieces = [bar] } }, MeasureThresholds.Defaults);
+                WidgetExample.Simulated(percent, MeasureThresholds.Defaults).ShowIn(widget);
+                board.Children.Add(new WidgetView { DataContext = widget });
+            }
+        }
+
+        SaveBoard(board, 824, "07-barre-epaisse-0-50-100", theme, language);
+    }
+
+    private static IBrush[] Walls() =>
+    [
+        new SolidColorBrush(Color.Parse("#FFFFFF")),
+        new SolidColorBrush(Color.Parse("#000000")),
+        new SolidColorBrush(Color.Parse("#808080")),
+        new ImageBrush(new Bitmap(AssetLoader.Open(new Uri("avares://ShintView/Assets/Backdrop.jpg")))) { Stretch = Stretch.UniformToFill },
+    ];
 
     [AvaloniaTheory]
     [MemberData(nameof(Looks))]
@@ -350,8 +571,22 @@ public sealed class CaptureTests
 
     private static ThemeVariant ThemeOf(string theme) => theme == "clair" ? ThemeVariant.Light : ThemeVariant.Dark;
 
-    private static void Save(Scene scene, string name, string theme, string language) =>
+    private static WorkshopViewModel StartFrom(Scene scene, int template)
+    {
+        var workshop = scene.OpenWorkshop();
+        scene.Window.GetVisualDescendants().OfType<WorkshopView>().Single().MovesPreviews = false;
+        workshop.ChooseCommand.Execute(workshop.Templates[template]);
+        Scene.Settle();
+        return workshop;
+    }
+
+    private static void Save(Scene scene, string name, string theme, string language, double height = 0)
+    {
+        var usual = scene.Window.Height;
+        scene.Window.Height = Math.Max(usual, height);
         Save(scene.Window, name, theme, language);
+        scene.Window.Height = usual;
+    }
 
     private static void Save(Window window, string name, string theme, string language)
     {

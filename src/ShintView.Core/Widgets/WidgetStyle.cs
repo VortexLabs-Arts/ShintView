@@ -9,6 +9,7 @@ public enum WidgetModel
     Normal,
     Complete,
     Numbers,
+    Created,
 }
 
 public enum WidgetDisplay
@@ -39,6 +40,8 @@ public sealed partial record WidgetStyle
 
     private static readonly WidgetValue[] NoValues = [];
 
+    public static IReadOnlyList<string> Fonts { get; } = [DefaultFont, "Segoe UI", "Arial", "Consolas"];
+
     public static WidgetStyle Default { get; } = new();
 
     public WidgetModel Model { get; init; } = WidgetModel.Normal;
@@ -51,6 +54,8 @@ public sealed partial record WidgetStyle
     public double Scale { get; init; } = 1;
 
     public double Opacity { get; init; } = 1;
+
+    public bool HasNoBackground { get; init; }
 
     public string? Background { get; init; }
 
@@ -72,6 +77,8 @@ public sealed partial record WidgetStyle
 
     public bool ColorsOnlyAlerts { get; init; }
 
+    public WidgetDesign? Design { get; init; }
+
     public bool IsValid =>
         Enum.IsDefined(Model)
         && Enum.IsDefined(Display)
@@ -83,19 +90,22 @@ public sealed partial record WidgetStyle
         && Opacity is >= MinimumOpacity and <= 1
         && Rounding is >= 0 and <= MaximumRounding
         && PatternStrength is >= 0 and <= MaximumPatternStrength
-        && Font is { Length: > 0 and < 100 }
+        && Fonts.Contains(Font)
         && IsColor(Background)
         && IsColor(Text)
         && IsColor(Bars)
-        && IsColor(PatternColor);
+        && IsColor(PatternColor)
+        && (Design is null ? Model != WidgetModel.Created : Design.IsValid);
 
     public bool LooksLike(WidgetStyle other) =>
-        (this with { Values = NoValues }) == (other with { Values = NoValues }) && Values.SequenceEqual(other.Values);
+        (this with { Values = NoValues, Design = null }) == (other with { Values = NoValues, Design = null })
+        && Values.SequenceEqual(other.Values)
+        && (Design is null ? other.Design is null : other.Design is not null && Design.LooksLike(other.Design));
 
     public static bool IsColorCode(string text) => ColorCode().IsMatch(text);
 
     private static bool IsColor(string? color) => color is null || IsColorCode(color);
 
-    [GeneratedRegex("^#[0-9A-Fa-f]{6}$")]
+    [GeneratedRegex(@"\A#[0-9A-Fa-f]{6}\z")]
     private static partial Regex ColorCode();
 }

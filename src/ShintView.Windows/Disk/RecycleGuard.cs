@@ -11,6 +11,8 @@ using Windows.Win32.Storage.FileSystem;
 
 namespace ShintView.Windows.Disk;
 
+public sealed record CheckedItem(string Path, uint Volume, ulong File, long Created);
+
 [SupportedOSPlatform("windows10.0.17763")]
 public static class RecycleGuard
 {
@@ -41,9 +43,17 @@ public static class RecycleGuard
 
     private static readonly string[] OneDriveNames = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
 
-    public static RecycleResult Check(string path, out string realPath)
+    internal static string[] PersonalFolders =>
+    [
+        .. KeptPlaces.Select(Environment.GetFolderPath)
+            .Append(WindowsDisk.DownloadsFolder)
+            .Concat(OneDriveNames.Select(name => Environment.GetEnvironmentVariable(name) ?? ""))
+            .SelectMany(BothPaths),
+    ];
+
+    public static RecycleResult Check(string path, out CheckedItem item)
     {
-        realPath = "";
+        item = new CheckedItem("", 0, 0, 0);
         if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal))
         {
             return RecycleResult.NoBinOnThisDrive;
@@ -57,12 +67,13 @@ public static class RecycleGuard
                 : RecycleResult.Refused;
         }
 
-        if (RealPathOf(handle) is not { } real)
+        if (Identify(handle) is not { } found)
         {
             return RecycleResult.NoBinOnThisDrive;
         }
 
-        realPath = real;
+        item = found;
+        var real = found.Path;
         var attributes = File.GetAttributes(LongPath + real);
         if (OnlineFiles.IsOnlineOnly(attributes))
         {
@@ -90,6 +101,11 @@ public static class RecycleGuard
             return RecycleResult.NoBinOnThisDrive;
         }
 
+        if (real.Length >= PInvoke.MAX_PATH)
+        {
+            return RecycleResult.TooLongForTheBin;
+        }
+
         var bin = BinSettings.Of(Path.GetPathRoot(real)!);
         if (!bin.IsOn)
         {
@@ -101,11 +117,26 @@ public static class RecycleGuard
             : RecycleResult.TooBigForTheBin;
     }
 
+    internal static CheckedItem? Identify(string path)
+    {
+        using var handle = Open(path);
+        return handle.IsInvalid ? null : Identify(handle);
+    }
+
     public static string? RealPath(string path)
     {
         using var handle = Open(path, FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS);
         return handle.IsInvalid ? null : RealPathOf(handle);
     }
+
+    private static CheckedItem? Identify(SafeFileHandle handle) =>
+        RealPathOf(handle) is { } path && PInvoke.GetFileInformationByHandle(handle, out var file)
+            ? new CheckedItem(
+                path,
+                file.dwVolumeSerialNumber,
+                ((ulong)file.nFileIndexHigh << 32) | file.nFileIndexLow,
+                ((long)file.ftCreationTime.dwHighDateTime << 32) | (uint)file.ftCreationTime.dwLowDateTime)
+            : null;
 
     private static SafeFileHandle Open(
         string path,
@@ -130,16 +161,12 @@ public static class RecycleGuard
             .Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ShintView"))
             .SelectMany(BothPaths)
             .ToArray();
-        var kept = KeptPlaces.Select(Environment.GetFolderPath)
-            .Append(WindowsDisk.DownloadsFolder)
-            .Concat(OneDriveNames.Select(name => Environment.GetEnvironmentVariable(name) ?? ""))
-            .SelectMany(BothPaths)
-            .ToArray();
+        var kept = PersonalFolders;
 
         // Some installers register a whole personal folder as theirs: that must not lock everything in it.
-        var programs = InstalledPrograms.Folders.SelectMany(BothPaths).Where(place => !kept.Any(folder => IsSameOrInside(folder, place)));
-        return closed.Concat(programs).Any(place => IsSameOrInside(path, place) || IsSameOrInside(place, path))
-            || kept.Any(place => IsSameOrInside(place, path));
+        var programs = InstalledPrograms.Folders.SelectMany(BothPaths).Where(place => !kept.Any(folder => FolderPath.IsSameOrInside(folder, place)));
+        return closed.Concat(programs).Any(place => FolderPath.IsSameOrInside(path, place) || FolderPath.IsSameOrInside(place, path))
+            || kept.Any(place => FolderPath.IsSameOrInside(place, path));
     }
 
     private static RecycleResult CheckContent(string folder, long capacity)
@@ -158,9 +185,14 @@ public static class RecycleGuard
             foreach (var item in everything)
             {
                 size += item is FileInfo file ? file.Length : 0;
-                if (size >= capacity || item.FullName.Length - LongPath.Length > LongestPath)
+                if (size >= capacity)
                 {
                     return RecycleResult.TooBigForTheBin;
+                }
+
+                if (item.FullName.Length - LongPath.Length > LongestPath)
+                {
+                    return RecycleResult.TooLongForTheBin;
                 }
 
                 if (OnlineFiles.IsOnlineOnly(item.Attributes))
@@ -196,10 +228,7 @@ public static class RecycleGuard
         }
     }
 
-    private static IEnumerable<string> BothPaths(string place) => Path.IsPathFullyQualified(place)
+    internal static IEnumerable<string> BothPaths(string place) => Path.IsPathFullyQualified(place)
         ? new[] { Path.GetFullPath(place), RealPath(place) }.OfType<string>().Select(path => path.TrimEnd('\\')).Distinct(StringComparer.OrdinalIgnoreCase)
         : [];
-
-    private static bool IsSameOrInside(string path, string folder) => path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)
-        && (path.Length == folder.Length || path[folder.Length] == '\\');
 }

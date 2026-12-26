@@ -50,7 +50,7 @@ public sealed partial class LanguageTests
     [Fact]
     public void EveryDiagnosisHasItsFourSentences()
     {
-        Assert.Equal(20, RuleEngine.Messages.Count);
+        Assert.Equal(25, RuleEngine.Messages.Count);
         Assert.All(RuleEngine.Messages, message => Assert.All(
             (string[])["title", "cause", "advice", "short"],
             part => Assert.Contains($"diagnosis.{message}.{part}", English.Keys)));

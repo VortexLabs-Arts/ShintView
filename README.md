@@ -9,7 +9,8 @@ Understand in 10 seconds why your PC is slow or full. Free, no ads, no account.
 - **Home**: one plain sentence, one cause, one piece of advice.
 - **Programs**: what uses your PC, and a button to close it.
 - **Disk**: a map of what takes space, duplicates, big old files, games and apps, what grew.
-- **Widget**: a small display on the desktop, with your colors.
+- **Components**: what your PC is made of, in plain words.
+- **Widget**: a small display on the desktop, with your colors. In the workshop, you build it piece by piece.
 
 ![Map of the disk](docs/captures/clair-en/04-disque-3-carte.png)
 

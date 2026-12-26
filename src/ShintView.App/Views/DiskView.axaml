@@ -224,7 +224,10 @@
                       <TextBlock Classes="trim" Text="{Binding Name}" />
                       <TextBlock Classes="small soft trim" Text="{Binding Location}" />
                     </StackPanel>
-                    <TextBlock Grid.Column="1" Classes="number" Text="{Binding Size}" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                      <TextBlock Classes="number" Text="{Binding Size}" IsVisible="{Binding Size, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      <TextBlock Classes="small soft number" Text="{Binding SizeNote}" IsVisible="{Binding SizeNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
                     <TextBlock Grid.Column="2" Classes="number" Text="{Binding Date}" />
                     <Button Grid.Column="3"
                             Classes="small"

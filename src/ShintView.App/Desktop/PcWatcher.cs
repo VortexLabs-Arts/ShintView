@@ -11,6 +11,7 @@ public sealed class PcWatcher(IPcMeter meter, ShellViewModel shell, WidgetViewMo
 {
     private const int FailuresBeforeMessage = 3;
     private const int SecondsBetweenProgramsInBackground = 5;
+    private const long BytesBetweenCleanings = 8 << 20;
     private static readonly TimeSpan Pace = TimeSpan.FromSeconds(1);
 
     private readonly RuleEngine _rules = new();
@@ -20,6 +21,7 @@ public sealed class PcWatcher(IPcMeter meter, ShellViewModel shell, WidgetViewMo
     private IReadOnlyList<ProgramUsage> _programs = [];
     private int _secondsWithoutPrograms = SecondsBetweenProgramsInBackground;
     private int _failures;
+    private long _createdAtLastCleaning;
     private volatile bool _isWindowOpen;
     private Verdict _verdict = Verdict.Fine;
 
@@ -46,6 +48,7 @@ public sealed class PcWatcher(IPcMeter meter, ShellViewModel shell, WidgetViewMo
     {
         try
         {
+            CleanMemory();
             var snapshot = meter.ReadSystem(now);
             if (!_isWindowOpen && ++_secondsWithoutPrograms < SecondsBetweenProgramsInBackground)
             {
@@ -65,6 +68,23 @@ public sealed class PcWatcher(IPcMeter meter, ShellViewModel shell, WidgetViewMo
         {
             Trace.TraceError("The PC was not read: {0}", error);
             return (null, null);
+        }
+    }
+
+    // With a big processor cache, .NET waits for tens of megabytes before it cleans: a widget open all day would keep them.
+    private void CleanMemory()
+    {
+        if (_isWindowOpen)
+        {
+            _createdAtLastCleaning = 0;
+            return;
+        }
+
+        var created = GC.GetTotalAllocatedBytes();
+        if (created - _createdAtLastCleaning >= BytesBetweenCleanings)
+        {
+            _createdAtLastCleaning = created;
+            GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
         }
     }
 

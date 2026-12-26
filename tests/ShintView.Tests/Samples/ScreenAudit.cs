@@ -20,6 +20,8 @@ public static class ScreenAudit
         Assert.True(texts.Length > 0 || window.GetVisualDescendants().OfType<OutlinedText>().Any(), $"{screen} is empty");
         Assert.All(texts, text => CheckText(window, text, screen));
         Assert.All(texts, text => CheckIsInside(text, $"{screen}: \"{text.Text}\""));
+        Assert.All(texts, text => Assert.True(
+            text.GetVisualParent() is not StackPanel row || text.Bounds.Right <= row.Bounds.Width + 1, $"{screen}: \"{text.Text}\" covers its neighbour"));
         var controls = window.GetVisualDescendants().OfType<Control>()
             .Where(control => control is Button or ListBoxItem or ComboBox or Slider && control.IsEffectivelyVisible);
         Assert.All(controls, control => CheckIsInside(control, $"{screen}: {control}"));
@@ -50,6 +52,14 @@ public static class ScreenAudit
 
         if (IsSwatchException(text))
         {
+            return;
+        }
+
+        if (Halo.GetIsShown(text))
+        {
+            Assert.IsType<HaloText>(text);
+            var outline = Assert.IsAssignableFrom<ISolidColorBrush>(Halo.Around(text, text.Foreground)).Color;
+            Assert.True(Contrast.Ratio(Hex(color), Hex(outline)) >= Contrast.Minimum, $"{where} has a faint outline");
             return;
         }
 

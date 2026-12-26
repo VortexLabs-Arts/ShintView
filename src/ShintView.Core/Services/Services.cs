@@ -1,5 +1,6 @@
 using ShintView.Core.Alerts;
 using ShintView.Core.Disk;
+using ShintView.Core.Hardware;
 using ShintView.Core.Measures;
 
 namespace ShintView.Core.Services;
@@ -28,6 +29,8 @@ public interface IProgramIcons
 public sealed record DiskDrive(string Root, string Label, long Used, long Total)
 {
     public bool IsNtfs { get; init; } = true;
+
+    public uint Serial { get; init; }
 }
 
 public sealed record ScanProgress(int Files, double Percent);
@@ -51,6 +54,8 @@ public sealed record FoundItem(string Name, string Location, long Size, DateTime
 
     public string? ApplicationId { get; init; }
 
+    public bool IsEstimated { get; init; }
+
     public long? Growth { get; init; }
 
     public CopyOf? Copy { get; init; }
@@ -64,13 +69,23 @@ public enum RecycleResult
     Locked,
     NotThere,
     TooBigForTheBin,
+    TooLongForTheBin,
     NoBinOnThisDrive,
     InUse,
     LastCopy,
     OnlyOnline,
     Link,
+    Changed,
     Erased,
     Refused,
+}
+
+public enum UninstallResult
+{
+    Opened,
+    AlreadyOpen,
+    Cancelled,
+    Failed,
 }
 
 public interface IDiskActions
@@ -85,7 +100,9 @@ public interface IDiskActions
 
     void ShowInFolder(string path);
 
-    bool Uninstall(string applicationId);
+    Task<UninstallResult> UninstallAsync(string applicationId);
+
+    Task<IReadOnlySet<string>> FindInstalledAsync();
 }
 
 public interface ISoundPlayer
@@ -97,7 +114,12 @@ public interface IUpdates
 {
     Task<string?> FindAsync();
 
-    Task<bool> InstallAsync(IProgress<double> progress);
+    Task<bool> InstallAsync(IProgress<double> progress, CancellationToken refusal);
 }
 
-public sealed record AppServices(IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds, IProgramIcons Icons, IUpdates Updates);
+public interface IHardware
+{
+    Task<PcPart?> ReadAsync(PartKind kind);
+}
+
+public sealed record AppServices(IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds, IProgramIcons Icons, IUpdates Updates, IHardware Hardware);

@@ -15,6 +15,7 @@ using ShintView.Core.Services;
 using ShintView.Core.Settings;
 using ShintView.Windows.Desktop;
 using ShintView.Windows.Disk;
+using ShintView.Windows.Hardware;
 using ShintView.Windows.Measures;
 using ShintView.Windows.Programs;
 
@@ -38,6 +39,7 @@ public sealed class DesktopHost : IDisposable
     private readonly SettingsFile _file = new(Path.Combine(Folder, "settings.json"));
 
     private readonly DispatcherTimer _saving;
+    private Task _lastSave = Task.CompletedTask;
     private readonly DispatcherTimer _looking;
     private readonly SystemMeter _meter = new();
     private readonly WindowsDisk _disk = new(
@@ -62,10 +64,10 @@ public sealed class DesktopHost : IDisposable
         _preferences = new Preferences(loaded.Settings);
         _shell = new ShellViewModel(_preferences, new AppServices(
             new ProgramCloser(_meter.Programs), _disk, _sounds, new ProgramIcons(),
-            Updates.FromGitHub(() => _lifetime.Shutdown())));
+            Updates.FromGitHub(() => _lifetime.Shutdown()), new WindowsHardware()));
         _shell.Settings.WasRepaired = loaded.WasRepaired;
 
-        _saving = new DispatcherTimer(SaveDelay, DispatcherPriority.Background, (_, _) => Save()) { IsEnabled = false };
+        _saving = new DispatcherTimer(SaveDelay, DispatcherPriority.Background, (_, _) => SaveInBackground()) { IsEnabled = false };
         _preferences.PropertyChanged += (_, change) => OnPreferenceChanged(change.PropertyName);
         Texts.Current.PropertyChanged += (_, _) => _saving.Start();
         ApplyAppearance();
@@ -101,7 +103,9 @@ public sealed class DesktopHost : IDisposable
         _widget.Close();
         _tray.Dispose();
         _meter.Dispose();
-        Save();
+        _saving.Stop();
+        _lastSave.Wait();
+        _file.Save(_preferences.ToSettings());
     }
 
     private static byte[] LoadSound(AlertSound sound)
@@ -157,10 +161,16 @@ public sealed class DesktopHost : IDisposable
         await _shell.Update.LookAsync();
     }
 
-    private void Save()
+    private void SaveInBackground()
     {
+        if (!_lastSave.IsCompleted)
+        {
+            return;
+        }
+
         _saving.Stop();
-        _file.Save(_preferences.ToSettings());
+        var settings = _preferences.ToSettings();
+        _lastSave = Task.Run(() => _file.Save(settings));
     }
 
     private void ApplyAppearance() => Application.Current!.RequestedThemeVariant = _preferences.Appearance switch

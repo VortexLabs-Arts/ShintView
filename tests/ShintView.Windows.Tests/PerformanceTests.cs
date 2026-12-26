@@ -4,6 +4,7 @@ using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
+using ShintView.Core.Widgets;
 using ShintView.Windows.Disk;
 
 namespace ShintView.Windows.Tests;
@@ -13,12 +14,15 @@ public sealed class PerformanceTests(ITestOutputHelper output)
 {
     private static readonly AppSettings Ready = new() { HasFinishedWelcome = true, Language = "en" };
 
-    [Fact]
-    public void TheWidgetAloneStaysLightForALongTime()
+    [Theory]
+    [InlineData("ready-made widget")]
+    [InlineData("created widget")]
+    public void TheWidgetAloneStaysLightForALongTime(string kind)
     {
         var length = TimeSpan.FromMinutes(double.Parse(
             Environment.GetEnvironmentVariable("SHINTVIEW_MINUTES") ?? "1", CultureInfo.InvariantCulture));
-        using var app = new RunningApp(settings: Ready, arguments: "--background");
+        using var app = new RunningApp(
+            settings: kind == "created widget" ? Ready with { Widget = WithEveryLook() } : Ready, arguments: "--background");
         Thread.Sleep(TimeSpan.FromSeconds(20));
         var readings = new List<(double Processor, double Memory)>();
         var watch = Stopwatch.StartNew();
@@ -43,7 +47,7 @@ public sealed class PerformanceTests(ITestOutputHelper output)
             output.WriteLine($"  {part.Average(reading => reading.Processor):0.00} %  {part.Average(reading => reading.Memory):0.0} MB");
         }
 
-        RunningApp.Capture("widget apres la mesure");
+        RunningApp.Capture($"{kind} apres la mesure");
         app.ChooseInTray("Open ShintView");
         app.Find("What uses your PC the most");
         Thread.Sleep(TimeSpan.FromSeconds(5));
@@ -63,8 +67,18 @@ public sealed class PerformanceTests(ITestOutputHelper output)
             app.Process.Refresh();
             return app.Process.PrivateMemorySize64 / 1048576.0;
         }
+    }
 
-        static double Share(TimeSpan used, TimeSpan elapsed) => 100 * used / elapsed / Environment.ProcessorCount;
+    private static WidgetStyle WithEveryLook()
+    {
+        var design = new WidgetDesign();
+        foreach (var look in Enum.GetValues<PieceLook>())
+        {
+            var value = Enum.GetValues<PieceValue>().First(value => Catalogue.LooksOf(value).Contains(look));
+            design = design.Add(Catalogue.Create(value, look)) ?? design;
+        }
+
+        return new WidgetStyle { Model = WidgetModel.Created, Design = design };
     }
 
     [Fact]
@@ -80,7 +94,63 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         }
 
         output.WriteLine($"First opening: {times[0]} ms. Next ones: {string.Join(", ", times[1..])} ms.");
-        Assert.InRange(times[1..].Order().ElementAt(2), 0, 2000);
+        Assert.InRange(Middle(times[1..]), 0, 2000);
+    }
+
+    [Fact]
+    public void TheWindowOpensAsQuicklyAsInThePreviousVersion()
+    {
+        var previous = Environment.GetEnvironmentVariable("SHINTVIEW_PREVIOUS_APP");
+        Assert.SkipUnless(File.Exists(previous), "The previous version was not built.");
+        var (old, current) = (new List<long>(), new List<long>());
+        for (var turn = 0; turn < 10; turn++)
+        {
+            foreach (var (path, times) in new[] { (previous, old), (Places.App, current) })
+            {
+                Assert.True(new SettingsFile(Path.Combine(Places.Settings, "settings.json")).Save(Ready));
+                using var app = new RunningApp(Process.Start(path));
+                app.Find("What uses your PC the most");
+                times.Add(app.Watch.ElapsedMilliseconds);
+                app.Quit();
+            }
+        }
+
+        output.WriteLine($"Previous version: {string.Join(", ", old)} ms. This one: {string.Join(", ", current)} ms.");
+        var (before, now) = (Middle(old), Middle(current));
+        output.WriteLine($"Middle values: {before} ms before, {now} ms now");
+        Assert.InRange(now, 0, before * 1.15);
+    }
+
+    [Fact]
+    public void TheListOfProgramsStaysAsLightAsInThePreviousVersion()
+    {
+        var previous = Environment.GetEnvironmentVariable("SHINTVIEW_PREVIOUS_APP");
+        Assert.SkipUnless(File.Exists(previous), "The previous version was not built.");
+        var (old, current) = (new List<double>(), new List<double>());
+        for (var turn = 0; turn < 5; turn++)
+        {
+            foreach (var (path, shares) in new[] { (previous, old), (Places.App, current) })
+            {
+                Assert.True(new SettingsFile(Path.Combine(Places.Settings, "settings.json")).Save(Ready));
+                using var app = new RunningApp(Process.Start(path));
+                app.Find("What uses your PC the most");
+                app.Click("Programs");
+                Thread.Sleep(TimeSpan.FromSeconds(15));
+                app.Process.Refresh();
+                var before = app.Process.TotalProcessorTime;
+                var watch = Stopwatch.StartNew();
+                Thread.Sleep(TimeSpan.FromSeconds(30));
+                app.Process.Refresh();
+                shares.Add(Share(app.Process.TotalProcessorTime - before, watch.Elapsed));
+                app.Quit();
+            }
+        }
+
+        var (was, now) = (old.Order().ElementAt(2), current.Order().ElementAt(2));
+        output.WriteLine($"Previous version: {string.Join(", ", old.Select(share => $"{share:0.00}"))} %.");
+        output.WriteLine($"This one: {string.Join(", ", current.Select(share => $"{share:0.00}"))} %.");
+        output.WriteLine($"Middle values: {was:0.00} % before, {now:0.00} % now");
+        Assert.InRange(now, 0, was * 1.5);
     }
 
     [Fact]
@@ -120,4 +190,8 @@ public sealed class PerformanceTests(ITestOutputHelper output)
             Directory.Delete(memory, recursive: true);
         }
     }
+
+    private static long Middle(List<long> times) => times.Order().ElementAt(times.Count / 2);
+
+    private static double Share(TimeSpan used, TimeSpan elapsed) => 100 * used / elapsed / Environment.ProcessorCount;
 }

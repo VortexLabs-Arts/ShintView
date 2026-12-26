@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using ShintView.App.Controls;
 using ShintView.App.Theme;
@@ -57,7 +58,7 @@ public sealed class InteractionTests
     }
 
     [AvaloniaFact]
-    public void TheFirstLaunchKeepsTheChoicesAndSkipKeepsNothing()
+    public void TheFirstLaunchKeepsTheChoices()
     {
         using var chosen = new Scene(isFirstLaunch: true);
         var welcome = chosen.Shell.Welcome!;
@@ -71,14 +72,30 @@ public sealed class InteractionTests
         Assert.True(chosen.Shell.Preferences.LooksForUpdates);
 
         using var skipped = new Scene(isFirstLaunch: true);
-        for (var step = 0; step < 3; step++)
-        {
-            skipped.Shell.Welcome!.SkipCommand.Execute(null);
-        }
-
-        Assert.Null(skipped.Shell.Welcome);
-        Assert.False(skipped.Shell.Preferences.LooksForUpdates);
+        var before = skipped.Shell.Preferences.Widget;
+        Click(skipped, Skip());
+        Click(skipped, Skip());
+        Assert.Equal(before, skipped.Shell.Preferences.Widget);
         Assert.False(skipped.Shell.Preferences.StartsWithWindows);
+        Assert.False(skipped.Shell.Preferences.LooksForUpdates);
+        Assert.False(Skip().IsEffectivelyVisible);
+
+        Button Skip() => skipped.Window.GetVisualDescendants().OfType<Button>().Single(button => button.Content is "Skip");
+    }
+
+    [AvaloniaFact]
+    public void SkippingAStepKeepsWhatWasJustChosen()
+    {
+        using var scene = new Scene(isFirstLaunch: true);
+        var welcome = scene.Shell.Welcome!;
+        welcome.NextCommand.Execute(null);
+        Scene.Settle();
+        welcome.SelectedModel = welcome.Models[2];
+        welcome.StartsWithWindows = true;
+        Click(scene, scene.Window.GetVisualDescendants().OfType<Button>().Single(button => button.Content is "Skip"));
+        Assert.True(welcome.IsUpdateStep);
+        Assert.Equal(WidgetModel.Complete, scene.Shell.Preferences.Widget.Model);
+        Assert.True(scene.Shell.Preferences.StartsWithWindows);
     }
 
     [AvaloniaFact]
@@ -254,15 +271,96 @@ public sealed class InteractionTests
         disk.FilterIndex = (int)DiskFilter.Applications;
         Scene.Settle();
         Assert.All(disk.Found, row => Assert.True(row is { CanUninstall: true, CanRecycle: false }));
+        Assert.Equal([null, null, null, "estimate", "Unknown size"], disk.Found.Select(row => row.SizeNote));
+        Assert.EndsWith("\u00A0GB estimate", disk.Found[3].ToString(), StringComparison.Ordinal);
+        Assert.Equal("Blender 4.5, Unknown size", disk.Found[4].ToString());
         disk.UninstallCommand.Execute(disk.Found[0]);
         scene.Shell.Dialog!.CancelCommand.Execute(null);
         Assert.Empty(scene.Disk.Uninstalled);
-        scene.Disk.Uninstalls = false;
+        scene.Disk.UninstallResult = UninstallResult.Failed;
         disk.UninstallCommand.Execute(disk.Found[0]);
         scene.Shell.Dialog!.ConfirmCommand.Execute(null);
         Scene.Settle();
         Assert.Equal(["Baldur's Gate 3"], scene.Disk.Uninstalled);
         Assert.Equal("The uninstaller did not open", scene.Shell.Dialog!.Title);
+    }
+
+    [AvaloniaFact]
+    public void ACancelledUninstallShowsNoErrorAndASecondLaunchIsExplained()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        disk.FilterIndex = (int)DiskFilter.Applications;
+        Scene.Settle();
+        foreach (var result in new[] { UninstallResult.Opened, UninstallResult.Cancelled })
+        {
+            scene.Disk.UninstallResult = result;
+            disk.UninstallCommand.Execute(disk.Found[0]);
+            scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+            Scene.Settle();
+            Assert.Null(scene.Shell.Dialog);
+        }
+
+        scene.Disk.UninstallResult = UninstallResult.AlreadyOpen;
+        disk.UninstallCommand.Execute(disk.Found[0]);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal("The uninstaller is already open", scene.Shell.Dialog?.Title);
+    }
+
+    [AvaloniaFact]
+    public void AnUninstalledProgramLeavesTheListWhenShintViewComesBack()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        disk.FilterIndex = (int)DiskFilter.Applications;
+        Scene.Settle();
+        var rows = disk.Found;
+        scene.Window.Activate();
+        Scene.Settle();
+        Assert.Same(rows, disk.Found);
+        scene.Disk.NoLongerInstalled.Add("Baldur's Gate 3");
+        scene.Window.Activate();
+        Scene.Settle();
+        Assert.Equal(["Hogwarts Legacy", "Adobe Photoshop 2025", "Microsoft Office", "Blender 4.5"], disk.Found.Select(row => row.Name));
+        Assert.Equal([DiskFilter.Applications], scene.Disk.Searches);
+    }
+
+    [AvaloniaFact]
+    public async Task AProgramRemovedAfterItsUninstallerIsGoneLeavesTheListToo()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        disk.FilterIndex = (int)DiskFilter.Applications;
+        Scene.Settle();
+        disk.UninstallCommand.Execute(disk.Found[0]);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        scene.Disk.NoLongerInstalled.Add("Baldur's Gate 3");
+        for (var wait = 0; wait < 100 && disk.Found.Count == 5; wait++)
+        {
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal("Hogwarts Legacy", disk.Found[0].Name);
+        Assert.True(disk.UninstallCommand.CanExecute(disk.Found[0]));
+    }
+
+    [AvaloniaFact]
+    public void AnotherDiskWithTheSameLetterAndSizeHasNoResultYet()
+    {
+        using var scene = new Scene(disk: TwoDisks());
+        var disk = scene.Shell.Disk;
+        disk.SelectedDrive = disk.Drives[1];
+        scene.ScanDisk();
+        scene.Disk.Drives = [SampleDisk.Main, disk.Drives[1].Drive with { Serial = 7 }];
+        scene.GoTo(scene.Shell.Home);
+        scene.GoTo(disk);
+        Assert.Equal(@"D:\", disk.SelectedDrive?.Drive.Root);
+        Assert.True(disk is { IsEmpty: true, Tree: null });
     }
 
     [AvaloniaFact]
@@ -402,19 +500,85 @@ public sealed class InteractionTests
     }
 
     [AvaloniaFact]
-    public void ReadingEverythingConcernsTheDiskOnTheScreen()
+    public void ReadingEverythingConcernsTheChosenDisk()
     {
-        using var scene = new Scene();
-        scene.ScanDisk();
+        using var scene = new Scene(disk: TwoDisks());
         var disk = scene.Shell.Disk;
-        scene.Disk.Drives = [SampleDisk.Main, new DiskDrive(@"D:\", "Photos", 1, 2)];
-        scene.GoTo(scene.Shell.Home);
-        scene.GoTo(disk);
+        disk.SelectedDrive = disk.Drives[0];
+        scene.ScanDisk();
         disk.SelectedDrive = disk.Drives[1];
+        scene.ScanDisk();
         disk.ReadProtectedCommand.Execute(null);
         scene.Shell.Dialog!.ConfirmCommand.Execute(null);
         Scene.Settle();
-        Assert.Equal([@"C:\", @"C:\"], scene.Disk.ScannedRoots);
+        Assert.Equal([@"C:\", @"D:\", @"D:\"], scene.Disk.ScannedRoots);
+    }
+
+    [AvaloniaFact]
+    public void AnotherDiskHidesTheResultAndTheFirstOneBringsItBack()
+    {
+        using var scene = new Scene(disk: TwoDisks());
+        var disk = scene.Shell.Disk;
+        disk.SelectedDrive = disk.Drives[0];
+        scene.ScanDisk();
+        var tree = disk.Tree;
+        disk.Selected = SampleDisk.Find(tree!, "Users", "Camille", "Videos");
+        disk.FilterIndex = (int)DiskFilter.Largest;
+        Scene.Settle();
+
+        disk.SelectedDrive = disk.Drives[1];
+        Scene.Settle();
+        Assert.True(disk is { IsEmpty: true, IsFirstScan: true, HasSelection: false, HasFound: false, FilterIndex: 0, CanReadProtected: false });
+        Assert.Contains("Analyze", TextsOf(scene));
+        Assert.DoesNotContain("Analyze again", TextsOf(scene));
+        ShintView.App.Theme.Texts.Current.Use("fr");
+        Assert.True(disk.IsEmpty);
+
+        disk.SelectedDrive = disk.Drives[0];
+        Scene.Settle();
+        Assert.True(disk is { IsReady: true, HasSelection: false, HasFound: false, CanReadProtected: true });
+        Assert.Same(tree, disk.Tree);
+        Assert.Equal([@"C:\"], scene.Disk.ScannedRoots);
+    }
+
+    [AvaloniaFact]
+    public void AnUnpluggedDiskTakesItsResultAway()
+    {
+        using var scene = new Scene(disk: TwoDisks());
+        var disk = scene.Shell.Disk;
+        disk.SelectedDrive = disk.Drives[1];
+        scene.ScanDisk();
+        scene.Disk.Drives = [SampleDisk.Main, new DiskDrive(@"D:\", "Other key", 5, 6)];
+        scene.GoTo(scene.Shell.Home);
+        scene.GoTo(disk);
+        Assert.Equal(@"D:\", disk.SelectedDrive?.Drive.Root);
+        Assert.True(disk.IsEmpty);
+        scene.ScanDisk();
+        scene.Disk.Drives = [SampleDisk.Main];
+        scene.GoTo(scene.Shell.Home);
+        scene.GoTo(disk);
+        Assert.Equal(@"C:\", disk.SelectedDrive?.Drive.Root);
+        Assert.True(disk is { IsEmpty: true, Tree: null });
+    }
+
+    [AvaloniaFact]
+    public void AFileMovedWhileAnotherDiskIsShownIsGoneWhenTheResultComesBack()
+    {
+        const string File = @"C:\Users\Camille\Videos\Vacances Bretagne 2024.mp4";
+        using var scene = new Scene(disk: TwoDisks());
+        var disk = scene.Shell.Disk;
+        disk.SelectedDrive = disk.Drives[0];
+        scene.ScanDisk();
+        scene.Disk.PendingRecycle = new TaskCompletionSource();
+        disk.Selected = disk.Tree!.Find(File);
+        disk.RecycleCommand.Execute(null);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        disk.SelectedDrive = disk.Drives[1];
+        scene.Disk.PendingRecycle.SetResult();
+        Scene.Settle();
+        Assert.True(disk.IsEmpty);
+        disk.SelectedDrive = disk.Drives[0];
+        Assert.Null(disk.Tree!.Find(File));
     }
 
     [AvaloniaFact]
@@ -656,6 +820,33 @@ public sealed class InteractionTests
     }
 
     [AvaloniaFact]
+    public void NoBackgroundRemovesTheFrameAndTheSettingsThatNoLongerServe()
+    {
+        using var scene = new Scene();
+        var editor = scene.Shell.Widget;
+        scene.GoTo(editor);
+        foreach (var model in new[] { WidgetModel.Mini, WidgetModel.Normal, WidgetModel.Complete })
+        {
+            editor.ModelIndex = (int)model;
+            editor.PatternIndex = (int)WidgetPattern.Dots;
+            editor.HasNoBackground = true;
+            Scene.Settle();
+            var frame = scene.Window.GetVisualDescendants().OfType<WidgetView>().Single().GetVisualDescendants().OfType<Border>()
+                .Single(border => border.Name == "Frame");
+            Assert.Equal((Colors.Transparent, default), (((ISolidColorBrush)frame.Background!).Color, frame.BorderThickness));
+            Assert.False(editor.HasBackground || editor.HasPattern || editor.IsHardToRead);
+            editor.HasNoBackground = false;
+            Scene.Settle();
+            Assert.NotEqual(default, frame.BorderThickness);
+            Assert.True(editor.HasBackground && editor.HasPattern);
+        }
+
+        editor.HasNoBackground = true;
+        editor.SaveCommand.Execute(null);
+        Assert.True(scene.Shell.Preferences.Widget.HasNoBackground);
+    }
+
+    [AvaloniaFact]
     public void ThresholdsStayInOrder()
     {
         using var scene = new Scene();
@@ -707,6 +898,40 @@ public sealed class InteractionTests
         scene.Shell.Preferences.LooksForUpdates = false;
         Assert.False(update.IsVisible);
         Assert.Equal(2, scene.Updates.Looks);
+    }
+
+    [AvaloniaFact]
+    public void AnAnswerThatComesAfterARefusalIsIgnored()
+    {
+        using var scene = new Scene();
+        var (preferences, update) = (scene.Shell.Preferences, scene.Shell.Update);
+        scene.Updates.Newer = "0.2.0";
+        scene.Updates.PendingLook = new TaskCompletionSource();
+        preferences.LooksForUpdates = true;
+        preferences.LooksForUpdates = false;
+        scene.Updates.PendingLook.SetResult();
+        Scene.Settle();
+        Assert.Equal(1, scene.Updates.Looks);
+        Assert.False(update.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void ARefusalDuringTheDownloadStopsTheInstallation()
+    {
+        using var scene = new Scene();
+        var (preferences, update) = (scene.Shell.Preferences, scene.Shell.Update);
+        scene.Updates.Newer = "0.2.0";
+        preferences.LooksForUpdates = true;
+        update.InstallCommand.Execute(null);
+        Assert.False(scene.Updates.Refusal.IsCancellationRequested);
+        preferences.LooksForUpdates = false;
+        Assert.True(scene.Updates.Refusal.IsCancellationRequested);
+        preferences.LooksForUpdates = true;
+        scene.Updates.Install.SetResult(false);
+        Scene.Settle();
+        Assert.False(update.HasFailed);
+        preferences.LooksForUpdates = false;
+        Assert.False(update.IsVisible);
     }
 
     [AvaloniaTheory]
@@ -773,6 +998,7 @@ public sealed class InteractionTests
     [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
+    [InlineData(5)]
     public void EveryPageIsReachableWithTheKeyboard(int page)
     {
         using var scene = new Scene();
@@ -819,6 +1045,9 @@ public sealed class InteractionTests
 
     private static Point Center(Scene scene, Control control) =>
         control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), scene.Window)!.Value;
+
+    private static SampleDiskActions TwoDisks() => new(
+        SampleDisk.Main, new DiskDrive(@"D:\", "Photos", SampleDisk.Main.Used, SampleDisk.Main.Total - 1));
 
     private static void Click(Scene scene, Control control) => ClickPoint(scene, Center(scene, control));
 

@@ -29,14 +29,16 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
     </Style>
   </UserControl.Styles>
-  <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+  <Grid HorizontalAlignment="Left" VerticalAlignment="Center" ColumnDefinitions="*,Auto">
     <ListBox Name="Choices" AutoScrollToSelectedItem="False" ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}">
-      <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+      <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="vm:ColorChoice"><c:Swatch Width="24" Height="24" Color="{Binding Color}" /></DataTemplate>
       </ListBox.ItemTemplate>
     </ListBox>
     <Button Name="Free"
+            Grid.Column="1"
+            VerticalAlignment="Top"
             Classes="icon"
             Classes.chosen="{Binding IsFree}"
             AutomationProperties.Name="{t:Tr color.free}"
@@ -62,5 +64,5 @@
         </Flyout>
       </Button.Flyout>
     </Button>
-  </StackPanel>
+  </Grid>
 </UserControl>

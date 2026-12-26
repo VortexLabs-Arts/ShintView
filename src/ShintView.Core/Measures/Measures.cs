@@ -16,7 +16,9 @@ public sealed record SystemSnapshot(
     double? GraphicsPercent,
     string DiskName,
     long DiskUsed,
-    long DiskTotal)
+    long DiskTotal,
+    double? ReceivedPerSecond = null,
+    double? SentPerSecond = null)
 {
     public double MemoryPercent => 100.0 * MemoryUsed / MemoryTotal;
 

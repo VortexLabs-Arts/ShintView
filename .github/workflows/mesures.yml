@@ -11,8 +11,16 @@ permissions:
 
 jobs:
   mesures:
-    name: Widget pendant 30 minutes, ouverture, un million de fichiers
+    name: ${{ matrix.part.name }}
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[mesures]')
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { id: widget, name: Widget pendant 30 minutes, filter: "DisplayName~ready-made" }
+          - { id: atelier, name: "Widget de l'atelier pendant 30 minutes", filter: "DisplayName~created widget" }
+          - { id: atelier-pire-cas, name: "Widget de l'atelier pendant 30 minutes, pire cas", filter: "DisplayName~created widget", cleaning: "4000000" }
+          - { id: ouverture, name: "Ouverture, un million de fichiers", filter: "FullyQualifiedName~TheWindowOpens|FullyQualifiedName~TheListOfProgramsStays|FullyQualifiedName~AMillionFilesAreRead" }
     runs-on: windows-latest
     timeout-minutes: 75
     steps:
@@ -25,15 +33,23 @@ jobs:
       - run: |
           tools/build.ps1
           "SHINTVIEW_APP=${{ github.workspace }}/artifacts/ShintView/ShintView.exe" >> $env:GITHUB_ENV
+      - if: matrix.part.id == 'ouverture' && github.ref_name == 'beta-2'
+        run: |
+          git fetch --depth 1 origin beta-1
+          git worktree add ../previous FETCH_HEAD
+          ../previous/tools/build.ps1
+          "SHINTVIEW_PREVIOUS_APP=$(Resolve-Path ../previous/artifacts/ShintView/ShintView.exe)" >> $env:GITHUB_ENV
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
-      - run: dotnet test tests/ShintView.Windows.Tests --no-build --filter "FullyQualifiedName~PerformanceTests" --logger "console;verbosity=detailed"
+      - run: tools/test-windows.ps1 "${{ matrix.part.filter }}" -LongestTest 45m
         env:
           SHINTVIEW_MINUTES: 30
+          # Taille en hexadécimal : 64 Mo créés avant un nettoyage, comme sur un processeur à grand cache.
+          DOTNET_GCgen0size: ${{ matrix.part.cleaning }}
           SHINTVIEW_CAPTURES: ${{ github.workspace }}/captures
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
-          name: bureau-mesures-longues
+          name: bureau-mesures-longues-${{ matrix.part.id }}
           path: captures
           if-no-files-found: ignore
           retention-days: 7

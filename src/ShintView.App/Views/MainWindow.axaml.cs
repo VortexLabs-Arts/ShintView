@@ -1,12 +1,17 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using ShintView.App.ViewModels;
 
 namespace ShintView.App.Views;
 
 public sealed partial class MainWindow : Window
 {
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+    {
+        InitializeComponent();
+        Activated += async (_, _) => await ((DataContext as ShellViewModel)?.Disk.ForgetUninstalledAsync() ?? Task.CompletedTask);
+    }
 
     public void FitInto(Size area)
     {

@@ -67,11 +67,16 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
 
     public bool CanReadProtected { get; set; } = true;
 
-    public bool Uninstalls { get; set; } = true;
+    public UninstallResult UninstallResult { get; set; }
+
+    public HashSet<string> NoLongerInstalled { get; } = [];
 
     public List<string> Uninstalled { get; } = [];
 
     public List<IReadOnlyList<string>> OtherCopies { get; } = [];
+
+    private static readonly string[] Applications =
+        ["Baldur's Gate 3", "Hogwarts Legacy", "Adobe Photoshop 2025", "Microsoft Office", "Blender 4.5"];
 
     public List<DiskFilter> Searches { get; } = [];
 
@@ -101,8 +106,8 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
                 Application("Baldur's Gate 3", FileCategory.Games, 75, "Program Files (x86)", "Steam", "steamapps", "common", "Baldurs Gate 3"),
                 Application("Hogwarts Legacy", FileCategory.Games, 210, "Program Files (x86)", "Steam", "steamapps", "common", "Hogwarts Legacy"),
                 Application("Adobe Photoshop 2025", FileCategory.Applications, 300, "Program Files", "Adobe"),
-                Application("Microsoft Office", FileCategory.Applications, 640, "Program Files", "Microsoft Office"),
-                Application("Blender 4.5", FileCategory.Applications, 45, "Program Files", "Blender"),
+                Application("Microsoft Office", FileCategory.Applications, 640, "Program Files", "Microsoft Office") with { IsEstimated = true },
+                Application("Blender 4.5", FileCategory.Applications, 45, "Program Files", "Blender") with { Size = 0 },
             ]),
             DiskFilter.Grown => new(
                 [Grown(9.1, "Users", "Camille", "AppData", "Local"), Grown(6.4, "Users", "Camille", "Videos", "Captures")],
@@ -147,11 +152,14 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
     {
     }
 
-    public bool Uninstall(string applicationId)
+    public Task<UninstallResult> UninstallAsync(string applicationId)
     {
         Uninstalled.Add(applicationId);
-        return Uninstalls;
+        return Task.FromResult(UninstallResult);
     }
+
+    public Task<IReadOnlySet<string>> FindInstalledAsync() =>
+        Task.FromResult<IReadOnlySet<string>>(Applications.Except(NoLongerInstalled).ToHashSet());
 }
 
 public sealed class SampleIcons : IProgramIcons
@@ -176,14 +184,24 @@ public sealed class SampleUpdates : IUpdates
 
     public IProgress<double>? Progress { get; private set; }
 
-    public Task<string?> FindAsync()
+    public TaskCompletionSource? PendingLook { get; set; }
+
+    public async Task<string?> FindAsync()
     {
         Looks++;
-        return Task.FromResult(Newer);
+        if (PendingLook is { } pending)
+        {
+            await pending.Task;
+        }
+
+        return Newer;
     }
 
-    public Task<bool> InstallAsync(IProgress<double> progress)
+    public CancellationToken Refusal { get; private set; }
+
+    public Task<bool> InstallAsync(IProgress<double> progress, CancellationToken refusal)
     {
+        Refusal = refusal;
         Progress = progress;
         Install = new TaskCompletionSource<bool>();
         return Install.Task;

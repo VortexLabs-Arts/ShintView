@@ -28,7 +28,10 @@ jobs:
             filter: FullyQualifiedName~CaptureTests
           - name: Règles et clics
             id: regles
-            filter: FullyQualifiedName!~CaptureTests
+            filter: FullyQualifiedName!~CaptureTests&FullyQualifiedName!~PieceTests
+          - name: Pièces du widget
+            id: pieces
+            filter: FullyQualifiedName~PieceTests
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
@@ -42,6 +45,7 @@ jobs:
       - run: dotnet test tests/ShintView.Tests --no-build --filter "${{ matrix.part.filter }}"
         env:
           SHINTVIEW_CAPTURES: captures
+          TZ: Europe/Paris
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: matrix.part.id == 'ecrans'
         with:
@@ -55,12 +59,13 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - { id: mesures, filter: "FullyQualifiedName~MeasureTests|FullyQualifiedName~ProgramTests" }
+          - { id: mesures, filter: "FullyQualifiedName~MeasureTests|FullyQualifiedName~ProgramTests|FullyQualifiedName~HardwareTests|FullyQualifiedName~NetworkTests" }
           - { id: application, filter: "FullyQualifiedName~AppTests" }
           - { id: installateur, filter: "FullyQualifiedName~InstallerTests" }
           - { id: disque, filter: "FullyQualifiedName~DiskTests|FullyQualifiedName~RecycleTests|FullyQualifiedName~InstalledTests" }
           - { id: disque-systeme, filter: "FullyQualifiedName~SystemDriveTests" }
-          - { id: widget, filter: "FullyQualifiedName~WidgetTests" }
+          - { id: widget, filter: "FullyQualifiedName~.WidgetTests" }
+          - { id: atelier, filter: "FullyQualifiedName~CreatedWidgetTests|FullyQualifiedName~ComponentsTests" }
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -84,7 +89,7 @@ jobs:
           "SHINTVIEW_NEXT=${{ github.workspace }}/artifacts/next" >> $env:GITHUB_ENV
       - name: Écran de taille courante
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
-      - run: dotnet test tests/ShintView.Windows.Tests --no-build --filter "${{ matrix.part.filter }}" --logger "console;verbosity=detailed" --blame-hang-timeout 20m
+      - run: tools/test-windows.ps1 "${{ matrix.part.filter }}"
         env:
           SHINTVIEW_CAPTURES: ${{ github.workspace }}/captures
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

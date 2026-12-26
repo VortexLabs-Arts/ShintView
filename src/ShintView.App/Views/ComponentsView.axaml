@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.ComponentsView"
+             x:DataType="vm:ComponentsViewModel">
+  <Grid Margin="32,44,32,24" MaxWidth="1120" RowDefinitions="Auto,*">
+    <Grid Margin="0,0,0,20" ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="display" Text="{t:Tr nav.components}" />
+        <TextBlock Classes="body soft" Text="{t:Tr components.help}" />
+      </StackPanel>
+      <Button Name="Copy" Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Top" IsEnabled="{Binding CanCopy}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Panel>
+            <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Copy}" IsVisible="{Binding !WasCopied}" />
+            <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Check}" IsVisible="{Binding WasCopied}" />
+          </Panel>
+          <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding CopyText}" />
+        </StackPanel>
+      </Button>
+    </Grid>
+
+    <ScrollViewer Grid.Row="1">
+      <Border Classes="card" VerticalAlignment="Top">
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.Styles>
+            <Style Selector="ContentPresenter:not(:nth-child(1)) > Border.part">
+              <Setter Property="BorderThickness" Value="0,1,0,0" />
+            </Style>
+          </ItemsControl.Styles>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PartRow">
+              <Border Classes="part" Padding="20,12" BorderBrush="{DynamicResource Line}">
+                <StackPanel>
+                  <Grid MinHeight="44" ColumnDefinitions="Auto,*,Auto">
+                    <c:LineIcon Width="24" Height="24" Data="{Binding Icon, Converter={x:Static t:Converters.Icon}}" Foreground="{DynamicResource InkSoft}" />
+                    <StackPanel Grid.Column="1" Margin="20,0" VerticalAlignment="Center" Spacing="2">
+                      <TextBlock Classes="strong" Text="{Binding Name}" />
+                      <DockPanel HorizontalSpacing="8">
+                        <c:StateIcon Width="16" Height="16" Level="Critical" IsVisible="{Binding HasProblem}" />
+                        <TextBlock Classes="body soft" Text="{Binding Sentence}" TextWrapping="Wrap" />
+                      </DockPanel>
+                    </StackPanel>
+                    <Button Grid.Column="2"
+                            Classes="quiet"
+                            AutomationProperties.HelpText="{Binding Name}"
+                            Command="{Binding ToggleCommand}"
+                            IsVisible="{Binding HasFacts}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{t:Tr components.details}" />
+                        <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Right}">
+                          <c:LineIcon.RenderTransform>
+                            <RotateTransform Angle="{Binding IsOpen, Converter={x:Static t:Converters.QuarterTurn}}" />
+                          </c:LineIcon.RenderTransform>
+                        </c:LineIcon>
+                      </StackPanel>
+                    </Button>
+                  </Grid>
+                  <ItemsControl Margin="44,16,16,8" ItemsSource="{Binding Groups}" IsVisible="{Binding IsOpen}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Spacing="16" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PartFacts">
+                        <StackPanel Spacing="4">
+                          <TextBlock Classes="strong trim" Text="{Binding Title}" IsVisible="{Binding HasTitle}" />
+                          <ItemsControl ItemsSource="{Binding Facts}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:DialogFact">
+                                <Grid MinHeight="28" ColumnDefinitions="240,*">
+                                  <TextBlock Classes="soft" Text="{Binding Label}" />
+                                  <SelectableTextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Value}" TextWrapping="Wrap" />
+                                </Grid>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
