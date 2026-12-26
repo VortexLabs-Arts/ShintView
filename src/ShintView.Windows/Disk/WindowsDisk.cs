@@ -81,6 +81,7 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
                 ? new DiskDrive(drive.Name, drive.VolumeLabel, drive.TotalSize - drive.TotalFreeSpace, drive.TotalSize)
                 {
                     IsNtfs = drive.DriveFormat == "NTFS",
+                    Serial = SerialOf(drive.Name),
                 }
                 : null;
         }

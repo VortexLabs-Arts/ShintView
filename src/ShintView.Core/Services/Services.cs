@@ -29,6 +29,8 @@ public interface IProgramIcons
 public sealed record DiskDrive(string Root, string Label, long Used, long Total)
 {
     public bool IsNtfs { get; init; } = true;
+
+    public uint Serial { get; init; }
 }
 
 public sealed record ScanProgress(int Files, double Percent);

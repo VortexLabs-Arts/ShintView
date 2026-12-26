@@ -38,6 +38,10 @@ internal static class Program
             case "uninstall":
                 Process.Start(Environment.ProcessPath!, ["uninstall-window", arguments[1]]);
                 break;
+            case "uninstall-silent":
+                Thread.Sleep(2000);
+                Registry.CurrentUser.DeleteSubKey(arguments[1]);
+                break;
             case "uninstall-window":
                 Application.Run(new Form { Text = "ShintView test uninstaller" });
                 Registry.CurrentUser.DeleteSubKey(arguments[1]);

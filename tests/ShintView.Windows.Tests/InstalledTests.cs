@@ -125,6 +125,53 @@ public sealed class InstalledTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task AnUninstallerInsideAnotherProgramCanBeOpenedAgain()
+    {
+        using var drive = new TestDrive();
+        const string Id = @"me\ShintViewTest";
+        DeclareWithUninstaller(drive.Root, "uninstall-window", "steam://uninstall/1");
+        try
+        {
+            var disk = new WindowsDisk(Path.GetTempPath(), new ProtectedScan("", null));
+            Assert.Equal(UninstallResult.Opened, await disk.UninstallAsync(Id));
+            using var launcher = UninstallerAlone();
+            Assert.Equal(UninstallResult.Opened, await disk.UninstallAsync(Id));
+            foreach (var opened in Process.GetProcessesByName(launcher.ProcessName))
+            {
+                opened.Kill();
+                await opened.WaitForExitAsync(TestContext.Current.CancellationToken);
+            }
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKey(Uninstall, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
+    public void AProgramRemovedWithoutAWindowLeavesTheList()
+    {
+        using var drive = new TestDrive();
+        drive.Write(@"Test Game\data.bin", 9 << 20, 1);
+        DeclareWithUninstaller(drive.Root, "uninstall-silent");
+        try
+        {
+            using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, Language = "en" });
+            app.AnalyzeDrive(drive.Root);
+            app.Click("Games and apps");
+            app.Find("Test Game");
+            app.Click("Uninstall", ControlType.Button);
+            app.FindLast("Uninstall", ControlType.Button).Click();
+            app.WaitUntilGone("Test Game");
+            app.Quit();
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKey(Uninstall, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
     public void TheRealWindowForgetsAnUninstalledProgram()
     {
         using var drive = new TestDrive();
@@ -156,12 +203,12 @@ public sealed class InstalledTests(ITestOutputHelper output)
         }
     }
 
-    private static void DeclareWithUninstaller(string root)
+    private static void DeclareWithUninstaller(string root, string kind = "uninstall", string address = "")
     {
         using var key = Registry.CurrentUser.CreateSubKey(Uninstall);
         key.SetValue("DisplayName", "Test Game");
         key.SetValue("InstallLocation", root + "Test Game");
-        key.SetValue("UninstallString", $"\"{TestProgram.Location}\" uninstall {Uninstall}");
+        key.SetValue("UninstallString", $"\"{TestProgram.Location}\" {kind} {Uninstall} {address}");
     }
 
     private static Process UninstallerAlone() => RunningApp.WaitFor("the uninstaller", () =>

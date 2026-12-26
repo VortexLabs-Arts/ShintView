@@ -331,7 +331,7 @@ public sealed class PieceTests : IDisposable
                 bitmap.Render(letters);
                 var picture = new Picture(bitmap);
                 double[] shares = [.. Walls.Select(wall => picture.ShareReadableAround(ink, wall))];
-                Assert.True(shares.Max() - shares.Min() < 0.04, $"{letters.GetType().Name}, {theme}: {string.Join(", ", shares.Select(share => $"{share:P0}"))}");
+                Assert.True(shares.Min() > 0.75 && shares.Max() - shares.Min() < 0.04, $"{letters.GetType().Name}, {theme}: {string.Join(", ", shares.Select(share => $"{share:P0}"))}");
             }
         }
     }

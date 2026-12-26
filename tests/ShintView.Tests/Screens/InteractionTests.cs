@@ -329,6 +329,41 @@ public sealed class InteractionTests
     }
 
     [AvaloniaFact]
+    public async Task AProgramRemovedAfterItsUninstallerIsGoneLeavesTheListToo()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        disk.FilterIndex = (int)DiskFilter.Applications;
+        Scene.Settle();
+        disk.UninstallCommand.Execute(disk.Found[0]);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        scene.Disk.NoLongerInstalled.Add("Baldur's Gate 3");
+        for (var wait = 0; wait < 100 && disk.Found.Count == 5; wait++)
+        {
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal("Hogwarts Legacy", disk.Found[0].Name);
+        Assert.True(disk.UninstallCommand.CanExecute(disk.Found[0]));
+    }
+
+    [AvaloniaFact]
+    public void AnotherDiskWithTheSameLetterAndSizeHasNoResultYet()
+    {
+        using var scene = new Scene(disk: TwoDisks());
+        var disk = scene.Shell.Disk;
+        disk.SelectedDrive = disk.Drives[1];
+        scene.ScanDisk();
+        scene.Disk.Drives = [SampleDisk.Main, disk.Drives[1].Drive with { Serial = 7 }];
+        scene.GoTo(scene.Shell.Home);
+        scene.GoTo(disk);
+        Assert.Equal(@"D:\", disk.SelectedDrive?.Drive.Root);
+        Assert.True(disk is { IsEmpty: true, Tree: null });
+    }
+
+    [AvaloniaFact]
     public void ChangingTabStopsTheSearchThatWasRunning()
     {
         using var scene = new Scene();
@@ -891,10 +926,12 @@ public sealed class InteractionTests
         Assert.False(scene.Updates.Refusal.IsCancellationRequested);
         preferences.LooksForUpdates = false;
         Assert.True(scene.Updates.Refusal.IsCancellationRequested);
+        preferences.LooksForUpdates = true;
         scene.Updates.Install.SetResult(false);
         Scene.Settle();
-        Assert.False(update.IsVisible);
         Assert.False(update.HasFailed);
+        preferences.LooksForUpdates = false;
+        Assert.False(update.IsVisible);
     }
 
     [AvaloniaTheory]

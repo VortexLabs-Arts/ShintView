@@ -11,7 +11,7 @@ using Windows.Win32.Storage.FileSystem;
 
 namespace ShintView.Windows.Disk;
 
-public sealed record CheckedItem(string Path, uint Volume, ulong File);
+public sealed record CheckedItem(string Path, uint Volume, ulong File, long Created);
 
 [SupportedOSPlatform("windows10.0.17763")]
 public static class RecycleGuard
@@ -53,7 +53,7 @@ public static class RecycleGuard
 
     public static RecycleResult Check(string path, out CheckedItem item)
     {
-        item = new CheckedItem("", 0, 0);
+        item = new CheckedItem("", 0, 0, 0);
         if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal))
         {
             return RecycleResult.NoBinOnThisDrive;
@@ -101,6 +101,11 @@ public static class RecycleGuard
             return RecycleResult.NoBinOnThisDrive;
         }
 
+        if (real.Length >= PInvoke.MAX_PATH)
+        {
+            return RecycleResult.TooLongForTheBin;
+        }
+
         var bin = BinSettings.Of(Path.GetPathRoot(real)!);
         if (!bin.IsOn)
         {
@@ -126,7 +131,11 @@ public static class RecycleGuard
 
     private static CheckedItem? Identify(SafeFileHandle handle) =>
         RealPathOf(handle) is { } path && PInvoke.GetFileInformationByHandle(handle, out var file)
-            ? new CheckedItem(path, file.dwVolumeSerialNumber, ((ulong)file.nFileIndexHigh << 32) | file.nFileIndexLow)
+            ? new CheckedItem(
+                path,
+                file.dwVolumeSerialNumber,
+                ((ulong)file.nFileIndexHigh << 32) | file.nFileIndexLow,
+                ((long)file.ftCreationTime.dwHighDateTime << 32) | (uint)file.ftCreationTime.dwLowDateTime)
             : null;
 
     private static SafeFileHandle Open(

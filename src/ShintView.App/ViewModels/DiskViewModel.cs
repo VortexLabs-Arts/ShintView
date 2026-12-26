@@ -37,6 +37,8 @@ public sealed partial class DiskViewModel : PageViewModel
     private readonly HashSet<int> _expanded = [];
     private readonly Dictionary<string, DiskResult> _results = [];
     private readonly Queue<DateTime> _recentScans = new();
+    private static readonly TimeSpan UninstallPace = TimeSpan.FromSeconds(3);
+
     private readonly TimeProvider _clock;
     private ScanProgress _progress = new(0, 0);
     private FoundItems _found = new([]);
@@ -308,7 +310,7 @@ public sealed partial class DiskViewModel : PageViewModel
         }
     }
 
-    private static bool IsSame(DiskDrive drive, DiskDrive other) => drive.Root == other.Root && drive.Total == other.Total;
+    private static bool IsSame(DiskDrive drive, DiskDrive other) => drive.Root == other.Root && drive.Serial == other.Serial && drive.Total == other.Total;
 
     private void ShowAnotherDrive()
     {
@@ -607,7 +609,13 @@ public sealed partial class DiskViewModel : PageViewModel
             return;
         }
 
-        DialogViewModel? problem = await _actions.UninstallAsync(row.Item.ApplicationId ?? "") switch
+        var result = await _actions.UninstallAsync(row.Item.ApplicationId ?? "");
+        if (result == UninstallResult.Opened)
+        {
+            _ = ForgetUninstalledAsync(looks: 20);
+        }
+
+        DialogViewModel? problem = result switch
         {
             UninstallResult.AlreadyOpen => new(Text["uninstall.open.title"], Text["uninstall.open.text"], Text["dialog.understood"]),
             UninstallResult.Failed => new(Text["uninstall.failed.title"], Text["uninstall.failed.text"], Text["dialog.understood"]),
@@ -619,19 +627,25 @@ public sealed partial class DiskViewModel : PageViewModel
         }
     }
 
-    public async Task ForgetUninstalledAsync()
+    // An uninstaller often removes its program from the list a moment after its window closes, or never shows a window.
+    public async Task ForgetUninstalledAsync(int looks = 2)
     {
-        if (Filter != DiskFilter.Applications || !HasFound)
+        while (Filter == DiskFilter.Applications && HasFound)
         {
-            return;
-        }
+            var installed = await _actions.FindInstalledAsync();
+            var left = _found.Items.Where(item => item.ApplicationId is not { } id || installed.Contains(id)).ToArray();
+            if (left.Length < _found.Items.Count)
+            {
+                _found = _found with { Items = left };
+                RefreshFound();
+            }
 
-        var installed = await _actions.FindInstalledAsync();
-        var left = _found.Items.Where(item => item.ApplicationId is not { } id || installed.Contains(id)).ToArray();
-        if (left.Length < _found.Items.Count)
-        {
-            _found = _found with { Items = left };
-            RefreshFound();
+            if (--looks == 0)
+            {
+                return;
+            }
+
+            await Task.Delay(UninstallPace, _clock);
         }
     }
 

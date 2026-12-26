@@ -83,7 +83,7 @@ public sealed partial class UpdateViewModel : PageViewModel
         var isInstalled = await _updates.InstallAsync(new Progress<double>(percent => Progress = percent), installation.Token);
         _installation = null;
         IsInstalling = false;
-        HasFailed = !isInstalled && _preferences.LooksForUpdates;
+        HasFailed = !isInstalled && !installation.IsCancellationRequested;
         Version = _preferences.LooksForUpdates ? Version : null;
     }
 }

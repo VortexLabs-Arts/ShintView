@@ -135,6 +135,8 @@ public sealed class HardwareTests
     [InlineData(1, new[] { 0xD007 }, DriveHealth.Errors, "Windows reports errors on this disk")]
     [InlineData(2, new int[0], DriveHealth.Errors, "Windows reports errors on this disk")]
     [InlineData(0, new[] { 6 }, DriveHealth.Errors, "Windows reports errors on this disk")]
+    [InlineData(0, new int[0], DriveHealth.Good, "Windows reports no problem.")]
+    [InlineData(0, new[] { 3 }, DriveHealth.Unknown, null)]
     [InlineData(5, new[] { 0 }, DriveHealth.Unknown, null)]
     [InlineData(null, new int[0], DriveHealth.Unknown, null)]
     public void AFailureIsOnlyAnnouncedWhenWindowsPredictsIt(int? health, int[] states, DriveHealth expected, string? sentence)

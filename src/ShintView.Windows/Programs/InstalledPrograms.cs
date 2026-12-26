@@ -72,7 +72,9 @@ public static class InstalledPrograms
 
         try
         {
-            if (Process.Start(new ProcessStartInfo(file, arguments) { UseShellExecute = true }) is { } process)
+            // Steam and others uninstall from their own window, then stay open: nothing tells when they are done.
+            if (Process.Start(new ProcessStartInfo(file, arguments) { UseShellExecute = true }) is { } process
+                && !arguments.Contains("://", StringComparison.Ordinal))
             {
                 Uninstallers[id] = process;
             }
