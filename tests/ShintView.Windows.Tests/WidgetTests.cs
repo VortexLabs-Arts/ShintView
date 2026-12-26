@@ -323,8 +323,13 @@ public sealed partial class WidgetTests(ITestOutputHelper output)
 
     private static void ChangeScreen(int width, int height)
     {
-        var start = new ProcessStartInfo("powershell", $"-NoProfile -Command Set-DisplayResolution -Width {width} -Height {height} -Force");
+        var start = new ProcessStartInfo("powershell", $"-NoProfile -Command Set-DisplayResolution -Width {width} -Height {height} -Force")
+        {
+            RedirectStandardOutput = true,
+        };
         using var change = Process.Start(start)!;
+        // Written in the output of the tests, this text would hide the result of the test.
+        change.StandardOutput.ReadToEnd();
         change.WaitForExit();
         Assert.True(Until(() => ScreenSize() == new Size(width, height)), $"the screen stays at {ScreenSize()}");
     }
