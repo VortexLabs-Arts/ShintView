@@ -59,8 +59,11 @@ public sealed class RecycleTests(ITestOutputHelper output) : IDisposable
         Directory.CreateDirectory($@"\\?\{deep}");
         await File.WriteAllTextAsync($@"\\?\{deep}\small.txt", "small", TestContext.Current.CancellationToken);
         Assert.Equal(RecycleResult.TooLongForTheBin, await Recycle(folder));
-        Assert.Equal(RecycleResult.TooLongForTheBin, await Recycle($@"{deep}\small.txt"));
         Assert.True(File.Exists($@"\\?\{deep}\small.txt"));
+        var alone = $@"{deep}\with a longer name.txt";
+        await File.WriteAllTextAsync($@"\\?\{alone}", "small", TestContext.Current.CancellationToken);
+        Assert.Equal(RecycleResult.TooLongForTheBin, await Recycle(alone));
+        Assert.True(File.Exists($@"\\?\{alone}"));
     }
 
     [Fact]
