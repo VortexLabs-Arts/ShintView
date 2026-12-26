@@ -11,8 +11,8 @@ public sealed record DiagnosisText(string Title, string Cause, string Advice)
         var format = Texts.Format;
         (string, string)[] values =
         [
-            ("program", diagnosis.Program?.Name ?? "Windows"),
-            ("used", format.Size(diagnosis.Program?.MemoryBytes ?? snapshot.MemoryUsed)),
+            ("program", diagnosis.Program?.Name ?? ""),
+            ("used", format.Size(diagnosis.Program?.MemoryBytes ?? 0)),
             ("total", format.Size(snapshot.MemoryTotal)),
             ("disk", snapshot.DiskName),
             ("percent", format.Percent(diagnosis.Cause is { } cause ? snapshot.PercentOf(cause) ?? 0 : 0)),
