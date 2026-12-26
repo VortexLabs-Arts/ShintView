@@ -12,7 +12,7 @@
       <ItemsControl ItemsSource="{Binding Facts}" IsVisible="{Binding HasFacts}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:DialogFact">
-            <Grid ColumnDefinitions="112,*" MinHeight="28">
+            <Grid Margin="0,0,0,8" ColumnDefinitions="112,*">
               <TextBlock Classes="soft" Text="{Binding Label}" VerticalAlignment="Top" />
               <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" VerticalAlignment="Top" />
             </Grid>

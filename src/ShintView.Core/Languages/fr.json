@@ -916,7 +916,7 @@
   "startup.empty.text": "Vous n'avez rien à faire ici.",
   "startup.failed.title": "La liste n'a pas pu être lue",
   "startup.failed.text": "Ouvrez les Paramètres de Windows, page Démarrage.",
-  "startup.everyone": "{publisher}, se change dans les Paramètres de Windows",
+  "startup.everyone": "{publisher}, réglé dans Windows",
   "startup.sheet": "Voir la fiche de {program}",
   "sheet.unknown": "ShintView ne connaît pas ce programme.",
   "sheet.description": "Description",

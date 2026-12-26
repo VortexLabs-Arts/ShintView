@@ -916,7 +916,7 @@
   "startup.empty.text": "There is nothing to do here.",
   "startup.failed.title": "The list could not be read",
   "startup.failed.text": "Open Windows Settings, on the Startup page.",
-  "startup.everyone": "{publisher}, can be changed in Windows Settings",
+  "startup.everyone": "{publisher}, set in Windows",
   "startup.sheet": "See what {program} is",
   "sheet.unknown": "ShintView does not know this program.",
   "sheet.description": "Description",
