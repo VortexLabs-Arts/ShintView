@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Styling;
@@ -25,6 +26,7 @@ public sealed class PieceTests : IDisposable
     private const long Gigabyte = 1L << 30;
 
     private static readonly string[] Languages = ["en", "fr"];
+    private static readonly string[] Walls = ["#FFFFFF", "#808080", "#000000"];
     private static readonly double?[] Percents = [0, 50, 100, null];
     private static readonly DateTime[] Times = [new(2026, 9, 30, 22, 58, 0), new(2026, 5, 1, 0, 0, 0), new(2026, 12, 23, 11, 11, 0)];
 
@@ -301,6 +303,40 @@ public sealed class PieceTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void SmallLettersWithoutABackgroundReadAsWellOnEveryColor()
+    {
+        Texts.Current.Use("fr");
+        Halo.SetIsShown(Holder, true);
+        var piece = new PieceLayer
+        {
+            WidgetStyle = new WidgetStyle
+            {
+                Model = WidgetModel.Created,
+                Design = new WidgetDesign { Pieces = [Catalogue.Create(PieceValue.Memory, PieceLook.Number) with { Id = 1 }] },
+            },
+            Reading = ReadingOf(50, AlertLevel.Calm),
+        };
+        var text = new HaloText { Text = "Mémoire 50 %", FontSize = 12, Margin = new Thickness(8) };
+        var numbers = new OutlinedText { Text = "Mémoire 50 %", Margin = new Thickness(8) };
+        foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+        {
+            var ink = WidgetColors.Named("Ink", theme);
+            numbers.Outline = new SolidColorBrush(Color.Parse(WidgetColors.OutlineOf(ink)));
+            Holder.RequestedThemeVariant = theme;
+            foreach (var letters in (Control[])[piece, text, numbers])
+            {
+                Holder.Child = letters;
+                _window.UpdateLayout();
+                using var bitmap = new RenderTargetBitmap(new PixelSize(240, 80));
+                bitmap.Render(letters);
+                var picture = new Picture(bitmap);
+                double[] shares = [.. Walls.Select(wall => picture.ShareReadableAround(ink, wall))];
+                Assert.True(shares.Max() - shares.Min() < 0.04, $"{letters.GetType().Name}, {theme}: {string.Join(", ", shares.Select(share => $"{share:P0}"))}");
+            }
+        }
+    }
+
+    [AvaloniaFact]
     public void PicturesNoLongerShownLeaveTheMemory()
     {
         var piece = Catalogue.Create(PieceValue.Decoration, PieceLook.Picture);
@@ -526,9 +562,17 @@ public sealed class PieceTests : IDisposable
             return solid.Any(index => _pixels[index + 1] < 60) && solid.Any(index => _pixels[index + 1] > 100);
         }
 
+        public double ShareReadableAround(string ink, string wall)
+        {
+            var letters = Points().Where(point => _pixels[IndexOf(point) + 3] > 200 && Contrast.Ratio(Over(wall, point), ink) < 1.5).ToArray();
+            Assert.NotEmpty(letters);
+            var around = Points().Except(letters).Where(point => letters.Any(letter => Point.Distance(letter, point) <= 2)).ToArray();
+            return (double)around.Count(point => Contrast.Ratio(Over(wall, point), ink) >= 3) / around.Length;
+        }
+
         public string Over(string card, Point point)
         {
-            var behind = Avalonia.Media.Color.Parse(card);
+            var behind = Color.Parse(card);
             var pixel = _pixels.AsSpan(IndexOf(point), 4);
             var through = 255 - pixel[3];
             return $"#{pixel[2] + (behind.R * through / 255):X2}{pixel[1] + (behind.G * through / 255):X2}{pixel[0] + (behind.B * through / 255):X2}";

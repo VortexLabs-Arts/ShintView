@@ -7,7 +7,11 @@ namespace ShintView.App.Controls;
 
 public sealed class HaloText : TextBlock
 {
-    static HaloText() => AffectsRender<HaloText>(Halo.IsShownProperty);
+    static HaloText()
+    {
+        AffectsRender<HaloText>(Halo.IsShownProperty);
+        ClipToBoundsProperty.OverrideDefaultValue<HaloText>(false);
+    }
 
     protected override Type StyleKeyOverride => typeof(TextBlock);
 
@@ -15,7 +19,6 @@ public sealed class HaloText : TextBlock
     {
         if (Halo.Around(this, Foreground) is { } around)
         {
-            var pen = new Pen(around, 2 * Halo.Width, lineJoin: PenLineJoin.Round);
             var y = origin.Y;
             foreach (var line in TextLayout.TextLines)
             {
@@ -24,7 +27,7 @@ public sealed class HaloText : TextBlock
                 {
                     using (context.PushTransform(Matrix.CreateTranslation(x, y + line.Baseline - run.Baseline)))
                     {
-                        context.DrawGeometry(null, pen, run.GlyphRun.BuildGeometry());
+                        Halo.DrawLetters(context, run.GlyphRun.BuildGeometry(), around);
                     }
 
                     x += run.Size.Width;

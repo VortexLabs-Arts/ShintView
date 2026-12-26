@@ -45,7 +45,7 @@ internal sealed class PiecePainter(Control owner)
                 var text = TextOf(letters, ink);
                 if (letters.Tone != Tone.OnDrawing && Around(ink) is { } outline && text.BuildGeometry(area.TopLeft) is { } shape)
                 {
-                    context.DrawGeometry(null, new Pen(outline, 2 * Halo.Width, lineJoin: PenLineJoin.Round), shape);
+                    Halo.DrawLetters(context, shape, outline);
                 }
 
                 context.DrawText(text, area.TopLeft);
