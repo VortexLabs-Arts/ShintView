@@ -58,13 +58,13 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - { id: mesures, filter: "FullyQualifiedName~MeasureTests|FullyQualifiedName~ProgramTests" }
+          - { id: mesures, filter: "FullyQualifiedName~MeasureTests|FullyQualifiedName~ProgramTests|FullyQualifiedName~HardwareTests|FullyQualifiedName~NetworkTests" }
           - { id: application, filter: "FullyQualifiedName~AppTests" }
           - { id: installateur, filter: "FullyQualifiedName~InstallerTests" }
           - { id: disque, filter: "FullyQualifiedName~DiskTests|FullyQualifiedName~RecycleTests|FullyQualifiedName~InstalledTests" }
           - { id: disque-systeme, filter: "FullyQualifiedName~SystemDriveTests" }
           - { id: widget, filter: "FullyQualifiedName~.WidgetTests" }
-          - { id: atelier, filter: "FullyQualifiedName~CreatedWidgetTests" }
+          - { id: atelier, filter: "FullyQualifiedName~CreatedWidgetTests|FullyQualifiedName~ComponentsTests" }
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
