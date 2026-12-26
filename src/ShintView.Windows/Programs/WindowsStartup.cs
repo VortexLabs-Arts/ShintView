@@ -100,7 +100,7 @@ public sealed class WindowsStartup : IStartupPrograms
     }
 
     private static StartupEntry Describe(string id, string name, ProgramFile? program, bool isOn) =>
-        new(id, program?.Description ?? name, program?.Company, isOn)
+        new(id, program is null ? name : program.Description ?? Path.GetFileNameWithoutExtension(program.Path), program?.Company, isOn)
         {
             ProgramId = program?.Path,
             IsManagedByWindows = !id.StartsWith(Mine, StringComparison.Ordinal),
