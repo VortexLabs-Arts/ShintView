@@ -53,6 +53,14 @@ public static class ScreenAudit
             return;
         }
 
+        if (Halo.GetIsShown(text))
+        {
+            Assert.IsType<HaloText>(text);
+            var outline = Assert.IsAssignableFrom<ISolidColorBrush>(Halo.Around(text, text.Foreground)).Color;
+            Assert.True(Contrast.Ratio(Hex(color), Hex(outline)) >= Contrast.Minimum, $"{where} has a faint outline");
+            return;
+        }
+
         var background = BackgroundOf(text, window);
         var ratio = Contrast.Ratio(Hex(color), Hex(background));
         Assert.True(ratio >= Contrast.Minimum, $"{where} has a contrast of {ratio:0.00}");

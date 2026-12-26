@@ -275,6 +275,8 @@
   "widget.corner.bottomright": "Bottom right",
   "widget.corner.bottomleft": "Bottom left",
   "widget.transparency": "Transparency",
+  "widget.nobackground": "No background",
+  "widget.nobackground.help": "Only the figures and drawings, with a thin outline.",
   "widget.background": "Background",
   "widget.text": "Text",
   "widget.font": "Font",

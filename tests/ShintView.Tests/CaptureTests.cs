@@ -156,6 +156,9 @@ public sealed class CaptureTests
         var workshop = StartFrom(scene, 6);
         workshop.PanelIndex = (int)WorkshopPanel.Widget;
         Save(scene, "09-etats-0-tout-le-widget", theme, language);
+        workshop.Frame.HasNoBackground = true;
+        Save(scene, "09-etats-6-sans-fond", theme, language);
+        workshop.Frame.HasNoBackground = false;
         workshop.States.IsOpen = true;
         string[] names = ["vert", "jaune", "orange", "rouge"];
         for (var level = 0; level < names.Length; level++)
@@ -410,6 +413,8 @@ public sealed class CaptureTests
         free.Flyout!.ShowAt(free);
         Save(scene, "05-widget-6-palette", theme, language);
         free.Flyout.Hide();
+        editor.HasNoBackground = true;
+        Save(scene, "05-widget-7-sans-fond", theme, language);
     }
 
     [AvaloniaTheory]
@@ -419,13 +424,7 @@ public sealed class CaptureTests
         using var scene = Open(theme, language);
         var numbers = WidgetStyle.Default with { Model = WidgetModel.Numbers };
         var board = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto") };
-        IBrush[] walls =
-        [
-            new SolidColorBrush(Color.Parse("#FFFFFF")),
-            new SolidColorBrush(Color.Parse("#000000")),
-            new SolidColorBrush(Color.Parse("#808080")),
-            new ImageBrush(new Bitmap(AssetLoader.Open(new Uri("avares://ShintView/Assets/Backdrop.jpg")))) { Stretch = Stretch.UniformToFill },
-        ];
+        var walls = Walls();
         for (var row = 0; row < walls.Length; row++)
         {
             var line = new WrapPanel { Margin = new Thickness(24), ItemSpacing = 32, LineSpacing = 16 };
@@ -444,6 +443,60 @@ public sealed class CaptureTests
 
         SaveBoard(board, 1000, "07-chiffres-seuls-sur-4-fonds", theme, language);
     }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void AnyWidgetWithoutBackground(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        WidgetStyle[] styles =
+        [
+            WidgetStyle.Default with { Model = WidgetModel.Mini },
+            WidgetStyle.Default,
+            WidgetStyle.Default with { Display = WidgetDisplay.Ring },
+            WidgetStyle.Default with { Model = WidgetModel.Complete },
+            .. WidgetTemplates.All().Skip(1).Select(template => template.Style),
+        ];
+        var board = new StackPanel();
+        foreach (var wall in Walls())
+        {
+            var line = new WrapPanel { Margin = new Thickness(24), ItemSpacing = 32, LineSpacing = 24 };
+            line.Children.AddRange(styles.Select(style => WidgetOf(style with { HasNoBackground = true }, SamplePc.High)));
+            board.Children.Add(new Border { Background = wall, Child = line });
+        }
+
+        SaveBoard(board, 1400, "07-sans-fond-sur-4-fonds", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void ThickBarsInEveryColor(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        var board = new WrapPanel { Margin = new Thickness(24), ItemSpacing = 24, LineSpacing = 12 };
+        board.Children.Add(new TextBlock { Width = 760, Text = App.Theme.Texts.Current[CataloguePiece.NameKey(PieceLook.ThickBar)] });
+        foreach (var color in PieceViewModel.Drawings.Select(choice => choice.Color))
+        {
+            foreach (var percent in new[] { 0, 50, 100 })
+            {
+                var bar = Catalogue.Create(PieceValue.Memory, PieceLook.ThickBar) with { Id = 1, Drawing = color, FollowsState = false };
+                var widget = new WidgetViewModel(
+                    WidgetTemplates.Blank with { Design = new WidgetDesign { Pieces = [bar] } }, MeasureThresholds.Defaults);
+                WidgetExample.Simulated(percent, MeasureThresholds.Defaults).ShowIn(widget);
+                board.Children.Add(new WidgetView { DataContext = widget });
+            }
+        }
+
+        SaveBoard(board, 824, "07-barre-epaisse-0-50-100", theme, language);
+    }
+
+    private static IBrush[] Walls() =>
+    [
+        new SolidColorBrush(Color.Parse("#FFFFFF")),
+        new SolidColorBrush(Color.Parse("#000000")),
+        new SolidColorBrush(Color.Parse("#808080")),
+        new ImageBrush(new Bitmap(AssetLoader.Open(new Uri("avares://ShintView/Assets/Backdrop.jpg")))) { Stretch = Stretch.UniformToFill },
+    ];
 
     [AvaloniaTheory]
     [MemberData(nameof(Looks))]

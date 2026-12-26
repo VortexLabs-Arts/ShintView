@@ -53,6 +53,8 @@ public sealed partial record WidgetStyle
 
     public double Opacity { get; init; } = 1;
 
+    public bool HasNoBackground { get; init; }
+
     public string? Background { get; init; }
 
     public string? Text { get; init; }

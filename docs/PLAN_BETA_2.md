@@ -15,7 +15,9 @@ Référence : [cahier des charges, partie 12](CAHIER_DES_CHARGES.md). Une tâche
 
 **Faite.** Un modèle arrive sur le bureau en 4 clics : Widget, « Créer le mien », un modèle, « Mettre sur le bureau ». Un widget fait avec le catalogue demande 4 clics dans l'atelier : « Partir de rien », une valeur, une pièce, « Mettre sur le bureau ».
 
-**Arrêt ici, en attente de « continue ».** L'écran Composants n'affiche que « Non disponible » dans la vraie application : la lecture du matériel vient à l'étape 2. Les pièces « Réseau » aussi : la mesure de la vitesse n'est pas encore branchée.
+**Validée, avec 4 corrections faites avant l'étape 2 :** barre épaisse lisible, courbes plus hautes, « Sans fond », aperçus de style sans texte (`PieceTests`, `WorkshopTests`, captures `07-barre-epaisse-*`, `07-sans-fond-*`, `09-modele-*`, `09-modifier-*`).
+
+À la fin de l'étape 1, l'écran Composants n'affiche que « Non disponible » dans la vraie application : la lecture du matériel vient à l'étape 2. Les pièces « Réseau » aussi : la mesure de la vitesse n'est pas encore branchée.
 
 ## Étape 2 : fonctions
 
@@ -40,4 +42,5 @@ Référence : [cahier des charges, partie 12](CAHIER_DES_CHARGES.md). Une tâche
 - « Mêmes couleurs partout » reprend les couleurs de la pièce choisie. Sans pièce choisie, tout redevient automatique.
 - Sans seuils choisis, le widget change de couleur en même temps que le reste de ShintView.
 - Une couleur d'état est toujours accompagnée de son icône, même sur une barre seule.
+- Style choisi dans « Modifier » : son nom est aussi écrit à côté de « Style », car une tablette n'a pas de survol.
 - Un modèle exporté est un fichier `.shintwidget`, lisible comme du texte.

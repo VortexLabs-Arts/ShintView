@@ -42,7 +42,8 @@ public sealed class HistoryChart : Control
         GridProperty,
         WatchProperty,
         HighProperty,
-        CriticalProperty);
+        CriticalProperty,
+        Halo.IsShownProperty);
 
     public IReadOnlyList<double>? Points
     {
@@ -110,7 +111,7 @@ public sealed class HistoryChart : Control
             return;
         }
 
-        Draw(context, new Size(width, height), points, LevelOf, BrushOf, 1.5);
+        Draw(context, new Size(width, height), points, LevelOf, BrushOf, 1.5, hasHalo: Halo.GetIsShown(this));
 
         if (PointedShare is { } pointed)
         {
@@ -128,10 +129,20 @@ public sealed class HistoryChart : Control
         Func<double, AlertLevel> levelOf,
         Func<AlertLevel, IBrush?> brushOf,
         double thickness,
-        bool isFilled = false)
+        bool isFilled = false,
+        bool hasHalo = false)
     {
         const double shade = 0.4;
-        foreach (var (level, line) in Curves(points, size.Width, size.Height, levelOf))
+        var curves = Curves(points, size.Width, size.Height, levelOf);
+        foreach (var (level, line) in hasHalo ? curves : [])
+        {
+            context.DrawGeometry(
+                null,
+                new Pen(Halo.Around(brushOf(level)), thickness + (2 * Halo.Width), lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round),
+                new PolylineGeometry(line, isFilled: false));
+        }
+
+        foreach (var (level, line) in curves)
         {
             var brush = brushOf(level);
             if (isFilled && brush is ISolidColorBrush solid)

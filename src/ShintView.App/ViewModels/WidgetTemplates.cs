@@ -47,12 +47,12 @@ public static class WidgetTemplates
 
     private static WidgetStyle Numbers() => Create(
         [.. Percents.Select((value, index) => Piece(value, PieceLook.BigNumber, index % 2 * 8, index / 2 * 8, 8, 8))])
-        with { Background = Color("Coal"), Rounding = 12 };
+        with { HasNoBackground = true };
 
     private static WidgetStyle Game() => Create(
         Piece(PieceValue.Graphics, PieceLook.HalfRing, 0, 0, 9) with { Drawing = Color("Plum"), Thickness = PieceThickness.Thick },
         Piece(PieceValue.Processor, PieceLook.HalfRing, 9, 0, 9) with { Drawing = Color("Plum"), Thickness = PieceThickness.Thick },
-        Piece(PieceValue.Memory, PieceLook.ThickBar, 0, 14, 18, 5) with { Drawing = Color("Plum"), Icon = PieceIcon.Memory })
+        Piece(PieceValue.Memory, PieceLook.ThickBar, 0, 14, 18, 6) with { Drawing = Color("Plum"), Icon = PieceIcon.Memory })
         with { Background = Color("Black"), Rounding = 16 };
 
     private static WidgetStyle Work() => Create(

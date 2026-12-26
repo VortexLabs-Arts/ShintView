@@ -40,7 +40,7 @@ public static class WidgetColors
 
     public static ThemeVariant ThemeOf(WidgetStyle style, ThemeVariant theme)
     {
-        if (style.Model == WidgetModel.Numbers)
+        if (HasOutline(style))
         {
             return ThemeVariant.Dark;
         }
@@ -59,8 +59,9 @@ public static class WidgetColors
 
     public static bool AreReadable(WidgetStyle style) => style.Model switch
     {
-        WidgetModel.Numbers => Contrast.Ratio(NumbersOf(style), OutlineOf(NumbersOf(style))) >= Contrast.Minimum,
+        WidgetModel.Numbers => IsReadableOutlined(NumbersOf(style)),
         WidgetModel.Created => HardToRead(style).Count == 0,
+        _ when style.HasNoBackground => IsReadableOutlined(NumbersOf(style)),
         _ => Themes.All(theme => WorstRatio(style, theme) >= Contrast.Minimum),
     };
 
@@ -96,24 +97,31 @@ public static class WidgetColors
     public static string StateOf(WidgetStyle style, AlertLevel level, ThemeVariant theme) =>
         style.Design!.States.Of(level) ?? Named($"State.{level}", ThemeOf(style, theme));
 
+    public static bool IsFaint(WidgetStyle style, Color drawing, ThemeVariant theme) => Through(style, Hex(drawing), theme) < SmallestDifference;
+
     public static string ReadableOn(Color color) => OutlineOf(Hex(color));
 
+    public static bool HasOutline(WidgetStyle style) => style.HasNoBackground || style.Model == WidgetModel.Numbers;
+
     public static bool IsNeutral(WidgetStyle style) => style is { Background: null, Text: null, Opacity: 1 };
+
+    private static bool IsReadableOutlined(string letters) => Contrast.Ratio(letters, OutlineOf(letters)) >= Contrast.Minimum;
 
     private static bool IsHardToRead(WidgetStyle style, WidgetPiece piece, ThemeVariant theme)
     {
         var ink = Named("Ink", ThemeOf(style, theme));
         var drawing = piece.Drawing ?? ink;
-        var settings = piece.Settings;
-        var track = piece.Look == PieceLook.ThickBar ? (drawing, 0.24)
-            : piece.Look == PieceLook.Calendar ? (drawing, 0.12)
-            : (drawing, 0);
-        return (settings.HasFlag(PieceSettings.Letters) && Through(style, piece.Letters ?? ink, theme, track) < Contrast.Minimum)
-            || (settings.HasFlag(PieceSettings.Drawing) && Through(style, drawing, theme) < SmallestDifference);
+        var track = (drawing, piece.Look == PieceLook.Calendar ? 0.12 : 0);
+        return piece.Settings.HasFlag(PieceSettings.Letters) && Through(style, piece.Letters ?? ink, theme, track) < Contrast.Minimum;
     }
 
     private static double Through(WidgetStyle style, string color, ThemeVariant theme, (string, double)? above = null)
     {
+        if (style.HasNoBackground)
+        {
+            return Contrast.Ratio(color, OutlineOf(color));
+        }
+
         List<(string, double)> layers = [(BackgroundOf(style, theme), style.Opacity)];
         if (style.Pattern != WidgetPattern.Plain)
         {

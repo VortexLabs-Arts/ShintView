@@ -109,12 +109,16 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
     public partial string StyleName { get; set; } = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsCreated), nameof(IsReadyMade), nameof(HasFrame), nameof(HasBars), nameof(HasDisplay), nameof(HasPattern))]
+    [NotifyPropertyChangedFor(nameof(IsCreated), nameof(IsReadyMade), nameof(HasFrame), nameof(HasBackground), nameof(HasBars), nameof(HasDisplay), nameof(HasPattern))]
     public partial WidgetDesign? Design { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasFrame), nameof(HasBars), nameof(HasDisplay), nameof(HasPattern))]
+    [NotifyPropertyChangedFor(nameof(HasFrame), nameof(HasBackground), nameof(HasBars), nameof(HasDisplay), nameof(HasPattern))]
     public partial int ModelIndex { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBackground), nameof(HasPattern))]
+    public partial bool HasNoBackground { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasBars))]
@@ -181,11 +185,13 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
 
     public bool HasFrame => IsCreated || ModelIndex != (int)WidgetModel.Numbers;
 
+    public bool HasBackground => HasFrame && !HasNoBackground;
+
     public bool HasDisplay => IsReadyMade && HasFrame;
 
     public bool HasBars => HasDisplay && DisplayIndex != (int)WidgetDisplay.Number;
 
-    public bool HasPattern => HasFrame && PatternIndex != (int)WidgetPattern.Plain;
+    public bool HasPattern => HasBackground && PatternIndex != (int)WidgetPattern.Plain;
 
     public bool IsFree => CornerIndex == (int)WidgetCorner.Free;
 
@@ -202,6 +208,8 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
         NameValues();
         base.OnLanguageChanged();
     }
+
+    partial void OnHasNoBackgroundChanged(bool value) => Update();
 
     partial void OnModelIndexChanged(int value) => Update();
 
@@ -258,6 +266,7 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
         NameValues();
         ScalePercent = Math.Round(style.Scale * 100);
         Transparency = Math.Round((1 - style.Opacity) * 100);
+        HasNoBackground = style.HasNoBackground;
         Background.Color = style.Background;
         TextColor.Color = style.Text;
         Bars.Color = style.Bars;
@@ -308,6 +317,7 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
             Values = [.. Values.Select(value => new WidgetValue(value.Measure, value.IsShown))],
             Scale = ScalePercent / 100,
             Opacity = 1 - (Transparency / 100),
+            HasNoBackground = HasNoBackground,
             Background = Background.Color,
             Text = TextColor.Color,
             Bars = Bars.Color,

@@ -13,9 +13,9 @@ public enum Tone
 
 public abstract record Mark(Rect Area);
 
-public sealed record LettersMark(Rect Area, string Text, double Size, Typeface Face, Tone Tone, AlertLevel Level, double? FilledUntil = null) : Mark(Area);
+public sealed record LettersMark(Rect Area, string Text, double Size, Typeface Face, Tone Tone, AlertLevel? Level, bool IsValue) : Mark(Area);
 
-public sealed record IconMark(Rect Area, string Key, Tone Tone, AlertLevel Level, double Thickness = 1.75, double? FilledUntil = null) : Mark(Area);
+public sealed record IconMark(Rect Area, string Key, Tone Tone, AlertLevel Level, double Thickness = 1.75) : Mark(Area);
 
 public sealed record BarMark(Rect Area, double Share, double Rounding, AlertLevel Level) : Mark(Area);
 
@@ -26,7 +26,10 @@ public sealed record BlocksMark(Rect Area, int Lit, AlertLevel Level) : Mark(Are
     public const int Count = 10;
 }
 
-public sealed record CurveMark(Rect Area, IReadOnlyList<double> Points, double Thickness, bool IsFilled, Func<double, AlertLevel> LevelOf) : Mark(Area);
+public sealed record CurveMark(Rect Area, IReadOnlyList<double> Points, double Thickness, bool IsFilled, Func<double, AlertLevel> LevelOf) : Mark(Area)
+{
+    public int Steps { get; init; }
+}
 
 public sealed record MirrorMark(Rect Area, IReadOnlyList<double> Up, IReadOnlyList<double> Down) : Mark(Area);
 

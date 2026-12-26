@@ -237,12 +237,12 @@
                   <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="{t:Tr piece.value}" ItemsSource="{x:Static vm:PieceViewModel.Values}" SelectedItem="{Binding Value}" />
                 </StackPanel>
                 <StackPanel Classes="field" IsVisible="{Binding HasLooks}">
-                  <TextBlock Text="{t:Tr piece.look}" />
+                  <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{t:Tr piece.look}" /><TextBlock Grid.Column="1" Classes="soft" Text="{Binding Look.Name.Value}" /></Grid>
                   <ListBox Classes="looks" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutoScrollToSelectedItem="False" AutomationProperties.Name="{t:Tr piece.look}" ItemsSource="{Binding Looks}" SelectedItem="{Binding Look}">
                     <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" ColumnSpacing="4" RowSpacing="4" /></ItemsPanelTemplate></ListBox.ItemsPanel>
                     <ListBox.ItemTemplate>
                       <DataTemplate x:DataType="vm:CataloguePiece">
-                        <Viewbox StretchDirection="DownOnly"><v:WidgetView DataContext="{Binding Preview}" IsBare="True" IsHitTestVisible="False" /></Viewbox>
+                        <Viewbox StretchDirection="DownOnly"><v:WidgetView DataContext="{Binding Preview}" c:PieceLayer.IsSketch="True" IsBare="True" IsHitTestVisible="False" /></Viewbox>
                       </DataTemplate>
                     </ListBox.ItemTemplate>
                   </ListBox>
@@ -328,17 +328,21 @@
           <ScrollViewer Grid.Row="1" Margin="0,16,0,0" IsVisible="{Binding PanelIndex, Converter={x:Static t:Converters.Is}, ConverterParameter=2}">
             <StackPanel Margin="16,0,16,16">
               <StackPanel DataContext="{Binding Frame}">
-                <StackPanel Classes="field">
-                  <TextBlock Text="{t:Tr widget.background}" />
-                  <v:ColorSettingView Margin="-6,0" AutomationProperties.Name="{t:Tr widget.background}" DataContext="{Binding Background}" />
-                </StackPanel>
-                <StackPanel Classes="field">
-                  <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{t:Tr widget.rounding}" /><TextBlock Grid.Column="1" Text="{Binding RoundingText}" /></Grid>
-                  <Slider AutomationProperties.Name="{t:Tr widget.rounding}" IsSnapToTickEnabled="True" Maximum="16" Minimum="0" TickFrequency="2" Value="{Binding Rounding}" />
-                </StackPanel>
-                <StackPanel Classes="field">
-                  <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{t:Tr widget.transparency}" /><TextBlock Grid.Column="1" Text="{Binding TransparencyText}" /></Grid>
-                  <Slider AutomationProperties.Name="{t:Tr widget.transparency}" IsSnapToTickEnabled="True" Maximum="80" Minimum="0" TickFrequency="5" Value="{Binding Transparency}" />
+                <CheckBox Content="{t:Tr widget.nobackground}" IsChecked="{Binding HasNoBackground}" />
+                <TextBlock Classes="small soft" Margin="30,0,0,16" Text="{t:Tr widget.nobackground.help}" TextWrapping="Wrap" />
+                <StackPanel IsVisible="{Binding !HasNoBackground}">
+                  <StackPanel Classes="field">
+                    <TextBlock Text="{t:Tr widget.background}" />
+                    <v:ColorSettingView Margin="-6,0" AutomationProperties.Name="{t:Tr widget.background}" DataContext="{Binding Background}" />
+                  </StackPanel>
+                  <StackPanel Classes="field">
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{t:Tr widget.rounding}" /><TextBlock Grid.Column="1" Text="{Binding RoundingText}" /></Grid>
+                    <Slider AutomationProperties.Name="{t:Tr widget.rounding}" IsSnapToTickEnabled="True" Maximum="16" Minimum="0" TickFrequency="2" Value="{Binding Rounding}" />
+                  </StackPanel>
+                  <StackPanel Classes="field">
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{t:Tr widget.transparency}" /><TextBlock Grid.Column="1" Text="{Binding TransparencyText}" /></Grid>
+                    <Slider AutomationProperties.Name="{t:Tr widget.transparency}" IsSnapToTickEnabled="True" Maximum="80" Minimum="0" TickFrequency="5" Value="{Binding Transparency}" />
+                  </StackPanel>
                 </StackPanel>
               </StackPanel>
               <TextBlock Classes="small soft" Margin="0,0,0,12" Text="{Binding CountText}" />

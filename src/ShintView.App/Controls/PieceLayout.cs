@@ -36,6 +36,8 @@ public sealed class PieceLayout
 
     private AlertLevel Level => _piece.FollowsState ? _percent?.Level ?? AlertLevel.Calm : AlertLevel.Calm;
 
+    private AlertLevel? DigitsLevel => _piece.FollowsState && _percent?.Percent is not null ? Level : null;
+
     private double Share => Math.Clamp(_percent?.Percent ?? 0, 0, 100) / 100;
 
     private bool HasHeader => _piece.ShowsName || _piece.ShowsPercent || _piece.Icon is not null;
@@ -76,7 +78,7 @@ public sealed class PieceLayout
         switch (_piece.Look)
         {
             case PieceLook.Number:
-                Header(Area, 44, Level);
+                Header(Area, 44, DigitsLevel);
                 break;
             case PieceLook.BigNumber:
                 BigNumber();
@@ -85,8 +87,8 @@ public sealed class PieceLayout
                 ThinBar();
                 break;
             case PieceLook.ThickBar:
-                _marks.Add(new BarMark(Area, Share, 8, Level));
-                Header(Area.Deflate(new Thickness(Catalogue.Gap, 0)), 28, AlertLevel.Calm, Area.X + (Area.Width * Share));
+                BarUnderHeader(
+                    Math.Clamp(Area.Height * (HasHeader ? 0.42 : 0.7), 12, 32), 8, header => Header(header, 28, null), HasHeader);
                 break;
             case PieceLook.Ring:
                 Ring();
@@ -95,10 +97,10 @@ public sealed class PieceLayout
                 HalfRing();
                 break;
             case PieceLook.Curve:
-                Curve();
+                Curve(Chosen(1.25, 2, 3.5), isFilled: false);
                 break;
             case PieceLook.FilledCurve:
-                FilledCurve();
+                Curve(2, isFilled: true);
                 break;
             case PieceLook.Blocks:
                 Blocks();
@@ -172,16 +174,16 @@ public sealed class PieceLayout
             number = rest;
         }
 
-        Digits(number, HorizontalAlignment.Left, 120, Level);
+        Digits(number, HorizontalAlignment.Left, 120, DigitsLevel);
     }
 
     private void ThinBar()
     {
         var line = Chosen(3, 5, 8) * Math.Clamp(Area.Height / 32, 1, 1.6);
-        BarUnderHeader(line, header => Header(header, 24, AlertLevel.Calm), HasHeader);
+        BarUnderHeader(line, line / 2, header => Header(header, 24, null), HasHeader);
     }
 
-    private void BarUnderHeader(double line, Action<Rect> header, bool hasHeader)
+    private void BarUnderHeader(double line, double rounding, Action<Rect> header, bool hasHeader)
     {
         var gap = Area.Height < 32 ? 2 : 4;
         var top = hasHeader ? Math.Min(30, Area.Height - line - gap) : 0;
@@ -192,7 +194,7 @@ public sealed class PieceLayout
             header(new Rect(Area.X, y, Area.Width, top));
         }
 
-        _marks.Add(new BarMark(new Rect(Area.X, y + used - line, Area.Width, line), Share, line / 2, Level));
+        _marks.Add(new BarMark(new Rect(Area.X, y + used - line, Area.Width, line), Share, rounding, Level));
     }
 
     private void Ring()
@@ -237,7 +239,7 @@ public sealed class PieceLayout
             number = rest;
         }
 
-        Digits(number, HorizontalAlignment.Center, 72, AlertLevel.Calm);
+        Digits(number, HorizontalAlignment.Center, 72);
     }
 
     private void NameUnder(double top)
@@ -248,38 +250,20 @@ public sealed class PieceLayout
         }
     }
 
-    private void Curve()
+    private void Curve(double thickness, bool isFilled)
     {
         var chart = Area;
         if (HasHeader)
         {
-            var (top, rest) = Cut(Area, Math.Clamp(Area.Height * 0.32, 14, 28), 3);
-            Header(top, 24, AlertLevel.Calm);
+            var (top, rest) = Cut(Area, Math.Clamp(Area.Height * 0.3, 14, 26), 3);
+            Header(top, 24, null);
             chart = rest;
         }
 
-        _marks.Add(new CurveMark(chart, _percent!.Points, Chosen(1.25, 2, 3.5), IsFilled: false, LevelOfPoint));
-    }
-
-    private void FilledCurve()
-    {
-        var chart = Area;
-        if (HasHeader)
-        {
-            var (top, rest) = Cut(Area, Math.Clamp(Area.Height * 0.4, 18, 48), 2);
-            var name = top;
-            if (_piece.ShowsPercent)
-            {
-                var least = (_piece.ShowsName || _piece.Icon is not null || _piece.FollowsState ? NameWidth() + Space : 0) + (_piece.FollowsState ? 18 : 0);
-                var number = Digits(new Rect(top.X, top.Y, top.Width - least, top.Height), HorizontalAlignment.Left, 40, AlertLevel.Calm);
-                name = new Rect(number.Right + Space, top.Y, top.Right - number.Right - Space, Math.Min(top.Height, 20));
-            }
-
-            NameRow(name, 14, Level, HorizontalAlignment.Right);
-            chart = rest;
-        }
-
-        _marks.Add(new CurveMark(chart, _percent!.Points, 2, IsFilled: true, LevelOfPoint));
+        var points = _percent!.Points;
+        var steps = CurveScale.StepsFor(points);
+        var top100 = steps * CurveScale.Step / 100;
+        _marks.Add(new CurveMark(chart, [.. points.Select(point => point / top100)], thickness, isFilled, point => LevelOfPoint(point * top100)) { Steps = steps });
     }
 
     private AlertLevel LevelOfPoint(double percent) => _piece.FollowsState ? _percent!.LevelOf(percent) : AlertLevel.Calm;
@@ -290,14 +274,14 @@ public sealed class PieceLayout
         if (HasHeader)
         {
             var (top, rest) = Cut(Area, Math.Clamp(Area.Height * 0.52, 14, 28), 2);
-            Header(top, 24, AlertLevel.Calm);
+            Header(top, 24, null);
             blocks = rest;
         }
 
         _marks.Add(new BlocksMark(blocks, (int)Math.Ceiling(Share * BlocksMark.Count), Level));
     }
 
-    private void Header(Rect box, double largest, AlertLevel digitsLevel, double? filledUntil = null)
+    private void Header(Rect box, double largest, AlertLevel? digitsLevel)
     {
         var name = box;
         if (_piece.ShowsPercent || _piece.Look == PieceLook.Number)
@@ -305,33 +289,31 @@ public sealed class PieceLayout
             var least = _piece.ShowsName || _piece.Icon is not null ? NameWidth() + Space : 0;
             var state = _piece.FollowsState ? 18 : 0;
             var room = Math.Min(box.Width - least - state, _piece.ShowsName ? Math.Max(48, box.Width * 0.4) : double.MaxValue);
-            var number = Digits(
-                new Rect(box.Right - room, box.Y, room, box.Height), HorizontalAlignment.Right, largest, digitsLevel, filledUntil);
+            var number = Digits(new Rect(box.Right - room, box.Y, room, box.Height), HorizontalAlignment.Right, largest, digitsLevel);
             var icon = Math.Min(number.Height, 18);
             if (Level != AlertLevel.Calm)
             {
                 var side = Math.Min(icon, number.X - box.X - least - 3);
-                Icon(new Rect(number.X - side - 3, box.Center.Y - (side / 2), side, side), $"Icon.{Level}", Tone.Drawing, Level, filledUntil: filledUntil);
+                Icon(new Rect(number.X - side - 3, box.Center.Y - (side / 2), side, side), $"Icon.{Level}", Tone.Drawing, Level);
             }
 
             name = new Rect(box.X, box.Y, Math.Max(0, number.X - state - Space - box.X), box.Height);
-            NameRow(name, Math.Max(12, number.Height * 0.62), AlertLevel.Calm, filledUntil: filledUntil);
+            NameRow(name, Math.Max(12, number.Height * 0.62), AlertLevel.Calm);
         }
         else
         {
-            NameRow(name, 18, Level, filledUntil: filledUntil);
+            NameRow(name, 18, Level);
         }
     }
 
-    private void NameRow(
-        Rect box, double largest, AlertLevel level, HorizontalAlignment side = HorizontalAlignment.Left, double? filledUntil = null)
+    private void NameRow(Rect box, double largest, AlertLevel level)
     {
         const double smallestIcon = 12;
         if (level != AlertLevel.Calm)
         {
             var state = Math.Clamp(Math.Min(box.Height, largest), smallestIcon, 20);
-            var at = side == HorizontalAlignment.Left && !_piece.ShowsName && _piece.Icon is null ? box.X : box.Right - state;
-            Icon(new Rect(at, box.Center.Y - (state / 2), state, state), $"Icon.{level}", Tone.Drawing, level, filledUntil: filledUntil);
+            var at = !_piece.ShowsName && _piece.Icon is null ? box.X : box.Right - state;
+            Icon(new Rect(at, box.Center.Y - (state / 2), state, state), $"Icon.{level}", Tone.Drawing, level);
             box = box.WithWidth(Math.Max(0, box.Width - state - 4));
         }
 
@@ -339,35 +321,22 @@ public sealed class PieceLayout
         {
             var free = _piece.ShowsName ? box.Width - 4 - SmallestNameWidth() : box.Width;
             var picture = Math.Clamp(Math.Min(box.Height, largest * 1.15), smallestIcon, Math.Clamp(free, smallestIcon, 22));
-            var at = side == HorizontalAlignment.Right && !_piece.ShowsName ? box.Right - picture : box.X;
-            if (side == HorizontalAlignment.Right && _piece.ShowsName)
-            {
-                var names = Letters(new Rect(box.X + picture + 4, box.Y, box.Width - picture - 4, box.Height), side, largest, false, Names());
-                at = names.X - picture - 4;
-            }
-
-            Icon(new Rect(at, box.Center.Y - (picture / 2), picture, picture), $"Icon.{icon}", ToneFor(filledUntil), filledUntil: filledUntil);
+            Icon(new Rect(box.X, box.Center.Y - (picture / 2), picture, picture), $"Icon.{icon}", Tone.Letters);
             box = new Rect(box.X + picture + 4, box.Y, Math.Max(0, box.Width - picture - 4), box.Height);
-            if (side == HorizontalAlignment.Right)
-            {
-                return;
-            }
         }
 
         if (_piece.ShowsName)
         {
-            Letters(box, side, largest, isBold: false, Names(), filledUntil: filledUntil);
+            Letters(box, HorizontalAlignment.Left, largest, isBold: false, Names());
         }
     }
 
-    private static Tone ToneFor(double? filledUntil) => filledUntil is null ? Tone.Letters : Tone.OnDrawing;
+    private Rect Digits(Rect box, HorizontalAlignment side, double largest, AlertLevel? level = null) => _percent?.Percent is { } percent
+        ? Letters(box, side, largest, _piece.IsBold, [Texts.Format.Percent(percent)], Texts.Format.Percent(100), level)
+        : Missing(box, side);
 
-    private Rect Digits(Rect box, HorizontalAlignment side, double largest, AlertLevel level, double? filledUntil = null) => _percent?.Percent is { } percent
-        ? Letters(box, side, largest, _piece.IsBold, [Texts.Format.Percent(percent)], Texts.Format.Percent(100), level, filledUntil)
-        : Missing(box, side, filledUntil);
-
-    private Rect Missing(Rect box, HorizontalAlignment side, double? filledUntil = null) =>
-        Letters(box, side, 14, isBold: false, [Unavailable, Unavailable.Replace(' ', '\n'), Nothing], filledUntil: filledUntil);
+    private Rect Missing(Rect box, HorizontalAlignment side) =>
+        Letters(box, side, 14, isBold: false, [Unavailable, Unavailable.Replace(' ', '\n'), Nothing]);
 
     private void Speed(Rect box, bool isReceived, bool isNamed, double largest)
     {
@@ -417,11 +386,17 @@ public sealed class PieceLayout
 
     private void SpeedCurve()
     {
-        var (top, chart) = Cut(Area, Math.Clamp(Area.Height * 0.28, 16, 26), 4);
-        var half = (top.Width - Space) / 2;
-        Speed(top.WithWidth(half), isReceived: true, isNamed: false, 18);
-        Speed(new Rect(top.X + half + Space, top.Y, half, top.Height), isReceived: false, isNamed: false, 18);
-        var highest = Math.Max(1, _reading.Speed.ReceivedPoints.Concat(_reading.Speed.SentPoints).DefaultIfEmpty().Max());
+        var line = Math.Clamp(Area.Height * 0.19, 14, 22);
+        var (top, rest) = Cut(Area, line, 1);
+        var (second, chart) = Cut(rest, line, 3);
+        Speed(top, isReceived: true, isNamed: true, 18);
+        Speed(second, isReceived: false, isNamed: true, 18);
+        if (_reading.Speed is { Received: null, Sent: null })
+        {
+            return;
+        }
+
+        var highest = HighestSpeed();
         _marks.Add(new CurveMark(chart, Scaled(_reading.Speed.ReceivedPoints, highest), 2, IsFilled: true, _ => AlertLevel.Calm));
         _marks.Add(new CurveMark(chart, Scaled(_reading.Speed.SentPoints, highest), 1.25, IsFilled: false, _ => AlertLevel.Calm));
     }
@@ -433,13 +408,25 @@ public sealed class PieceLayout
         var (top, bottom) = Cut(Area.WithWidth(values), Area.Height / 2, 0);
         Speed(top, isReceived: true, isNamed: false, 20);
         Speed(bottom, isReceived: false, isNamed: false, 20);
+        if (_reading.Speed is { Received: null, Sent: null })
+        {
+            return;
+        }
+
+        var highest = HighestSpeed();
         _marks.Add(new MirrorMark(
             new Rect(Area.X + values + Space, Area.Y, Area.Width - values - Space, Area.Height),
-            Scaled(_reading.Speed.ReceivedPoints, _reading.Speed.ReceivedPoints.DefaultIfEmpty().Max()),
-            Scaled(_reading.Speed.SentPoints, _reading.Speed.SentPoints.DefaultIfEmpty().Max())));
+            Scaled(_reading.Speed.ReceivedPoints, highest),
+            Scaled(_reading.Speed.SentPoints, highest)));
     }
 
-    private static double[] Scaled(IReadOnlyList<double> points, double highest) => [.. points.Select(point => 92 * point / Math.Max(1, highest))];
+    private double HighestSpeed()
+    {
+        const double quiet = 1 << 20;
+        return Math.Max(quiet, _reading.Speed.ReceivedPoints.Concat(_reading.Speed.SentPoints).DefaultIfEmpty().Max());
+    }
+
+    private static double[] Scaled(IReadOnlyList<double> points, double highest) => [.. points.Select(point => 96 * point / highest)];
 
     private void Clock(Rect box)
     {
@@ -512,7 +499,7 @@ public sealed class PieceLayout
     private void ProgramBar()
     {
         var line = Chosen(3, 5, 8) * Math.Clamp(Area.Height / 32, 1, 1.6);
-        BarUnderHeader(line, Name, hasHeader: true);
+        BarUnderHeader(line, line / 2, Name, hasHeader: true);
         if (_reading.Program is { } used)
         {
             _marks[^1] = (BarMark)_marks[^1] with { Share = Math.Clamp(used.ProcessorPercent, 0, 100) / 100 };
@@ -560,12 +547,10 @@ public sealed class PieceLayout
 
     private double SmallestNameWidth() => WidthOf(Names()[^1], Face(isBold: false)) * Catalogue.SmallestLetters;
 
-    private void Icon(
-        Rect box, string key, Tone tone, AlertLevel level = AlertLevel.Calm, double thickness = 1.75, double? filledUntil = null)
+    private void Icon(Rect box, string key, Tone tone, AlertLevel level = AlertLevel.Calm, double thickness = 1.75)
     {
         var side = Math.Min(box.Width, box.Height);
-        _marks.Add(new IconMark(
-            box.CenterRect(new Rect(0, 0, side, side)), key, filledUntil is null ? tone : Tone.OnDrawing, level, thickness, filledUntil));
+        _marks.Add(new IconMark(box.CenterRect(new Rect(0, 0, side, side)), key, tone, level, thickness));
     }
 
     private Rect Letters(
@@ -575,9 +560,8 @@ public sealed class PieceLayout
         bool isBold,
         string[] choices,
         string? widest = null,
-        AlertLevel level = AlertLevel.Calm,
-        double? filledUntil = null,
-        Tone? tone = null)
+        AlertLevel? level = null,
+        Tone tone = Tone.Letters)
     {
         var face = Face(isBold);
         var height = LineHeightOf(face);
@@ -594,7 +578,7 @@ public sealed class PieceLayout
                 _ => box.Right - width,
             };
             var area = new Rect(x, top, width, height * size);
-            _marks.Add(new LettersMark(area, line, size, face, tone ?? ToneFor(filledUntil), level, filledUntil));
+            _marks.Add(new LettersMark(area, line, size, face, tone, level, widest is not null));
             used = used.Width == 0 ? area : used.Union(area);
             top += height * size;
         }

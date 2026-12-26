@@ -10,6 +10,7 @@ using ShintView.App.Controls;
 using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.Core.Alerts;
+using ShintView.Core.Design;
 using ShintView.Core.Measures;
 using ShintView.Core.Settings;
 using ShintView.Core.Widgets;
@@ -121,6 +122,122 @@ public sealed class PieceTests : IDisposable
             if (isShown)
             {
                 changes[name] = changed;
+            }
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("fr")]
+    public void TheWordsOfABarNeverChangeWithItsFillOrItsColor(string language)
+    {
+        Texts.Current.Use(language);
+        PieceLook[] looks = [PieceLook.ThickBar, PieceLook.ThinBar];
+        string?[] colors = [.. PieceViewModel.Drawings.Select(choice => choice.Color), "#000000", "#FF00FF"];
+        foreach (var look in looks)
+        {
+            foreach (var sized in Sizes(Catalogue.Create(PieceValue.Memory, look) with { Icon = PieceIcon.Memory }))
+            {
+                foreach (var percent in new[] { 0.0, 50, 100 })
+                {
+                    var reading = ReadingOf(percent, AlertLevel.Calm);
+                    Rect[] words = [.. PieceLayout.Of(sized, reading).Where(mark => mark is LettersMark or IconMark).Select(mark => mark.Area.Deflate(0.6))];
+                    foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+                    {
+                        var plain = Draw([sized], reading, theme);
+                        Assert.All(words, word => Assert.True(plain.HasInk(word)));
+                        Assert.All(colors, color => Assert.True(
+                            plain.LooksLike(Draw([sized with { Drawing = color }], reading, theme), words),
+                            $"{look} {sized.Columns}x{sized.Rows} at {percent}: {color} is behind the words"));
+                    }
+                }
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public void TheFilledPartOfABarIsSeenInEveryColor()
+    {
+        foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+        {
+            var card = WidgetColors.Named("Card", theme);
+            foreach (var color in PieceViewModel.Drawings.Select(choice => choice.Color).Concat([card]))
+            {
+                var bar = Catalogue.Create(PieceValue.Memory, PieceLook.ThickBar) with { Drawing = color };
+                var reading = ReadingOf(50, AlertLevel.Calm);
+                var area = PieceLayout.Of(bar, reading).OfType<BarMark>().Single().Area;
+                var picture = Draw([bar], reading, theme);
+                var filled = picture.Over(card, area.Center - new Vector(20, 0));
+                var empty = picture.Over(card, area.Center + new Vector(20, 0));
+                Assert.True(Contrast.Ratio(filled, empty) >= 1.5, $"{theme} {color}: {filled} next to {empty}");
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public void ACurveUsesItsHeightWithoutBendingTheValues()
+    {
+        foreach (var look in new[] { PieceLook.Curve, PieceLook.FilledCurve })
+        {
+            var piece = Catalogue.Create(PieceValue.Memory, look);
+            foreach (var steady in new[] { 0.0, 3, 24, 25, 44, 62, 88, 100 })
+            {
+                var curve = CurveOf(piece, [.. Enumerable.Repeat(steady, 60)]);
+                Assert.Single(curve.Points.Distinct());
+                Assert.Equal(steady, curve.Points[0] * curve.Steps * CurveScale.Step / 100, 6);
+                Assert.True(steady < CurveScale.Step || curve.Points[0] > 50, $"{steady} uses {curve.Points[0]:0} % of the height");
+            }
+
+            double[] moving = [10, 40, 38, 47, 20];
+            var drawn = CurveOf(piece, moving);
+            Assert.Equal(2, drawn.Steps);
+            Assert.Equal(moving, drawn.Points.Select(point => Math.Round(point * drawn.Steps * CurveScale.Step / 100, 6)));
+        }
+
+        CurveMark CurveOf(WidgetPiece piece, double[] points)
+        {
+            var reading = ReadingOf(points[^1], AlertLevel.Calm);
+            var percents = reading.Percents.Select(percent => percent with { Points = points });
+            return PieceLayout.Of(piece, reading with { Percents = [.. percents] }).OfType<CurveMark>().Single();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("fr")]
+    public void InTheChartsTheNameIsOnTheLeftAndTheFigureOnTheRight(string language)
+    {
+        Texts.Current.Use(language);
+        var charts = new WorkshopViewModel(new Preferences(new AppSettings()), _ => Task.FromResult(true), () => { })
+            .Templates.Single(template => template.Style.Design!.Pieces.Any(piece => piece.Look == PieceLook.FilledCurve));
+        foreach (var piece in charts.Style.Design!.Pieces)
+        {
+            var area = PieceLayout.AreaOf(piece);
+            var marks = PieceLayout.Of(piece, ReadingOf(50, AlertLevel.Calm));
+            var letters = marks.OfType<LettersMark>().ToArray();
+            Assert.NotEmpty(letters);
+            Assert.All(letters.Where(mark => mark.IsValue && char.IsDigit(mark.Text[0])), mark => Assert.Equal(area.Right, mark.Area.Right, 0.5));
+            Assert.All(letters.Where(mark => !mark.IsValue || !char.IsDigit(mark.Text[0])), mark => Assert.True(mark.Area.X < area.Center.X));
+            Assert.All(marks.OfType<CurveMark>(), curve => Assert.True(curve.Area.Height >= area.Height * 0.5, $"{piece.Look}: {curve.Area.Height / area.Height:P0}"));
+        }
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Pieces))]
+    public void WithoutABackgroundEveryPieceKeepsAnOutlineInsideItsPlace(PieceValue value, PieceLook look, string language)
+    {
+        Texts.Current.Use(language);
+        Halo.SetIsShown(Layer, true);
+        foreach (var sized in Sizes(Catalogue.Create(value, look)))
+        {
+            foreach (var percent in Percents)
+            {
+                PieceReading reading = ReadingOf(percent, forced: null);
+                WidgetPiece[] placed = [sized with { Column = 1, Row = 1 }];
+                var area = PieceLayout.AreaOf(placed[0]);
+                var outlined = Draw(placed, reading, ThemeVariant.Dark, hasNoBackground: true);
+                Assert.True(outlined.IsCleanAround(area.Inflate(2)), $"{value} {look} {percent} spills out");
+                Assert.True(look == PieceLook.Picture || outlined.HasBoth(area), $"{value} {look} {percent} has no outline");
             }
         }
     }
@@ -263,7 +380,7 @@ public sealed class PieceTests : IDisposable
         }
 
         Mark[] words = [.. marks.Where(mark => mark is LettersMark or IconMark)];
-        Mark[] drawings = [.. marks.Where(mark => mark is CurveMark or MirrorMark or BlocksMark || (mark is BarMark && piece.Look != PieceLook.ThickBar))];
+        Mark[] drawings = [.. marks.Where(mark => mark is CurveMark or MirrorMark or BlocksMark or BarMark)];
         for (var index = 0; index < words.Length; index++)
         {
             var covered = words.Skip(index + 1).Concat(drawings)
@@ -301,11 +418,12 @@ public sealed class PieceTests : IDisposable
                 : null);
     }
 
-    private Picture Draw(IReadOnlyList<WidgetPiece> pieces, PieceReading reading, ThemeVariant theme)
+    private Picture Draw(IReadOnlyList<WidgetPiece> pieces, PieceReading reading, ThemeVariant theme, bool hasNoBackground = false)
     {
         Layer.WidgetStyle = new WidgetStyle
         {
             Model = WidgetModel.Created,
+            HasNoBackground = hasNoBackground,
             Design = new WidgetDesign { Pieces = [.. pieces.Select((piece, index) => piece with { Id = index + 1 })] },
         };
         Layer.Reading = reading;
@@ -343,11 +461,31 @@ public sealed class PieceTests : IDisposable
 
         public bool LooksLike(Picture other) => _width == other._width && _height == other._height && _pixels.AsSpan().SequenceEqual(other._pixels);
 
+        public bool LooksLike(Picture other, IReadOnlyList<Rect> areas) => _width == other._width && Points()
+            .Where(point => areas.Any(area => area.Contains(point)))
+            .All(point => _pixels.AsSpan(IndexOf(point), 4).SequenceEqual(other._pixels.AsSpan(IndexOf(point), 4)));
+
+        public bool HasBoth(Rect area)
+        {
+            var solid = Points().Where(point => area.Inflate(2).Contains(point)).Select(IndexOf).Where(index => _pixels[index + 3] > 200).ToArray();
+            return solid.Any(index => _pixels[index + 1] < 60) && solid.Any(index => _pixels[index + 1] > 100);
+        }
+
+        public string Over(string card, Point point)
+        {
+            var behind = Avalonia.Media.Color.Parse(card);
+            var pixel = _pixels.AsSpan(IndexOf(point), 4);
+            var through = 255 - pixel[3];
+            return $"#{pixel[2] + (behind.R * through / 255):X2}{pixel[1] + (behind.G * through / 255):X2}{pixel[0] + (behind.B * through / 255):X2}";
+        }
+
+        private int IndexOf(Point point) => (((int)point.Y * _width) + (int)point.X) * 4;
+
         private IEnumerable<Point> Points() =>
             from y in Enumerable.Range(0, _height)
             from x in Enumerable.Range(0, _width)
             select new Point(x + 0.5, y + 0.5);
 
-        private bool IsInked(Point point) => _pixels[(((((int)point.Y * _width) + (int)point.X) * 4) + 3)] > 24;
+        private bool IsInked(Point point) => _pixels[IndexOf(point) + 3] > 24;
     }
 }

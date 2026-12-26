@@ -19,6 +19,12 @@ public sealed class FrameViewModel : ObservableObject
 
     public ColorSettingViewModel Background { get; }
 
+    public bool HasNoBackground
+    {
+        get => Style.HasNoBackground;
+        set => Change(Style with { HasNoBackground = value }, nameof(HasNoBackground));
+    }
+
     public double Rounding
     {
         get => Style.Rounding;

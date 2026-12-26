@@ -55,6 +55,43 @@ public sealed class WorkshopTests
         Assert.Equal((PieceValue.Memory, PieceLook.Ring), (piece.Value, piece.Look));
     }
 
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("fr")]
+    public void TheSmallStylePicturesHaveNoWordsButSayTheirName(string language)
+    {
+        using var scene = new Scene(language: language);
+        var workshop = Start(scene);
+        workshop.Select(1);
+        workshop.PanelIndex = (int)WorkshopPanel.Piece;
+        Scene.Settle();
+        var looks = scene.Window.GetVisualDescendants().OfType<ListBoxItem>()
+            .Where(item => item.DataContext is CataloguePiece && item.IsEffectivelyVisible).ToArray();
+        Assert.Equal(workshop.Piece.Looks.Count, looks.Length);
+        Assert.All(looks, item =>
+        {
+            var name = ((CataloguePiece)item.DataContext!).Name.Value;
+            Assert.Equal((name, name), (Avalonia.Automation.AutomationProperties.GetName(item), ToolTip.GetTip(item)));
+            Assert.True(App.Controls.PieceLayer.GetIsSketch(item.GetVisualDescendants().OfType<App.Controls.PieceLayer>().Single()));
+        });
+        Assert.False(App.Controls.PieceLayer.GetIsSketch(
+            scene.Window.GetVisualDescendants().OfType<LayoutTransformControl>().First(zoom => zoom.Name == "Zoom")));
+    }
+
+    [AvaloniaFact]
+    public void NoBackgroundIsOfferedForAWorkshopWidget()
+    {
+        using var scene = new Scene();
+        var workshop = Start(scene);
+        workshop.PanelIndex = (int)WorkshopPanel.Widget;
+        Scene.Settle();
+        Click(scene, Shown<CheckBox>(scene, box => Equals(box.Content, App.Theme.Texts.Current["widget.nobackground"])));
+        Assert.True(workshop.Style.HasNoBackground);
+        Assert.False(workshop.IsHardToRead);
+        workshop.UndoCommand.Execute(null);
+        Assert.False(workshop.Style.HasNoBackground);
+    }
+
     [AvaloniaFact]
     public void ModifyingATemplateLeavesTheOriginalAlone()
     {

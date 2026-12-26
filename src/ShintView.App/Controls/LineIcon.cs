@@ -23,7 +23,7 @@ public class LineIcon : Control
 
     static LineIcon()
     {
-        AffectsRender<LineIcon>(DataProperty, ForegroundProperty, OutlineProperty, StrokeThicknessProperty);
+        AffectsRender<LineIcon>(DataProperty, ForegroundProperty, OutlineProperty, StrokeThicknessProperty, Halo.IsShownProperty);
         WidthProperty.OverrideDefaultValue<LineIcon>(20);
         HeightProperty.OverrideDefaultValue<LineIcon>(20);
         IsHitTestVisibleProperty.OverrideDefaultValue<LineIcon>(false);
@@ -57,7 +57,7 @@ public class LineIcon : Control
     {
         if (Data is not null)
         {
-            Draw(context, new Rect(Bounds.Size), Data, Foreground, StrokeThickness, Outline);
+            Draw(context, new Rect(Bounds.Size), Data, Foreground, StrokeThickness, Outline ?? Halo.Around(this, Foreground));
         }
     }
 
@@ -70,7 +70,7 @@ public class LineIcon : Control
         {
             if (around is { } outline)
             {
-                var wide = new Pen(outline, thickness + (3 / scale), lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+                var wide = new Pen(outline, thickness + (2 * Halo.Width / scale), lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
                 context.DrawGeometry(outline, wide, data);
             }
 

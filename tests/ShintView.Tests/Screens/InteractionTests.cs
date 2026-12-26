@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using ShintView.App.Controls;
 using ShintView.App.Theme;
@@ -653,6 +654,33 @@ public sealed class InteractionTests
 
         widget.Style = style with { ColorsOnlyAlerts = true };
         Assert.All(widget.Lines, line => Assert.Equal(line.Measure.HasAlert, line.AreDigitsColored));
+    }
+
+    [AvaloniaFact]
+    public void NoBackgroundRemovesTheFrameAndTheSettingsThatNoLongerServe()
+    {
+        using var scene = new Scene();
+        var editor = scene.Shell.Widget;
+        scene.GoTo(editor);
+        foreach (var model in new[] { WidgetModel.Mini, WidgetModel.Normal, WidgetModel.Complete })
+        {
+            editor.ModelIndex = (int)model;
+            editor.PatternIndex = (int)WidgetPattern.Dots;
+            editor.HasNoBackground = true;
+            Scene.Settle();
+            var frame = scene.Window.GetVisualDescendants().OfType<WidgetView>().Single().GetVisualDescendants().OfType<Border>()
+                .Single(border => border.Name == "Frame");
+            Assert.Equal((Colors.Transparent, default), (((ISolidColorBrush)frame.Background!).Color, frame.BorderThickness));
+            Assert.False(editor.HasBackground || editor.HasPattern || editor.IsHardToRead);
+            editor.HasNoBackground = false;
+            Scene.Settle();
+            Assert.NotEqual(default, frame.BorderThickness);
+            Assert.True(editor.HasBackground && editor.HasPattern);
+        }
+
+        editor.HasNoBackground = true;
+        editor.SaveCommand.Execute(null);
+        Assert.True(scene.Shell.Preferences.Widget.HasNoBackground);
     }
 
     [AvaloniaFact]

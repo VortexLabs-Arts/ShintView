@@ -270,6 +270,13 @@ Demandes validées par le propriétaire. Toutes les règles de la bêta 1 resten
 - 8 modèles faits seulement avec les pièces du catalogue : minimal, chiffres seuls, jeu, travail, graphiques, cercles, tout voir, disque.
 - Modifier un modèle crée une copie. L'original reste disponible.
 
+**Lisible partout**
+
+- Le nom et le chiffre d'une barre sont au-dessus, jamais dessus. Un dessin de la couleur du fond reçoit un fin contour.
+- Courbes : le nom à gauche, le chiffre à droite. L'échelle part toujours de 0 et monte par quarts (25, 50, 75 ou 100 %), avec une ligne par quart. Une valeur stable reste une ligne droite.
+- « Sans fond », pour tout widget : ni fond ni cadre, un fin contour autour des chiffres et des dessins. Le modèle « Chiffres seuls » l'utilise, avec des chiffres dans la couleur de leur état.
+- Les petits aperçus de style montrent la forme sans texte. Leur nom s'affiche au survol et il est lu par le lecteur d'écran.
+
 **Couleurs d'état, derrière « Avancé »**
 
 - 4 boutons, Vert, Jaune, Orange et Rouge, montrent tout de suite le widget dans cet état. Un curseur simule une valeur de 0 à 100 %.

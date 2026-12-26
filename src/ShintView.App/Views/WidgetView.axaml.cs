@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using ShintView.App.Controls;
 using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.Core.Widgets;
@@ -67,6 +68,7 @@ public sealed partial class WidgetView : UserControl
 
         Resources.Clear();
         Scope.RequestedThemeVariant = WidgetColors.ThemeOf(style, ActualThemeVariant);
+        Halo.SetIsShown(Frame, style.HasNoBackground && style.Model != WidgetModel.Numbers);
         if (style.Model == WidgetModel.Numbers)
         {
             ApplyNumbers(style);
@@ -92,6 +94,11 @@ public sealed partial class WidgetView : UserControl
         var letters = WidgetColors.NumbersOf(style);
         Resources["Numbers.Ink"] = new SolidColorBrush(Color.Parse(letters));
         Resources["Numbers.Outline"] = new SolidColorBrush(Color.Parse(WidgetColors.OutlineOf(letters)));
+        RemoveBackground();
+    }
+
+    private void RemoveBackground()
+    {
         Frame.Background = Brushes.Transparent;
         Frame.BorderThickness = default;
         Pattern.Pattern = WidgetPattern.Plain;
@@ -99,6 +106,13 @@ public sealed partial class WidgetView : UserControl
 
     private void ApplyFrame(WidgetStyle style)
     {
+        if (style.HasNoBackground)
+        {
+            RemoveBackground();
+            UseColors(style);
+            return;
+        }
+
         Frame.ClearValue(Border.BackgroundProperty);
         if (IsBare)
         {
@@ -116,15 +130,27 @@ public sealed partial class WidgetView : UserControl
             Color.Parse(WidgetColors.PatternOf(style, ActualThemeVariant)), style.PatternStrength);
         if (!WidgetColors.IsNeutral(style))
         {
-            var background = Color.Parse(WidgetColors.BackgroundOf(style, ActualThemeVariant));
-            var text = Color.Parse(WidgetColors.TextOf(style, ActualThemeVariant));
-            Resources["Card"] = new SolidColorBrush(background, style.Opacity);
-            Resources["Ink"] = new SolidColorBrush(text);
-            Resources["InkSoft"] = new SolidColorBrush(text);
-            Resources["Line"] = new SolidColorBrush(text, FaintOpacity);
-            Resources["FieldLine"] = new SolidColorBrush(text, 0.6);
+            Resources["Card"] = new SolidColorBrush(Color.Parse(WidgetColors.BackgroundOf(style, ActualThemeVariant)), style.Opacity);
+            UseColors(style);
         }
+        else
+        {
+            UseBars(style);
+        }
+    }
 
+    private void UseColors(WidgetStyle style)
+    {
+        var text = Color.Parse(WidgetColors.TextOf(style, ActualThemeVariant));
+        Resources["Ink"] = new SolidColorBrush(text);
+        Resources["InkSoft"] = new SolidColorBrush(text);
+        Resources["Line"] = new SolidColorBrush(text, FaintOpacity);
+        Resources["FieldLine"] = new SolidColorBrush(text, style.HasNoBackground ? 1 : 0.6);
+        UseBars(style);
+    }
+
+    private void UseBars(WidgetStyle style)
+    {
         if (style.Bars is { } bars)
         {
             Resources["FieldLine"] = new SolidColorBrush(Color.Parse(bars));

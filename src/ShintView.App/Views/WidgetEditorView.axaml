@@ -104,7 +104,11 @@
         <StackPanel IsVisible="{Binding !HasFrame}">
           <CheckBox Content="{t:Tr widget.color.alerts}" IsChecked="{Binding ColorsOnlyAlerts}" />
         </StackPanel>
-        <Grid Classes="option" ColumnDefinitions="116,*" IsVisible="{Binding HasFrame}">
+        <StackPanel IsVisible="{Binding HasFrame}">
+          <CheckBox Content="{t:Tr widget.nobackground}" IsChecked="{Binding HasNoBackground}" />
+          <TextBlock Classes="small soft" Margin="28,0,0,8" Text="{t:Tr widget.nobackground.help}" TextWrapping="Wrap" />
+        </StackPanel>
+        <Grid Classes="option" ColumnDefinitions="116,*" IsVisible="{Binding HasBackground}">
           <TextBlock Text="{t:Tr widget.background}" />
           <v:ColorSettingView Grid.Column="1" AutomationProperties.Name="{t:Tr widget.background}" DataContext="{Binding Background}" />
         </Grid>
@@ -116,7 +120,7 @@
           <TextBlock Text="{t:Tr widget.bars}" />
           <v:ColorSettingView Grid.Column="1" AutomationProperties.Name="{t:Tr widget.bars}" DataContext="{Binding Bars}" />
         </Grid>
-        <Grid Classes="option" ColumnDefinitions="116,*" IsVisible="{Binding HasFrame}">
+        <Grid Classes="option" ColumnDefinitions="116,*" IsVisible="{Binding HasBackground}">
           <TextBlock Text="{t:Tr widget.pattern}" />
           <ListBox Grid.Column="1" Classes="segments" AutomationProperties.Name="{t:Tr widget.pattern}" SelectedIndex="{Binding PatternIndex}">
             <ListBoxItem Content="{t:Tr widget.pattern.plain}" />
@@ -134,7 +138,7 @@
           <Slider Grid.Column="1" AutomationProperties.Name="{t:Tr widget.pattern.strength}" IsSnapToTickEnabled="True" Maximum="50" Minimum="5" TickFrequency="5" Value="{Binding PatternStrength}" />
           <TextBlock Grid.Column="2" Classes="number" Text="{Binding PatternStrengthText}" />
         </Grid>
-        <Grid Classes="option" ColumnDefinitions="116,*,52" IsVisible="{Binding HasFrame}">
+        <Grid Classes="option" ColumnDefinitions="116,*,52" IsVisible="{Binding HasBackground}">
           <TextBlock Text="{t:Tr widget.transparency}" />
           <Slider Grid.Column="1" AutomationProperties.Name="{t:Tr widget.transparency}" IsSnapToTickEnabled="True" Maximum="80" Minimum="0" TickFrequency="5" Value="{Binding Transparency}" />
           <TextBlock Grid.Column="2" Classes="number" Text="{Binding TransparencyText}" />
@@ -145,7 +149,7 @@
           <Slider Grid.Column="1" AutomationProperties.Name="{t:Tr widget.size}" IsSnapToTickEnabled="True" Maximum="160" Minimum="80" TickFrequency="10" Value="{Binding ScalePercent}" />
           <TextBlock Grid.Column="2" Classes="number" Text="{Binding ScaleText}" />
         </Grid>
-        <Grid Classes="option" ColumnDefinitions="116,*,52" IsVisible="{Binding HasFrame}">
+        <Grid Classes="option" ColumnDefinitions="116,*,52" IsVisible="{Binding HasBackground}">
           <TextBlock Text="{t:Tr widget.rounding}" />
           <Slider Grid.Column="1" AutomationProperties.Name="{t:Tr widget.rounding}" IsSnapToTickEnabled="True" Maximum="16" Minimum="0" TickFrequency="2" Value="{Binding Rounding}" />
           <TextBlock Grid.Column="2" Classes="number" Text="{Binding RoundingText}" />

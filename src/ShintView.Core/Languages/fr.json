@@ -275,6 +275,8 @@
   "widget.corner.bottomright": "En bas à droite",
   "widget.corner.bottomleft": "En bas à gauche",
   "widget.transparency": "Transparence",
+  "widget.nobackground": "Sans fond",
+  "widget.nobackground.help": "Seulement les chiffres et les dessins, avec un fin contour.",
   "widget.background": "Fond",
   "widget.text": "Texte",
   "widget.font": "Police",

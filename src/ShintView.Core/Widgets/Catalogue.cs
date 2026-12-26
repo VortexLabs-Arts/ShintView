@@ -200,7 +200,7 @@ public static class Catalogue
             PieceLook.Number => new Span(3, 4, 8),
             PieceLook.BigNumber => new Span(piece.ShowsName || piece.FollowsState || piece.Icon is not null ? 6 : 4, 10, 20),
             PieceLook.ThinBar => new Span(4, 5, 8),
-            PieceLook.ThickBar => new Span(4, 5, 10),
+            PieceLook.ThickBar => new Span(piece.ShowsName || piece.ShowsPercent || piece.Icon is not null ? 5 : 4, 6, 10),
             PieceLook.Ring => Exactly(width + name),
             PieceLook.HalfRing => Exactly((width * 0.57) + name),
             PieceLook.Curve => new Span(6, 8, 20),
@@ -250,7 +250,7 @@ public static class Catalogue
             PieceLook.Number or PieceLook.ThinBar or PieceLook.ThickBar or PieceLook.Curve
                 or PieceLook.FilledCurve or PieceLook.Blocks =>
                 name + (piece.Icon is null ? 0 : picture) + (piece.FollowsState ? picture : 0)
-                + (piece.ShowsPercent || piece.Look == PieceLook.Number ? number : 0) + (piece.Look == PieceLook.ThickBar ? 2 * Gap : 0),
+                + (piece.ShowsPercent || piece.Look == PieceLook.Number ? number : 0),
             _ => 0,
         };
     }

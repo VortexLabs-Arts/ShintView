@@ -14,6 +14,7 @@ python3 tools/compress-captures.py docs/captures
 node tools/generate-icons.mjs <dossier lucide-static>
 python3 tools/generate-sounds.py        # les 8 sons
 tools/generate-ntfs-sample.sh           # petit disque NTFS des tests
+python3 tools/build-demo.py <dossier>   # démo navigateur prête à héberger
 tools/build.ps1                         # Windows : application finale
 tools/pack.ps1                          # Windows : installateur, SHA-256, shint.json
 ```
@@ -42,7 +43,7 @@ tools/pack.ps1                          # Windows : installateur, SHA-256, shint
 
 - Couleurs seulement dans `src/ShintView.App/Theme/Palette.axaml`. Un test échoue si une couleur est écrite ailleurs.
 - Bleu : sélection, focus clavier et liens uniquement.
-- Couleurs d'état : icônes, barres, points et courbes uniquement, toujours avec une icône et un texte. Jamais sur du texte, sauf les chiffres du widget « Chiffres seuls ».
+- Couleurs d'état : icônes, barres, points et courbes uniquement, toujours avec une icône et un texte. Jamais sur du texte, sauf les chiffres de « Chiffres seuls » et des widgets sans fond.
 - Sans alerte, barres et courbes en gris neutre.
 - Tailles 12, 14, 16, 20, 28. Graisses normale et semi-grasse. Espacements multiples de 4. Arrondi 8 (cartes), 6 (boutons).
 - Un seul bouton principal par écran. Pas de carte dans une carte.
