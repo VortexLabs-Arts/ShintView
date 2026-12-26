@@ -15,6 +15,7 @@ using ShintView.Core.Services;
 using ShintView.Core.Settings;
 using ShintView.Windows.Desktop;
 using ShintView.Windows.Disk;
+using ShintView.Windows.Hardware;
 using ShintView.Windows.Measures;
 using ShintView.Windows.Programs;
 
@@ -62,7 +63,7 @@ public sealed class DesktopHost : IDisposable
         _preferences = new Preferences(loaded.Settings);
         _shell = new ShellViewModel(_preferences, new AppServices(
             new ProgramCloser(_meter.Programs), _disk, _sounds, new ProgramIcons(),
-            Updates.FromGitHub(() => _lifetime.Shutdown()), new PendingHardware()));
+            Updates.FromGitHub(() => _lifetime.Shutdown()), new WindowsHardware()));
         _shell.Settings.WasRepaired = loaded.WasRepaired;
 
         _saving = new DispatcherTimer(SaveDelay, DispatcherPriority.Background, (_, _) => Save()) { IsEnabled = false };

@@ -21,6 +21,11 @@ public static partial class MakerText
                 : clean;
     }
 
+    public static string? CleanModel(string? text) => Clean(Decorations().Replace(text ?? "", ""));
+
+    [GeneratedRegex(@"\((?:R|TM|C)\)|[®™©]|\s@.*$|\sCPU\b|\s[\w-]+-Core Processor\b|\sw(?:/|ith)\s.*Graphics\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Decorations();
+
     [GeneratedRegex(@"[\s\p{Cc}]+")]
     private static partial Regex Blanks();
 

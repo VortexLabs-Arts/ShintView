@@ -50,6 +50,7 @@ public sealed partial class PartRow(PartKind kind) : ObservableObject
 public sealed partial class ComponentsViewModel : PageViewModel
 {
     private static readonly TimeSpan MessageTime = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(20);
 
     private readonly IHardware _hardware;
     private Task? _loading;
@@ -118,7 +119,7 @@ public sealed partial class ComponentsViewModel : PageViewModel
     {
         try
         {
-            row.Part = await _hardware.ReadAsync(row.Kind);
+            row.Part = await _hardware.ReadAsync(row.Kind).WaitAsync(LongestWait);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {

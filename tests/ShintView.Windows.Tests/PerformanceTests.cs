@@ -4,6 +4,7 @@ using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
+using ShintView.Core.Widgets;
 using ShintView.Windows.Disk;
 
 namespace ShintView.Windows.Tests;
@@ -13,12 +14,15 @@ public sealed class PerformanceTests(ITestOutputHelper output)
 {
     private static readonly AppSettings Ready = new() { HasFinishedWelcome = true, Language = "en" };
 
-    [Fact]
-    public void TheWidgetAloneStaysLightForALongTime()
+    [Theory]
+    [InlineData("ready-made widget")]
+    [InlineData("created widget")]
+    public void TheWidgetAloneStaysLightForALongTime(string kind)
     {
         var length = TimeSpan.FromMinutes(double.Parse(
             Environment.GetEnvironmentVariable("SHINTVIEW_MINUTES") ?? "1", CultureInfo.InvariantCulture));
-        using var app = new RunningApp(settings: Ready, arguments: "--background");
+        using var app = new RunningApp(
+            settings: kind == "created widget" ? Ready with { Widget = WithEveryLook() } : Ready, arguments: "--background");
         Thread.Sleep(TimeSpan.FromSeconds(20));
         var readings = new List<(double Processor, double Memory)>();
         var watch = Stopwatch.StartNew();
@@ -43,7 +47,7 @@ public sealed class PerformanceTests(ITestOutputHelper output)
             output.WriteLine($"  {part.Average(reading => reading.Processor):0.00} %  {part.Average(reading => reading.Memory):0.0} MB");
         }
 
-        RunningApp.Capture("widget apres la mesure");
+        RunningApp.Capture($"{kind} apres la mesure");
         app.ChooseInTray("Open ShintView");
         app.Find("What uses your PC the most");
         Thread.Sleep(TimeSpan.FromSeconds(5));
@@ -65,6 +69,18 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         }
 
         static double Share(TimeSpan used, TimeSpan elapsed) => 100 * used / elapsed / Environment.ProcessorCount;
+    }
+
+    private static WidgetStyle WithEveryLook()
+    {
+        var design = new WidgetDesign();
+        foreach (var look in Enum.GetValues<PieceLook>())
+        {
+            var value = Enum.GetValues<PieceValue>().First(value => Catalogue.LooksOf(value).Contains(look));
+            design = design.Add(Catalogue.Create(value, look)) ?? design;
+        }
+
+        return new WidgetStyle { Model = WidgetModel.Created, Design = design };
     }
 
     [Fact]
