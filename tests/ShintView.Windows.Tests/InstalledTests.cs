@@ -142,6 +142,8 @@ public sealed class InstalledTests(ITestOutputHelper output)
             RunningApp.Capture("17 desinstalleur ouvert");
             app.Window.Focus();
             app.Find("Test Game");
+            app.Window.Automation.FromHandle(uninstaller.MainWindowHandle).SetForeground();
+            Thread.Sleep(500);
             uninstaller.CloseMainWindow();
             Assert.True(uninstaller.WaitForExit(10_000));
             app.WaitUntilGone("Test Game");
