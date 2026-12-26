@@ -29,11 +29,14 @@ jobs:
       - run: dotnet restore --locked-mode
       - run: dotnet build --no-restore
       - name: Ollama, comme sur un vrai PC
+        timeout-minutes: 20
         run: |
           Invoke-WebRequest https://ollama.com/download/OllamaSetup.exe -OutFile $env:RUNNER_TEMP/OllamaSetup.exe
           $signature = Get-AuthenticodeSignature $env:RUNNER_TEMP/OllamaSetup.exe
           if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Ollama') { throw "Signature refusée : $($signature.SignerCertificate.Subject)" }
-          Start-Process $env:RUNNER_TEMP/OllamaSetup.exe /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART -Wait
+          # « -Wait » attendrait aussi Ollama, que l'installateur ouvre à la fin.
+          $setup = Start-Process $env:RUNNER_TEMP/OllamaSetup.exe /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART -PassThru
+          if (-not $setup.WaitForExit(600000)) { throw "L'installation n'a pas fini en 10 minutes." }
           Get-Process ollama* | Stop-Process -Force
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - name: Installation et dialogue dans la vraie application
