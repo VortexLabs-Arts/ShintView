@@ -19,7 +19,11 @@ public sealed partial class WidgetView : UserControl
 
     private WidgetViewModel? _widget;
 
-    public WidgetView() => InitializeComponent();
+    public WidgetView()
+    {
+        InitializeComponent();
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
+    }
 
     public bool IsBare
     {

@@ -22,8 +22,8 @@ public sealed class CreatedWidgetTests(ITestOutputHelper output)
             app.Click("Widget", ControlType.ListItem);
             app.Click("Create my own", ControlType.Button);
             app.Click("Work", ControlType.Button);
-            app.Click("Catalogue", ControlType.TabItem);
-            app.Click("Graphics card", ControlType.ListItem);
+            app.Click("Catalogue");
+            app.Click("Graphics", ControlType.ListItem);
             app.Click("Ring", ControlType.Button);
             Thread.Sleep(1000);
             RunningApp.Capture("1 atelier avant l'arret brutal");
