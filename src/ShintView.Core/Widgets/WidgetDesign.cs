@@ -29,6 +29,7 @@ public enum PieceThickness
 
 public sealed record WidgetPiece
 {
+    private const int LargestId = 1_000_000;
     public const int LongestText = 36;
     public const int LongestName = 20;
     public const int LargestPicture = 512 << 10;
@@ -87,7 +88,8 @@ public sealed record WidgetPiece
     public int LongestWords => Settings.HasFlag(PieceSettings.Words) ? LongestText : LongestName;
 
     internal bool IsValid =>
-        Enum.IsDefined(Value)
+        Id is >= 0 and <= LargestId
+        && Enum.IsDefined(Value)
         && Enum.IsDefined(Look)
         && Enum.IsDefined(Thickness)
         && Catalogue.LooksOf(Value).Contains(Look)

@@ -31,7 +31,7 @@ public static class WidgetPicture
     }
 
     public static async Task<byte[]?> ImportAsync(Stream file) =>
-        await SmallFile.ReadAsync(file, LargestFile) is { } bytes ? await Task.Run(() => Redraw(bytes)) : null;
+        await SmallFile.ReadAsync(file, LargestFile) is { } bytes ? await Task.Run(() => Redraw(bytes, LargestPixels)) : null;
 
     public static WidgetStyle? Redraw(WidgetStyle style)
     {
@@ -40,15 +40,15 @@ public static class WidgetPicture
             return style;
         }
 
-        var pieces = design.Pieces.Select(piece => piece.Picture is { } picture ? piece with { Picture = Redraw(picture) } : piece).ToArray();
+        var pieces = design.Pieces.Select(piece => piece.Picture is { } picture ? piece with { Picture = Redraw(picture, LargestSide * LargestSide) } : piece).ToArray();
         return pieces.Zip(design.Pieces).All(pair => pair.First.Picture is null == pair.Second.Picture is null)
             ? style with { Design = design with { Pieces = pieces } }
             : null;
     }
 
-    private static byte[]? Redraw(byte[] bytes)
+    private static byte[]? Redraw(byte[] bytes, long largestPixels)
     {
-        using var codec = Open(bytes, LargestPixels);
+        using var codec = Open(bytes, largestPixels);
         if (codec is null)
         {
             return null;

@@ -30,6 +30,14 @@ public sealed class DesignFileTests(ITestOutputHelper output)
         ["a link as font"] = Change(root => root["widget"]!["font"] = "https://example.com/font.ttf#Font"),
         ["a path as font"] = Piece(piece => piece["font"] = @"C:\Users\someone\font.ttf#Font"),
         ["a link as color"] = Change(root => root["widget"]!["background"] = "https://example.com"),
+        ["a line break in a color"] = Piece(piece => piece["letters"] = "#AABBCC\n"),
+        ["a line break in the background"] = Change(root => root["widget"]!["background"] = "#AABBCC\n"),
+        ["a line break in the color of a level"] = Change(root => root["widget"]!["design"]!["states"]!["high"] = "#AABBCC\n"),
+        ["nothing"] = _ => "null"u8.ToArray(),
+        ["a ready-made widget"] = Change(root => root["widget"]!["model"] = "mini"),
+        ["a piece number at the limit"] = Piece(piece => piece["id"] = int.MaxValue),
+        ["an invisible text"] = Piece(piece => piece["text"] = "\u200D\u200D"),
+        ["a picture larger than ShintView makes"] = Picture(_ => SamplePictures.Photo(800, 600, SKEncodedImageFormat.Jpeg)),
         ["a link as picture"] = Picture(_ => null, "https://example.com/a.png"),
         ["a picture that is not one"] = Picture(_ => Noise(500)),
         ["a cut picture"] = Picture(picture => picture[..(picture.Length / 2)]),
@@ -65,8 +73,13 @@ public sealed class DesignFileTests(ITestOutputHelper output)
         Assert.NotEqual(good, bad);
         output.WriteLine($"{bad.Length:N0} bytes");
 
-        await workshop.ImportAsync(() => Task.FromResult<Stream>(new MemoryStream(bad)));
+        var import = workshop.ImportAsync(() => Task.FromResult<Stream>(new MemoryStream(bad)));
+        while (!import.IsCompleted && scene.Shell.Dialog is null)
+        {
+            await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
 
+        Assert.True(import.IsCompleted, "the file is accepted");
         Assert.Same(before, workshop.Style);
         Assert.Same(before, scene.Shell.Preferences.WorkInProgress);
         Assert.Null(scene.Shell.Dialog);

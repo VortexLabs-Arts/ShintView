@@ -106,6 +106,6 @@ public sealed partial record WidgetStyle
 
     private static bool IsColor(string? color) => color is null || IsColorCode(color);
 
-    [GeneratedRegex("^#[0-9A-Fa-f]{6}$")]
+    [GeneratedRegex(@"\A#[0-9A-Fa-f]{6}\z")]
     private static partial Regex ColorCode();
 }

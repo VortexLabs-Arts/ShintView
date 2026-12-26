@@ -26,8 +26,12 @@ public static class PieceText
             }
         }
 
-        return clean.ToString();
+        return clean.ToString().EnumerateRunes().Any(HasInk) ? clean.ToString() : "";
     }
+
+    private static bool HasInk(Rune letter) => !Rune.IsWhiteSpace(letter)
+        && letter.Value is not (EmojiLink or 0x2800 or 0x115F or 0x1160 or 0x3164 or 0xFFA0)
+        && Rune.GetUnicodeCategory(letter) is not (UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark);
 
     private static bool IsVisible(Rune letter) => letter.Value == EmojiLink || (letter != Rune.ReplacementChar && Rune.GetUnicodeCategory(letter)
         is not (UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned
