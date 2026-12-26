@@ -63,7 +63,8 @@ jobs:
           - { id: installateur, filter: "FullyQualifiedName~InstallerTests" }
           - { id: disque, filter: "FullyQualifiedName~DiskTests|FullyQualifiedName~RecycleTests|FullyQualifiedName~InstalledTests" }
           - { id: disque-systeme, filter: "FullyQualifiedName~SystemDriveTests" }
-          - { id: widget, filter: "FullyQualifiedName~WidgetTests" }
+          - { id: widget, filter: "FullyQualifiedName~.WidgetTests" }
+          - { id: atelier, filter: "FullyQualifiedName~CreatedWidgetTests" }
     runs-on: windows-latest
     timeout-minutes: 30
     steps:

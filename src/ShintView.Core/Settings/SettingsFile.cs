@@ -44,7 +44,12 @@ public sealed class SettingsFile(string path)
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(temporary, JsonSerializer.Serialize(settings, Options));
+            using (var file = File.Create(temporary))
+            {
+                JsonSerializer.Serialize(file, settings, Options);
+                file.Flush(flushToDisk: true);
+            }
+
             File.Move(temporary, path, overwrite: true);
             return true;
         }
