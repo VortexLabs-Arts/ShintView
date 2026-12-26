@@ -72,7 +72,7 @@ internal static class Program
         var updates = new Updates(
             new UpdateManager(new SimpleFileSource(new DirectoryInfo(source)), null, place), () => Environment.Exit(0));
         File.WriteAllText(Path.Combine(source, "found.txt"), await updates.FindAsync());
-        Environment.Exit(await updates.InstallAsync(new Progress<double>()) ? 0 : 1);
+        Environment.Exit(await updates.InstallAsync(new Progress<double>(), CancellationToken.None) ? 0 : 1);
     }
 
     private static Form FullScreen(bool isTopmost)

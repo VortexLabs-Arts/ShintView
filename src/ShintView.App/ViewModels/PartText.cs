@@ -84,6 +84,7 @@ public static class PartText
             ? Text.Format("part.drives.item", ("kind", Text[DriveKey(drive.Kind)]), ("size", DriveSize(size)))
             : Text[DriveKey(drive.Kind)]));
         return drives.Any(drive => drive.Health == DriveHealth.FailurePredicted) ? $"{list}. {Text["part.drives.failing"]}"
+            : drives is [{ Health: DriveHealth.Errors }] ? $"{list}. {Text["part.drives.health.errors"]}."
             : drives.Any(drive => drive.Health == DriveHealth.Errors) ? $"{list}. {Text["part.drives.errors"]}"
             : drives.All(drive => drive.Health == DriveHealth.Good) ? $"{list}. {Text["part.drives.healthy"]}"
             : $"{list}.";

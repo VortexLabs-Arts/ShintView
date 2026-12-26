@@ -184,14 +184,24 @@ public sealed class SampleUpdates : IUpdates
 
     public IProgress<double>? Progress { get; private set; }
 
-    public Task<string?> FindAsync()
+    public TaskCompletionSource? PendingLook { get; set; }
+
+    public async Task<string?> FindAsync()
     {
         Looks++;
-        return Task.FromResult(Newer);
+        if (PendingLook is { } pending)
+        {
+            await pending.Task;
+        }
+
+        return Newer;
     }
 
-    public Task<bool> InstallAsync(IProgress<double> progress)
+    public CancellationToken Refusal { get; private set; }
+
+    public Task<bool> InstallAsync(IProgress<double> progress, CancellationToken refusal)
     {
+        Refusal = refusal;
         Progress = progress;
         Install = new TaskCompletionSource<bool>();
         return Install.Task;

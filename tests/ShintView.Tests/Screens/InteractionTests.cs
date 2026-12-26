@@ -849,6 +849,38 @@ public sealed class InteractionTests
         Assert.Equal(2, scene.Updates.Looks);
     }
 
+    [AvaloniaFact]
+    public void AnAnswerThatComesAfterARefusalIsIgnored()
+    {
+        using var scene = new Scene();
+        var (preferences, update) = (scene.Shell.Preferences, scene.Shell.Update);
+        scene.Updates.Newer = "0.2.0";
+        scene.Updates.PendingLook = new TaskCompletionSource();
+        preferences.LooksForUpdates = true;
+        preferences.LooksForUpdates = false;
+        scene.Updates.PendingLook.SetResult();
+        Scene.Settle();
+        Assert.Equal(1, scene.Updates.Looks);
+        Assert.False(update.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void ARefusalDuringTheDownloadStopsTheInstallation()
+    {
+        using var scene = new Scene();
+        var (preferences, update) = (scene.Shell.Preferences, scene.Shell.Update);
+        scene.Updates.Newer = "0.2.0";
+        preferences.LooksForUpdates = true;
+        update.InstallCommand.Execute(null);
+        Assert.False(scene.Updates.Refusal.IsCancellationRequested);
+        preferences.LooksForUpdates = false;
+        Assert.True(scene.Updates.Refusal.IsCancellationRequested);
+        scene.Updates.Install.SetResult(false);
+        Scene.Settle();
+        Assert.False(update.IsVisible);
+        Assert.False(update.HasFailed);
+    }
+
     [AvaloniaTheory]
     [InlineData("Dark")]
     [InlineData("Light")]

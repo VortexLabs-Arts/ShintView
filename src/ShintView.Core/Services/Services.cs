@@ -112,7 +112,7 @@ public interface IUpdates
 {
     Task<string?> FindAsync();
 
-    Task<bool> InstallAsync(IProgress<double> progress);
+    Task<bool> InstallAsync(IProgress<double> progress, CancellationToken refusal);
 }
 
 public interface IHardware

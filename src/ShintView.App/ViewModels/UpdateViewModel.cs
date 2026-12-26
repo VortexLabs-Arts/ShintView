@@ -8,6 +8,7 @@ public sealed partial class UpdateViewModel : PageViewModel
 {
     private readonly Preferences _preferences;
     private readonly IUpdates _updates;
+    private CancellationTokenSource? _installation;
 
     public UpdateViewModel(Preferences preferences, IUpdates updates)
     {
@@ -17,6 +18,11 @@ public sealed partial class UpdateViewModel : PageViewModel
         {
             if (change.PropertyName == nameof(Preferences.LooksForUpdates))
             {
+                if (!preferences.LooksForUpdates)
+                {
+                    _installation?.Cancel();
+                }
+
                 await LookAsync();
             }
         };
@@ -47,9 +53,15 @@ public sealed partial class UpdateViewModel : PageViewModel
 
     public async Task LookAsync()
     {
+        if (IsInstalling)
+        {
+            return;
+        }
+
+        var found = _preferences.LooksForUpdates ? await _updates.FindAsync() : null;
         if (!IsInstalling)
         {
-            var version = _preferences.LooksForUpdates ? await _updates.FindAsync() : null;
+            var version = _preferences.LooksForUpdates ? found : null;
             HasFailed &= version == Version;
             Version = version;
         }
@@ -58,10 +70,20 @@ public sealed partial class UpdateViewModel : PageViewModel
     [RelayCommand]
     private async Task InstallAsync()
     {
+        if (!_preferences.LooksForUpdates)
+        {
+            return;
+        }
+
+        using var installation = new CancellationTokenSource();
+        _installation = installation;
         HasFailed = false;
         IsInstalling = true;
         Progress = 0;
-        HasFailed = !await _updates.InstallAsync(new Progress<double>(percent => Progress = percent));
+        var isInstalled = await _updates.InstallAsync(new Progress<double>(percent => Progress = percent), installation.Token);
+        _installation = null;
         IsInstalling = false;
+        HasFailed = !isInstalled && _preferences.LooksForUpdates;
+        Version = _preferences.LooksForUpdates ? Version : null;
     }
 }
