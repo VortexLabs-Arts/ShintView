@@ -9,7 +9,7 @@ namespace ShintView.App;
 
 internal static class Program
 {
-    private const long MostBytesOfDrawingsKept = 16 << 20;
+    private const long MostBytesOfDrawingsKept = 8 << 20;
 
     [STAThread]
     private static void Main(string[] arguments)
