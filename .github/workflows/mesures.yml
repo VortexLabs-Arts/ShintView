@@ -19,6 +19,7 @@ jobs:
         part:
           - { id: widget, name: Widget pendant 30 minutes, filter: "DisplayName~ready-made" }
           - { id: atelier, name: "Widget de l'atelier pendant 30 minutes", filter: "DisplayName~created widget" }
+          - { id: atelier-pire-cas, name: "Widget de l'atelier pendant 30 minutes, pire cas", filter: "DisplayName~created widget", cleaning: "4000000" }
           - { id: ouverture, name: "Ouverture, un million de fichiers", filter: "FullyQualifiedName~TheWindowOpens|FullyQualifiedName~AMillionFilesAreRead" }
     runs-on: windows-latest
     timeout-minutes: 75
@@ -42,6 +43,8 @@ jobs:
       - run: tools/test-windows.ps1 "${{ matrix.part.filter }}" -LongestTest 45m
         env:
           SHINTVIEW_MINUTES: 30
+          # Taille en hexadécimal : 64 Mo créés avant un nettoyage, comme sur un processeur à grand cache.
+          DOTNET_GCgen0size: ${{ matrix.part.cleaning }}
           SHINTVIEW_CAPTURES: ${{ github.workspace }}/captures
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()

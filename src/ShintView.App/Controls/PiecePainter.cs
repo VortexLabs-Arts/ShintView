@@ -14,7 +14,15 @@ internal sealed class PiecePainter(Control owner)
 
     private readonly Dictionary<byte[], Bitmap?> _pictures = [];
 
+    private Dictionary<(string Text, double Size, Typeface Face, Color? Ink), FormattedText> _lastTexts = [];
+    private Dictionary<(string Text, double Size, Typeface Face, Color? Ink), FormattedText> _texts = [];
     private WidgetStyle _style = WidgetStyle.Default;
+
+    public void Start()
+    {
+        (_lastTexts, _texts) = (_texts, _lastTexts);
+        _texts.Clear();
+    }
 
     public void Draw(DrawingContext context, WidgetStyle style, WidgetPiece piece, Mark mark)
     {
@@ -27,7 +35,7 @@ internal sealed class PiecePainter(Control owner)
                 break;
             case LettersMark letters:
                 var ink = Brush(piece, letters.Tone, letters.Level);
-                var text = PieceLayout.Format(letters.Text, letters.Size, letters.Face, ink);
+                var text = TextOf(letters, ink);
                 if (letters.Tone != Tone.OnDrawing && Around(ink) is { } outline && text.BuildGeometry(area.TopLeft) is { } shape)
                 {
                     context.DrawGeometry(null, new Pen(outline, 2 * Halo.Width, lineJoin: PenLineJoin.Round), shape);
@@ -80,6 +88,18 @@ internal sealed class PiecePainter(Control owner)
                 DrawPicture(context, picture, Fill(piece, AlertLevel.Calm));
                 break;
         }
+    }
+
+    private FormattedText TextOf(LettersMark letters, IBrush? ink)
+    {
+        var key = (letters.Text, letters.Size, letters.Face, (ink as ISolidColorBrush)?.Color);
+        if (!_texts.TryGetValue(key, out var text))
+        {
+            text = _lastTexts.GetValueOrDefault(key) ?? PieceLayout.Format(letters.Text, letters.Size, letters.Face, ink);
+            _texts[key] = text;
+        }
+
+        return text;
     }
 
     private void DrawSketch(DrawingContext context, LettersMark letters, IBrush? ink)

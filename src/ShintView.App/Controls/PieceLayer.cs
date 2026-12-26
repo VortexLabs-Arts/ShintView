@@ -52,6 +52,7 @@ public sealed class PieceLayer : Control
             return;
         }
 
+        _painter.Start();
         foreach (var piece in design.Pieces)
         {
             foreach (var mark in PieceLayout.Of(piece, reading))

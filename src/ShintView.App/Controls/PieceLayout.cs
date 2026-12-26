@@ -16,8 +16,11 @@ public sealed class PieceLayout
     private const double Sample = 100;
     private const double Space = 6;
     private const string Nothing = "–";
+    private const int MostTextsMeasured = 1000;
 
     private static readonly ConcurrentDictionary<(string Font, bool IsBold), Typeface> Faces = [];
+    private static readonly ConcurrentDictionary<(string Text, Typeface Face), Size> Measured = [];
+    private static readonly FontFeatureCollection AlignedDigits = [FontFeature.Parse("tnum")];
 
     private readonly WidgetPiece _piece;
     private readonly PieceReading _reading;
@@ -62,7 +65,7 @@ public sealed class PieceLayout
     public static FormattedText Format(string text, double size, Typeface face, IBrush? brush)
     {
         var letters = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, size, brush);
-        letters.SetFontFeatures([FontFeature.Parse("tnum")]);
+        letters.SetFontFeatures(AlignedDigits);
         return letters;
     }
 
@@ -613,9 +616,25 @@ public sealed class PieceLayout
         weight: key.IsBold ? FontWeight.SemiBold : FontWeight.Normal));
 
     private static double WidthOf(string text, Typeface face) =>
-        text.Length == 0 ? 0 : Format(text, Sample, face, null).WidthIncludingTrailingWhitespace / Sample;
+        text.Length == 0 ? 0 : SizeOf(text, face).Width;
 
-    private static double LineHeightOf(Typeface face) => Format("0", Sample, face, null).Height / Sample;
+    private static double LineHeightOf(Typeface face) => SizeOf("0", face).Height;
+
+    private static Size SizeOf(string text, Typeface face)
+    {
+        if (Measured.TryGetValue((text, face), out var known))
+        {
+            return known;
+        }
+
+        if (Measured.Count >= MostTextsMeasured)
+        {
+            Measured.Clear();
+        }
+
+        var letters = Format(text, Sample, face, null);
+        return Measured[(text, face)] = new Size(letters.WidthIncludingTrailingWhitespace, letters.Height) / Sample;
+    }
 
     private static (Rect Top, Rect Bottom) Cut(Rect box, double height, double gap) =>
         (box.WithHeight(height), new Rect(box.X, box.Y + height + gap, box.Width, box.Height - height - gap));

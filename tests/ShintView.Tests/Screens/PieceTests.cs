@@ -271,6 +271,32 @@ public sealed class PieceTests : IDisposable
         }
     }
 
+    [AvaloniaFact]
+    public void TheWidgetStaysLightForTheMemoryEverySecond()
+    {
+        const int seconds = 40;
+        const int mostKilobytes = 500;
+        var design = new WidgetDesign();
+        foreach (var look in Enum.GetValues<PieceLook>())
+        {
+            var value = Enum.GetValues<PieceValue>().First(value => Catalogue.LooksOf(value).Contains(look));
+            design = design.Add(Catalogue.Create(value, look)) ?? design;
+        }
+
+        PieceReading[] readings = [ReadingOf(50, forced: null), ReadingOf(100, forced: null)];
+        Draw(design.Pieces, readings[0], ThemeVariant.Light);
+        Draw(design.Pieces, readings[1], ThemeVariant.Light);
+        using var bitmap = new RenderTargetBitmap(new PixelSize(800, 800));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var second = 0; second < seconds; second++)
+        {
+            Layer.Reading = readings[second % 2];
+            bitmap.Render(Layer);
+        }
+
+        Assert.InRange((GC.GetAllocatedBytesForCurrentThread() - before) / seconds / 1024, 1, mostKilobytes);
+    }
+
     public void Dispose() => _window.Close();
 
     private static WidgetStyle RandomWidget(Random random)
