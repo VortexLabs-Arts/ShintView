@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ShintView.Core.Assistant;
 using ShintView.Core.Measures;
 
 namespace ShintView.Windows.Programs;
@@ -96,9 +97,9 @@ public sealed class ProgramReader
     }
 
     private static bool IsHelper(ProcessIdentity child, ProcessIdentity parent) =>
-        child is { Path: { } childPath, Lock: ProgramLock.None, Company.Length: > 0 }
+        child is { Path: { } childPath, Lock: ProgramLock.None }
         && parent is { Path: { } parentPath, Lock: ProgramLock.None }
-        && child.Company == parent.Company
+        && (child.Company is { Length: > 0 } company ? company == parent.Company : AiPrograms.Includes(parentPath))
         && childPath.StartsWith(Path.GetDirectoryName(parentPath)! + '\\', StringComparison.OrdinalIgnoreCase)
         && !childPath.Contains(@"\steamapps\", StringComparison.OrdinalIgnoreCase);
 

@@ -152,9 +152,9 @@ public sealed partial class RunningApp : IDisposable
         Thread.Sleep(300);
     }
 
-    public void Quit()
+    public void Quit(string label = "Quit ShintView")
     {
-        ChooseInTray("Quit ShintView");
+        ChooseInTray(label);
         Assert.True(Process.WaitForExit(10_000));
         Assert.Equal(0, Process.ExitCode);
     }

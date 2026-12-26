@@ -77,6 +77,8 @@ public sealed class RealAssistantTests(ITestOutputHelper output)
             RunningApp.WaitFor("the end of the answer", () => app.Shows("L'IA cherche la réponse…") ? null : "done", seconds: 240);
             output.WriteLine($"{watch.Elapsed.TotalSeconds:0.0} s: {asked}");
             RunningApp.Capture($"reponse {++question}");
+            Assert.Equal(question == 1, app.Shows("L'IA que vous utilisez"));
+            Assert.False(question == 3 && app.Shows("Annuler"));
             if (app.Shows("Annuler"))
             {
                 app.Click("Annuler", ControlType.Button);
@@ -92,7 +94,7 @@ public sealed class RealAssistantTests(ITestOutputHelper output)
         app.Click("Couper l'IA");
         await RunningApp.WaitForAsync("the memory given back", async () =>
             (await ai.FindAsync(null, cancellation)).Models.All(found => !found.IsLoaded));
-        app.Quit();
+        app.Quit("Quitter ShintView");
         Assert.False(File.Exists(Path.Combine(Places.Settings, "accepted-actions.json")));
     }
 

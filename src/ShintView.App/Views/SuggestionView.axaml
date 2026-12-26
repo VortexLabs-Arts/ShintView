@@ -65,6 +65,7 @@
       <Button Classes.primary="{Binding $parent[UserControl;1].((vm:AiChoiceViewModel)DataContext).NeedsSuggestion}"
               Command="{Binding InstallCommand}"
               Content="{Binding InstallText}"
+              IsEnabled="{Binding !$parent[UserControl;1].((vm:AiChoiceViewModel)DataContext).IsSearching}"
               IsVisible="{Binding CanInstall}" />
       <Button Classes="link" Command="{Binding LearnMoreCommand}">
         <StackPanel Orientation="Horizontal" Spacing="8">
