@@ -9,7 +9,7 @@ public sealed class Localizer : INotifyPropertyChanged
     public const string English = "en";
     public const string French = "fr";
 
-    private static readonly PropertyChangedEventArgs EverythingChanged = new(null);
+    private static readonly PropertyChangedEventArgs TextsChanged = new("Item");
 
     private Dictionary<string, string> _texts;
 
@@ -50,7 +50,7 @@ public sealed class Localizer : INotifyPropertyChanged
         Language = supported;
         _texts = Load(supported);
         Culture = CultureOf(supported);
-        PropertyChanged?.Invoke(this, EverythingChanged);
+        PropertyChanged?.Invoke(this, TextsChanged);
     }
 
     public static Dictionary<string, string> Load(string language)
