@@ -38,11 +38,11 @@ Référence : [cahier des charges, partie 12](CAHIER_DES_CHARGES.md). Une tâche
 | Aperçu comparé au bureau, 8 modèles et tous les styles | 0,000 % de points différents à 100, 125, 150 et 175 % |
 | Même comparaison à 200 % | 0,000 %, mais simulée : l'écran de cette machine s'arrête à 175 % |
 | Vitesse reçue pendant un téléchargement | 1,85 Mo/s dans ShintView, 1,86 Mo/s dans Windows |
-| Widget créé dans l'atelier avec presque tous les styles, 30 minutes | 0,40 % du processeur en moyenne ; 69 Mo en moyenne, 74 Mo au plus, sans montée |
-| Même widget, pire cas forcé (.NET nettoie rarement, comme sur un processeur à grand cache) | 0,82 % du processeur en moyenne ; 69 Mo en moyenne, 74 Mo au plus, sans montée |
-| Page Programmes ouverte, bêta 1 et bêta 2 tour à tour sur la même machine | 1,65 % et 1,46 % du processeur |
+| Widget créé dans l'atelier avec presque tous les styles, 30 minutes | 0,67 % du processeur en moyenne ; 70 Mo en moyenne, 74 Mo au plus, sans montée |
+| Même widget, pire cas forcé (.NET nettoie rarement, comme sur un processeur à grand cache) | 0,26 % du processeur en moyenne ; 70 Mo en moyenne, 76 Mo au plus, sans montée |
+| Page Programmes ouverte, bêta 1 et bêta 2 tour à tour sur la même machine | 1,76 % et 1,91 % du processeur |
 | Dessin du même widget, 5 heures simulées hors de Windows | Aucune fuite : 2,2 Mo gardés après 30 minutes comme après 5 heures |
-| Ouverture, bêta 1 et bêta 2 tour à tour sur la même machine | 1,26 s et 1,30 s ; 1,64 s et 1,69 s sur une machine plus lente |
+| Ouverture, bêta 1 et bêta 2 tour à tour sur la même machine | 1,26 s et 1,30 s ; 1,71 s et 1,76 s sur une machine plus lente |
 
 Mémoire du widget créé : les deux premières mesures donnaient 118 Mo, puis 236 Mo, au-dessus de la limite. Trois corrections, chacune mesurée :
 
