@@ -48,7 +48,9 @@ public sealed class HardwareTests(ITestOutputHelper output)
     {
         var part = await ReadAsync<GraphicsPart>(PartKind.Graphics);
         var windows = PowerShell.Ask("Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, AdapterRAM");
-        output.WriteLine($"Windows: {string.Join(", ", windows.Select(card => card.GetRawText()))}");
+        output.WriteLine($"{part.Cards.Count} cards here, {windows.Length} in Windows: {string.Join(", ", windows.Select(card => card.GetRawText()))}");
+        Assert.Equal(
+            windows.Any(card => !card.GetProperty("Name").GetString()!.StartsWith("Microsoft ", StringComparison.Ordinal)), part.Cards.Count > 0);
         Assert.All(part.Cards, card =>
         {
             Assert.Contains(card.Name, windows.Select(one => MakerText.CleanModel(one.GetProperty("Name").GetString())));
@@ -77,10 +79,9 @@ public sealed class HardwareTests(ITestOutputHelper output)
         var before = Assert.Single((await ReadAsync<ScreensPart>(PartKind.Screens)).Screens);
         Assert.Equal((WindowsDesk.ScreenSize().Width, WindowsDesk.ScreenSize().Height), (before.Width!.Value, before.Height!.Value));
         Assert.InRange(before.Hertz!.Value, 1, 500);
-        using var zoom = new WindowsZoom(150);
-        var larger = Assert.Single((await ReadAsync<ScreensPart>(PartKind.Screens)).Screens);
+        using var zoom = new WindowsZoom();
         WindowsZoom.Change(150);
-        Assert.Equal(larger, Assert.Single((await ReadAsync<ScreensPart>(PartKind.Screens)).Screens));
+        Assert.Equal(before, Assert.Single((await ReadAsync<ScreensPart>(PartKind.Screens)).Screens));
     }
 
     [Fact]

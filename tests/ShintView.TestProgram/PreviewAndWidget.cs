@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -11,12 +12,14 @@ using ShintView.Core.Widgets;
 
 namespace ShintView.TestProgram;
 
-internal static class PreviewAndWidget
+internal static partial class PreviewAndWidget
 {
-    private const int Gap = 40;
+    private const int Gap = 8;
+    private const int UsualDpi = 96;
+    private const uint ZoomChanged = 0x02E0;
 
-    public static void Run(string model, bool isDark) => AppBuilder
-        .Configure(() => new App.App { Start = _ => Show(StyleOf(model), isDark) })
+    public static void Run(string model, bool isDark, int percent) => AppBuilder
+        .Configure(() => new App.App { Start = _ => Show(StyleOf(model), isDark, percent) })
         .UseWin32()
         .UseSkia()
         .UseHarfBuzz()
@@ -24,13 +27,14 @@ internal static class PreviewAndWidget
 
     private static WidgetStyle StyleOf(string model)
     {
-        if (model != "every look")
+        if (model is not ("first looks" or "last looks"))
         {
             return WidgetTemplates.All().Single(template => template.Name.Value == model).Style;
         }
 
         var design = new WidgetDesign();
-        foreach (var look in Enum.GetValues<PieceLook>())
+        var looks = Enum.GetValues<PieceLook>();
+        foreach (var look in model == "first looks" ? looks.Take(looks.Length / 2) : looks.Skip(looks.Length / 2))
         {
             var value = Enum.GetValues<PieceValue>().First(value => Catalogue.LooksOf(value).Contains(look));
             design = design.Add(Catalogue.Create(value, look)) ?? design;
@@ -39,7 +43,7 @@ internal static class PreviewAndWidget
         return WidgetTemplates.Blank with { Design = design, Pattern = WidgetPattern.Dots, Opacity = 0.7, Rounding = 16 };
     }
 
-    private static OpenUntilStopped Show(WidgetStyle style, bool isDark)
+    private static OpenUntilStopped Show(WidgetStyle style, bool isDark, int percent)
     {
         Avalonia.Application.Current!.RequestedThemeVariant = isDark ? ThemeVariant.Dark : ThemeVariant.Light;
         var preview = new WidgetView { DataContext = Example(style) };
@@ -56,10 +60,32 @@ internal static class PreviewAndWidget
         var widget = new WidgetWindow { DataContext = Example(style) };
         desk.Show();
         widget.Show();
+        ChangeZoom(desk, percent);
+        ChangeZoom(widget, percent);
         DispatcherTimer.RunOnce(() => widget.Position = desk.PointToScreen(new Avalonia.Point((2 * Gap) + preview.Bounds.Width, Gap)), TimeSpan.FromSeconds(1));
         DispatcherTimer.RunOnce(() => desk.Title = $"Ready {Describe(desk.PointToScreen(new Avalonia.Point(Gap, Gap)))} {Describe(widget.Position)} {preview.Bounds.Width} {preview.Bounds.Height} {desk.RenderScaling}", TimeSpan.FromSeconds(2));
         return new OpenUntilStopped();
     }
+
+    private static unsafe void ChangeZoom(Window window, int percent)
+    {
+        var scale = percent / 100.0;
+        if (window.RenderScaling == scale)
+        {
+            return;
+        }
+
+        var size = window.WindowState == WindowState.FullScreen
+            ? PixelSize.FromSize(window.ClientSize, window.RenderScaling)
+            : PixelSize.FromSize(window.ClientSize, scale);
+        var place = window.Position;
+        var area = stackalloc int[] { place.X, place.Y, place.X + size.Width, place.Y + size.Height };
+        var dpi = (int)(UsualDpi * scale);
+        SendMessage(window.TryGetPlatformHandle()!.Handle, ZoomChanged, dpi | (dpi << 16), (nint)area);
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static partial nint SendMessage(nint window, uint message, nint first, nint second);
 
     private static string Describe(PixelPoint point) => $"{point.X} {point.Y}";
 

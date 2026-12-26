@@ -72,8 +72,6 @@ public static partial class WindowsDesk
 
     public static Size ScreenSize() => new(GetSystemMetrics(0), GetSystemMetrics(1));
 
-    public static Size[] ScreenSizes() => [.. ScreenModes().Select(SizeOf).Distinct().OrderBy(size => size.Width * size.Height)];
-
     public static void ChangeScreen(int width, int height)
     {
         var mode = ScreenModes().Last(mode => SizeOf(mode) == new Size(width, height));

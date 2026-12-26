@@ -19,6 +19,8 @@ public sealed class ComponentsTests(ITestOutputHelper output)
         output.WriteLine(sheet);
         Assert.Contains("Windows Server", sheet, StringComparison.Ordinal);
         Assert.True(sheet.Split('\n').Length > 20);
+        Assert.All((string[])["Processor", "Motherboard", "Memory (RAM)", "Disks", "Screen", "Battery", "Windows"], part => Assert.Contains(
+            sheet.Split('\n'), line => line.StartsWith($"{part}: ", StringComparison.Ordinal) && !line.Contains("Not available", StringComparison.Ordinal)));
 
         var secrets = Secrets();
         Assert.InRange(secrets.Count, 8, 200);

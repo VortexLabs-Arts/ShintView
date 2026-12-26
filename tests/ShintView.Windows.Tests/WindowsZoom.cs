@@ -11,26 +11,7 @@ public sealed partial class WindowsZoom : IDisposable
     private const int SetZoom = -4;
     private static readonly int[] Steps = [100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500];
 
-    private readonly int _before;
-    private readonly System.Drawing.Size _screen = WindowsDesk.ScreenSize();
-
-    public WindowsZoom(int largest)
-    {
-        var sizes = WindowsDesk.ScreenSizes();
-        foreach (var size in sizes.Where(size => size.Width > _screen.Width && size.Height > _screen.Height))
-        {
-            if (Largest >= largest)
-            {
-                break;
-            }
-
-            WindowsDesk.ChangeScreen(size.Width, size.Height);
-            WindowsDesk.Until(() => Largest >= largest, seconds: 2);
-        }
-
-        Assert.True(Largest >= largest, $"Windows offers {Largest} % at most, with these screens: {string.Join(", ", sizes)}");
-        _before = Current;
-    }
+    private readonly int _before = Current;
 
     public static int Current
     {
@@ -60,14 +41,7 @@ public sealed partial class WindowsZoom : IDisposable
 
     public static void SeeRealPixels() => Assert.NotEqual(0, SetThreadDpiAwarenessContext(-4));
 
-    public void Dispose()
-    {
-        Change(_before);
-        if (WindowsDesk.ScreenSize() != _screen)
-        {
-            WindowsDesk.ChangeScreen(_screen.Width, _screen.Height);
-        }
-    }
+    public void Dispose() => Change(_before);
 
     private static Known Read()
     {

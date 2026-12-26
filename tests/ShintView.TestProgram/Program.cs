@@ -40,7 +40,7 @@ internal static class Program
                 Update(arguments[1], arguments[2], arguments[3]).Wait();
                 break;
             case "preview":
-                PreviewAndWidget.Run(arguments[1], arguments.Contains("dark"));
+                PreviewAndWidget.Run(arguments[1], arguments.Contains("dark"), int.Parse(arguments[3], null));
                 break;
             case "stubborn":
                 var stubborn = new Form { Text = "ShintView stubborn test" };

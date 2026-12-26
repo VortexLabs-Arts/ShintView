@@ -8,9 +8,9 @@ namespace ShintView.Windows.Tests;
 
 public sealed class CreatedWidgetTests(ITestOutputHelper output)
 {
-    private static readonly int[] Zooms = [100, 125, 150, 200];
+    private static readonly int[] Zooms = [100, 125, 150, 175];
     private static readonly string[] Models =
-        ["Minimal", "Numbers only", "Gaming", "Work", "Charts", "Rings", "See everything", "Disk", "every look"];
+        ["Minimal", "Numbers only", "Gaming", "Work", "Charts", "Rings", "See everything", "Disk", "first looks", "last looks"];
 
     [Fact]
     public void AWidgetMadeInTheWorkshopSurvivesACrashAndReachesTheDesktop()
@@ -48,7 +48,7 @@ public sealed class CreatedWidgetTests(ITestOutputHelper output)
         again.Window.Close();
         Thread.Sleep(1000);
 
-        using var zoom = new WindowsZoom(Zooms[^1]);
+        using var zoom = new WindowsZoom();
         foreach (var percent in Zooms)
         {
             WindowsZoom.Change(percent);
@@ -68,16 +68,23 @@ public sealed class CreatedWidgetTests(ITestOutputHelper output)
     [InlineData(100)]
     [InlineData(125)]
     [InlineData(150)]
+    [InlineData(175)]
     [InlineData(200)]
     public void TheDesktopWidgetIsIdenticalToItsPreview(int percent)
     {
         WindowsZoom.SeeRealPixels();
-        using var zoom = new WindowsZoom(percent);
-        WindowsZoom.Change(percent);
+        using var zoom = new WindowsZoom();
+        var isOffered = percent <= WindowsZoom.Largest;
+        if (!isOffered)
+        {
+            output.WriteLine($"This screen stops at {WindowsZoom.Largest} %: the two windows receive the message that Windows sends for {percent} %.");
+        }
+
+        WindowsZoom.Change(isOffered ? percent : 100);
         var problems = new List<string>();
         foreach (var model in Models)
         {
-            using var program = new TestProgram("preview", model, percent is 100 or 150 ? "light" : "dark");
+            using var program = new TestProgram("preview", model, percent is 100 or 150 or 200 ? "light" : "dark", $"{percent}");
             program.WaitForWindow();
             string[] words = [];
             Assert.True(Until(() => (words = TitleOf(program).Split(' ')) is ["Ready", ..]));
