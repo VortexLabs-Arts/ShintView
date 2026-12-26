@@ -72,13 +72,41 @@ public static partial class WindowsDesk
 
     public static Size ScreenSize() => new(GetSystemMetrics(0), GetSystemMetrics(1));
 
+    public static Size[] ScreenSizes() => [.. ScreenModes().Select(SizeOf).Distinct().OrderBy(size => size.Width * size.Height)];
+
     public static void ChangeScreen(int width, int height)
     {
-        var start = new ProcessStartInfo("powershell", $"-NoProfile -Command Set-DisplayResolution -Width {width} -Height {height} -Force");
-        using var change = Process.Start(start)!;
-        change.WaitForExit();
+        var mode = ScreenModes().Last(mode => SizeOf(mode) == new Size(width, height));
+        Assert.Equal(0, ChangeDisplaySettings(mode, 0));
         Assert.True(Until(() => ScreenSize() == new Size(width, height)), $"the screen stays at {ScreenSize()}");
     }
+
+    private static List<byte[]> ScreenModes()
+    {
+        const int Length = 220;
+        const int LengthPlace = 68;
+        var modes = new List<byte[]>();
+        while (true)
+        {
+            var mode = new byte[Length];
+            BitConverter.TryWriteBytes(mode.AsSpan(LengthPlace), (ushort)Length);
+            if (!EnumDisplaySettings(null, modes.Count, mode))
+            {
+                return modes;
+            }
+
+            modes.Add(mode);
+        }
+    }
+
+    private static Size SizeOf(byte[] mode) => new(BitConverter.ToInt32(mode, 172), BitConverter.ToInt32(mode, 176));
+
+    [LibraryImport("user32.dll", EntryPoint = "EnumDisplaySettingsW", StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool EnumDisplaySettings(string? screen, int index, [In, Out] byte[] mode);
+
+    [LibraryImport("user32.dll", EntryPoint = "ChangeDisplaySettingsW")]
+    private static partial int ChangeDisplaySettings([In] byte[] mode, uint options);
 
     [LibraryImport("user32.dll", EntryPoint = "FindWindowW", StringMarshalling = StringMarshalling.Utf16)]
     public static partial nint FindWindow(string? kind, string? title);

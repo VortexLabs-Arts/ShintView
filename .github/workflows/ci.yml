@@ -88,7 +88,7 @@ jobs:
           "SHINTVIEW_NEXT=${{ github.workspace }}/artifacts/next" >> $env:GITHUB_ENV
       - name: Écran de taille courante
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
-      - run: dotnet test tests/ShintView.Windows.Tests --no-build --filter "${{ matrix.part.filter }}" --logger "console;verbosity=detailed" --blame-hang-timeout 20m
+      - run: tools/test-windows.ps1 "${{ matrix.part.filter }}"
         env:
           SHINTVIEW_CAPTURES: ${{ github.workspace }}/captures
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

@@ -33,7 +33,7 @@ jobs:
           tools/build.ps1
           "SHINTVIEW_APP=${{ github.workspace }}/artifacts/ShintView/ShintView.exe" >> $env:GITHUB_ENV
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
-      - run: dotnet test tests/ShintView.Windows.Tests --no-build --filter "${{ matrix.part.filter }}" --logger "console;verbosity=detailed"
+      - run: tools/test-windows.ps1 "${{ matrix.part.filter }}" -LongestTest 45m
         env:
           SHINTVIEW_MINUTES: 30
           SHINTVIEW_CAPTURES: ${{ github.workspace }}/captures

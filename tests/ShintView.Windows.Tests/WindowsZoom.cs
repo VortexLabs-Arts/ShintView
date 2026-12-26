@@ -16,12 +16,19 @@ public sealed partial class WindowsZoom : IDisposable
 
     public WindowsZoom(int largest)
     {
-        if (Largest < largest)
+        var sizes = WindowsDesk.ScreenSizes();
+        foreach (var size in sizes.Where(size => size.Width > _screen.Width && size.Height > _screen.Height))
         {
-            WindowsDesk.ChangeScreen(3840, 2160);
+            if (Largest >= largest)
+            {
+                break;
+            }
+
+            WindowsDesk.ChangeScreen(size.Width, size.Height);
+            WindowsDesk.Until(() => Largest >= largest, seconds: 2);
         }
 
-        Assert.True(Largest >= largest, $"Windows offers {Largest} % at most");
+        Assert.True(Largest >= largest, $"Windows offers {Largest} % at most, with these screens: {string.Join(", ", sizes)}");
         _before = Current;
     }
 

@@ -17,6 +17,7 @@ tools/generate-ntfs-sample.sh           # petit disque NTFS des tests
 python3 tools/build-demo.py <dossier>   # démo navigateur prête à héberger
 tools/build.ps1                         # Windows : application finale
 tools/pack.ps1                          # Windows : installateur, SHA-256, shint.json
+tools/test-windows.ps1 <filtre>         # Windows : tests, échoue si un résultat manque
 ```
 
 ## Organisation
