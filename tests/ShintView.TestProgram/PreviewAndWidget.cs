@@ -14,6 +14,8 @@ namespace ShintView.TestProgram;
 
 internal static partial class PreviewAndWidget
 {
+    private const string Looks = "looks ";
+    private const int LooksTogether = 9;
     private const int Gap = 8;
     private const int UsualDpi = 96;
     private const uint ZoomChanged = 0x02E0;
@@ -27,17 +29,17 @@ internal static partial class PreviewAndWidget
 
     private static WidgetStyle StyleOf(string model)
     {
-        if (model is not ("first looks" or "last looks"))
+        if (!model.StartsWith(Looks, StringComparison.Ordinal))
         {
             return WidgetTemplates.All().Single(template => template.Name.Value == model).Style;
         }
 
         var design = new WidgetDesign();
-        var looks = Enum.GetValues<PieceLook>();
-        foreach (var look in model == "first looks" ? looks.Take(looks.Length / 2) : looks.Skip(looks.Length / 2))
+        var part = int.Parse(model[Looks.Length..], null) - 1;
+        foreach (var look in Enum.GetValues<PieceLook>().Chunk(LooksTogether).ElementAt(part))
         {
             var value = Enum.GetValues<PieceValue>().First(value => Catalogue.LooksOf(value).Contains(look));
-            design = design.Add(Catalogue.Create(value, look)) ?? design;
+            design = design.Add(Catalogue.Create(value, look)) ?? throw new InvalidOperationException($"No room for {look}.");
         }
 
         return WidgetTemplates.Blank with { Design = design, Pattern = WidgetPattern.Dots, Opacity = 0.7, Rounding = 16 };

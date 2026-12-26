@@ -297,12 +297,12 @@ Demandes validées par le propriétaire. Toutes les règles de la bêta 1 resten
 - Écran « Composants » : processeur, carte mère, RAM, carte graphique, disques, écran, batterie, Windows.
 - Une phrase simple par composant, puis les détails techniques derrière un bouton.
 - Carte graphique : DXGI, jamais AdapterRAM de WMI. Carte intégrée et carte dédiée distinguées.
-- RAM : quantité, type, vitesse réelle, barrettes, emplacements libres.
+- RAM : quantité, type, vitesse réelle, barrettes, emplacements libres. La mémoire soudée d'un portable n'est pas comptée comme des barrettes.
 - Écran : définition réelle et fréquence, sans l'effet du zoom Windows.
 - Batterie : usure seulement si Windows donne la capacité actuelle et celle d'origine.
 - Santé des disques seulement si Windows la donne sans droits administrateur.
 - Information absente ou nom vide du fabricant (« To be filled by O.E.M. », « Default string ») : « Non disponible », jamais une valeur inventée.
-- Lecture en arrière-plan ; une information qui échoue ne bloque ni la fenêtre ni les autres.
+- Relues à chaque ouverture de l'écran. Lecture en arrière-plan ; une information qui échoue ne bloque ni la fenêtre ni les autres.
 - « Copier ma fiche », sans numéro de série, nom d'utilisateur ni adresse réseau.
 - Tests avec des exemples variés, présentés comme des exemples et pas comme de vrais PC.
 

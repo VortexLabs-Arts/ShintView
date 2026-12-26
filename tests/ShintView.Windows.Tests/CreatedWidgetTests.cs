@@ -8,9 +8,10 @@ namespace ShintView.Windows.Tests;
 
 public sealed class CreatedWidgetTests(ITestOutputHelper output)
 {
+    private const int OutlineOnBothSides = 2;
     private static readonly int[] Zooms = [100, 125, 150, 175];
     private static readonly string[] Models =
-        ["Minimal", "Numbers only", "Gaming", "Work", "Charts", "Rings", "See everything", "Disk", "first looks", "last looks"];
+        ["Minimal", "Numbers only", "Gaming", "Work", "Charts", "Rings", "See everything", "Disk", "looks 1", "looks 2", "looks 3"];
 
     [Fact]
     public void AWidgetMadeInTheWorkshopSurvivesACrashAndReachesTheDesktop()
@@ -52,7 +53,7 @@ public sealed class CreatedWidgetTests(ITestOutputHelper output)
         foreach (var percent in Zooms)
         {
             WindowsZoom.Change(percent);
-            var expected = new SizeF((float)made.Width * percent / 100, (float)made.Height * percent / 100);
+            var expected = new SizeF((float)(made.Width + OutlineOnBothSides) * percent / 100, (float)(made.Height + OutlineOnBothSides) * percent / 100);
             Assert.True(
                 Until(() => Math.Abs(AreaOf(widget).Width - expected.Width) <= 1 && Math.Abs(AreaOf(widget).Height - expected.Height) <= 1),
                 $"{percent} %: {AreaOf(widget)}, expected {expected}");
@@ -91,6 +92,8 @@ public sealed class CreatedWidgetTests(ITestOutputHelper output)
             var numbers = words[1..].Select(word => double.Parse(word, null)).ToArray();
             Assert.Equal(percent / 100.0, numbers[6]);
             var size = new Size((int)(numbers[4] * numbers[6]), (int)(numbers[5] * numbers[6]));
+            Assert.True(numbers[2] >= numbers[0] + size.Width && numbers[2] + size.Width <= ScreenSize().Width, $"{model} does not fit on the screen");
+            Assert.True(numbers[3] + size.Height <= ScreenSize().Height, $"{model} does not fit on the screen");
             using var preview = FlaUI.Core.Capturing.Capture.Rectangle(new Rectangle((int)numbers[0], (int)numbers[1], size.Width, size.Height));
             using var widget = FlaUI.Core.Capturing.Capture.Rectangle(new Rectangle((int)numbers[2], (int)numbers[3], size.Width, size.Height));
             RunningApp.Capture($"4 apercu a gauche, bureau a droite, {model} a {percent} %");
