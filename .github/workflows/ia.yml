@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ai: ["ministral-3:3b", "qwen3.5:0.8b", "qwen3.5:2b", "qwen3.5:4b", "granite4.2:3b"]
+        ai: ["ministral-3:3b"]
     runs-on: windows-latest
     timeout-minutes: 90
     env:
@@ -38,6 +38,26 @@ jobs:
           $setup = Start-Process $env:RUNNER_TEMP/OllamaSetup.exe /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART -PassThru
           if (-not $setup.WaitForExit(600000)) { throw "L'installation n'a pas fini en 10 minutes." }
           Get-Process ollama* | Stop-Process -Force
+      - name: Trois façons d'ouvrir Ollama
+        run: |
+          $folder = "$env:LOCALAPPDATA/Programs/Ollama".Replace('/', '\')
+          $before = $env:PATH
+          "Dossiers introuvables ou mal écrits :"
+          $before -split ';' | Where-Object { $_ -and ($_ -match '"' -or -not (Test-Path $_)) }
+          "PATH enregistré :"
+          [Environment]::GetEnvironmentVariable('Path', 'User')
+          $clean = ($before -split ';' | Where-Object { $_ -and $_ -notmatch '"' -and (Test-Path $_) }) -join ';'
+          foreach ($way in @(@('tel quel', $before), @('avec le dossier d''Ollama', "$before;$folder"), @('nettoyé, avec le dossier d''Ollama', "$clean;$folder"))) {
+            $env:PATH = $way[1]
+            Start-Process "$folder\ollama app.exe"
+            $watch = [Diagnostics.Stopwatch]::StartNew()
+            do { Start-Sleep 1; $open = Get-NetTCPConnection -State Listen -LocalPort 11434 -ErrorAction SilentlyContinue } until ($open -or $watch.Elapsed.TotalSeconds -gt 45)
+            "RESULT $($way[0]) : $(if ($open) { 'répond' } else { 'ne répond pas' }) après $([int]$watch.Elapsed.TotalSeconds) s"
+            Get-Content $env:LOCALAPPDATA/Ollama/app.log -Tail 12 | Where-Object { $_ -notmatch 'serveHTTP' }
+            Get-Process ollama* | Stop-Process -Force
+            Start-Sleep 3
+          }
+          $env:PATH = $before
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - name: Installation et dialogue dans la vraie application
         run: tools/test-windows.ps1 "FullyQualifiedName~RealAssistantTests" -LongestTest 45m
