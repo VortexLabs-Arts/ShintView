@@ -7,7 +7,8 @@ Understand in 10 seconds why your PC is slow or full. Free, no ads, no account.
 ![Home screen: what is slowing the PC down and what to do](docs/captures/sombre-en/02-accueil-3-orange.png)
 
 - **Home**: one plain sentence, one cause, one piece of advice.
-- **Programs**: what uses your PC, and a button to close it.
+- **Assistant**: ready-made questions, answered with the real numbers of your PC. With an AI installed on your PC, you ask in your own words.
+- **Programs**: what uses your PC, what it is for, and a button to close it. Programs that start with Windows are turned off here.
 - **Disk**: a map of what takes space, duplicates, big old files, games and apps, what grew.
 - **Components**: what your PC is made of, in plain words.
 - **Widget**: a small display on the desktop, with your colors. In the workshop, you build it piece by piece.
@@ -25,7 +26,9 @@ Windows 10 (1809 or later) or Windows 11, 64-bit. To remove ShintView, use Windo
 
 ## Your files and your privacy
 
-- Nothing about you or your PC is ever sent. The only connection looks for new versions on GitHub, and you can refuse it.
+- Nothing about you or your PC is ever sent. The only internet connection looks for new versions on GitHub, and you can refuse it.
+- The AI is optional. ShintView does not contain one: it connects to Ollama or LM Studio, on your PC only, and refuses AIs that answer over the internet. If you ask to install one, that app downloads it.
+- The AI picks from a closed list of functions. It cannot delete, close or change anything unless you press a button in ShintView.
 - ShintView never erases a file for good. It moves it to the Recycle Bin, after asking. If that is impossible, it refuses.
 - Windows and program folders are locked.
 - Only "Read everything" asks for administrator rights, when you click it. It only reads names and sizes, then stops.
@@ -36,7 +39,9 @@ Every change is tested on a real Windows machine at GitHub (Windows Server 2025)
 
 - Windows 10 and Windows 11 on a home PC;
 - the widget above a real game;
-- a PC that really goes to sleep, several screens, a real OneDrive folder.
+- a PC that really goes to sleep, several screens, a real OneDrive folder;
+- a real restart after turning off a program at startup;
+- the assistant with LM Studio, and an AI on a graphics card.
 
 ## Build
 

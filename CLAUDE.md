@@ -28,7 +28,7 @@ tools/test-windows.ps1 <filtre>         # Windows : tests, échoue si un résult
 - `src/ShintView.Windows` : mesures, programmes, disque, Corbeille, widget natif. Compile sous Linux, tourne sous Windows seulement.
 - `src/ShintView.Scanner` : lecture administrateur de la `$MFT`, lecture seule.
 - `tests/ShintView.Windows.Tests` : vraie application sur la machine Windows de GitHub, captures dans les artefacts `bureau-*`.
-- `.github/workflows` : `ci.yml` (chaque envoi), `mesures.yml` (30 minutes, si le message du commit contient `[mesures]`), `publication.yml` (à la main, jamais par Claude).
+- `.github/workflows` : `ci.yml` (chaque envoi), `mesures.yml` (30 minutes, si le message du commit contient `[mesures]`), `ia.yml` (vraies IA et 100 questions, si le message contient `[ia]`), `publication.yml` (à la main, jamais par Claude).
 
 ## Règles de travail
 
@@ -36,6 +36,7 @@ tools/test-windows.ps1 <filtre>         # Windows : tests, échoue si un résult
 - `gh pr` et `gh issue` sont refusés dans le cloud : utiliser `gh api`.
 - Ne jamais dire qu'une chose marche sous Windows sans exécution GitHub Actions qui le prouve.
 - Ne jamais affaiblir un test pour qu'il passe.
+- Les 100 questions de `tests/ShintView.Tests/Assistant/questions.json` ne sont jamais adaptées à une IA.
 - L'IA est locale et facultative. Elle choisit dans une liste fermée de fonctions et ne contourne jamais une protection : les refus et les confirmations sont dans le code, jamais dans sa consigne.
 - « modèle », « serveur », « port » : seulement dans « Avancé ».
 - Versions figées dans `Directory.Packages.props`. xUnit reste en 3.2.x : Avalonia.Headless.XUnit 12 refuse la version 4.

@@ -7,7 +7,8 @@ Comprendre en 10 secondes pourquoi votre PC rame ou est plein. Gratuit, sans pub
 ![Accueil : ce qui ralentit le PC et quoi faire](docs/captures/sombre-fr/02-accueil-3-orange.png)
 
 - **Accueil** : une phrase simple, une cause, un conseil.
-- **Programmes** : ce qui utilise votre PC, et un bouton pour le fermer.
+- **Assistant** : des questions toutes prêtes, avec les vrais chiffres de votre PC. Avec une IA installée sur votre PC, vous écrivez avec vos mots.
+- **Programmes** : ce qui utilise votre PC, à quoi ça sert, et un bouton pour le fermer. Les programmes qui se lancent avec Windows se désactivent ici.
 - **Disque** : une carte de ce qui prend de la place, les doublons, les gros fichiers anciens, les jeux et applications, ce qui a grossi.
 - **Composants** : ce qu'il y a dans votre PC, expliqué simplement.
 - **Widget** : un petit affichage sur le bureau, à vos couleurs. Dans l'atelier, vous le construisez pièce par pièce.
@@ -25,7 +26,9 @@ Windows 10 (1809 ou plus récent) ou Windows 11, 64 bits. Pour retirer ShintView
 
 ## Vos fichiers et votre vie privée
 
-- Rien sur vous ni sur votre PC n'est jamais envoyé. La seule connexion cherche les nouvelles versions sur GitHub, et vous pouvez la refuser.
+- Rien sur vous ni sur votre PC n'est jamais envoyé. La seule connexion à internet cherche les nouvelles versions sur GitHub, et vous pouvez la refuser.
+- L'IA est facultative. ShintView n'en contient pas : il se connecte à Ollama ou LM Studio, sur votre PC seulement, et refuse les IA qui répondent par internet. Si vous demandez à en installer une, c'est ce logiciel qui la télécharge.
+- L'IA choisit dans une liste fermée de fonctions. Elle ne peut rien effacer, fermer ou changer sans votre appui sur un bouton de ShintView.
 - ShintView n'efface jamais un fichier pour toujours. Il le met à la Corbeille, après avoir demandé. Si c'est impossible, il refuse.
 - Les dossiers de Windows et des programmes sont verrouillés.
 - Seul « Tout lire » demande les droits administrateur, quand vous cliquez. Il lit seulement les noms et les tailles, puis s'arrête.
@@ -36,7 +39,9 @@ Chaque changement est testé sur une vraie machine Windows chez GitHub (Windows 
 
 - Windows 10 et Windows 11 sur un PC de maison ;
 - le widget au-dessus d'un vrai jeu ;
-- un PC qui se met vraiment en veille, plusieurs écrans, un vrai dossier OneDrive.
+- un PC qui se met vraiment en veille, plusieurs écrans, un vrai dossier OneDrive ;
+- un vrai redémarrage après avoir désactivé un programme au démarrage ;
+- l'assistant avec LM Studio, et une IA sur une carte graphique.
 
 ## Construire
 
