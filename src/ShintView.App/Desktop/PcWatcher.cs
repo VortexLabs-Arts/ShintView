@@ -74,14 +74,18 @@ public sealed class PcWatcher(IPcMeter meter, ShellViewModel shell, WidgetViewMo
     // With a big processor cache, .NET waits for tens of megabytes before it cleans: a widget open all day would keep them.
     private void CleanMemory()
     {
-        var created = GC.GetTotalAllocatedBytes();
-        if (_isWindowOpen || created - _createdAtLastCleaning < BytesBetweenCleanings)
+        if (_isWindowOpen)
         {
+            _createdAtLastCleaning = 0;
             return;
         }
 
-        _createdAtLastCleaning = created;
-        GC.Collect(2, GCCollectionMode.Forced, blocking: false);
+        var created = GC.GetTotalAllocatedBytes();
+        if (created - _createdAtLastCleaning >= BytesBetweenCleanings)
+        {
+            _createdAtLastCleaning = created;
+            GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        }
     }
 
     public void Show(SystemSnapshot? snapshot, IReadOnlyList<ProgramUsage>? programs)
