@@ -403,19 +403,85 @@ public sealed class InteractionTests
     }
 
     [AvaloniaFact]
-    public void ReadingEverythingConcernsTheDiskOnTheScreen()
+    public void ReadingEverythingConcernsTheChosenDisk()
     {
-        using var scene = new Scene();
-        scene.ScanDisk();
+        using var scene = new Scene(disk: TwoDisks());
         var disk = scene.Shell.Disk;
-        scene.Disk.Drives = [SampleDisk.Main, new DiskDrive(@"D:\", "Photos", 1, 2)];
-        scene.GoTo(scene.Shell.Home);
-        scene.GoTo(disk);
+        disk.SelectedDrive = disk.Drives[0];
+        scene.ScanDisk();
         disk.SelectedDrive = disk.Drives[1];
+        scene.ScanDisk();
         disk.ReadProtectedCommand.Execute(null);
         scene.Shell.Dialog!.ConfirmCommand.Execute(null);
         Scene.Settle();
-        Assert.Equal([@"C:\", @"C:\"], scene.Disk.ScannedRoots);
+        Assert.Equal([@"C:\", @"D:\", @"D:\"], scene.Disk.ScannedRoots);
+    }
+
+    [AvaloniaFact]
+    public void AnotherDiskHidesTheResultAndTheFirstOneBringsItBack()
+    {
+        using var scene = new Scene(disk: TwoDisks());
+        var disk = scene.Shell.Disk;
+        disk.SelectedDrive = disk.Drives[0];
+        scene.ScanDisk();
+        var tree = disk.Tree;
+        disk.Selected = SampleDisk.Find(tree!, "Users", "Camille", "Videos");
+        disk.FilterIndex = (int)DiskFilter.Largest;
+        Scene.Settle();
+
+        disk.SelectedDrive = disk.Drives[1];
+        Scene.Settle();
+        Assert.True(disk is { IsEmpty: true, IsFirstScan: true, HasSelection: false, HasFound: false, FilterIndex: 0, CanReadProtected: false });
+        Assert.Contains("Analyze", TextsOf(scene));
+        Assert.DoesNotContain("Analyze again", TextsOf(scene));
+        ShintView.App.Theme.Texts.Current.Use("fr");
+        Assert.True(disk.IsEmpty);
+
+        disk.SelectedDrive = disk.Drives[0];
+        Scene.Settle();
+        Assert.True(disk is { IsReady: true, HasSelection: false, HasFound: false, CanReadProtected: true });
+        Assert.Same(tree, disk.Tree);
+        Assert.Equal([@"C:\"], scene.Disk.ScannedRoots);
+    }
+
+    [AvaloniaFact]
+    public void AnUnpluggedDiskTakesItsResultAway()
+    {
+        using var scene = new Scene(disk: TwoDisks());
+        var disk = scene.Shell.Disk;
+        disk.SelectedDrive = disk.Drives[1];
+        scene.ScanDisk();
+        scene.Disk.Drives = [SampleDisk.Main, new DiskDrive(@"D:\", "Other key", 5, 6)];
+        scene.GoTo(scene.Shell.Home);
+        scene.GoTo(disk);
+        Assert.Equal(@"D:\", disk.SelectedDrive?.Drive.Root);
+        Assert.True(disk.IsEmpty);
+        scene.ScanDisk();
+        scene.Disk.Drives = [SampleDisk.Main];
+        scene.GoTo(scene.Shell.Home);
+        scene.GoTo(disk);
+        Assert.Equal(@"C:\", disk.SelectedDrive?.Drive.Root);
+        Assert.True(disk is { IsEmpty: true, Tree: null });
+    }
+
+    [AvaloniaFact]
+    public void AFileMovedWhileAnotherDiskIsShownIsGoneWhenTheResultComesBack()
+    {
+        const string File = @"C:\Users\Camille\Videos\Vacances Bretagne 2024.mp4";
+        using var scene = new Scene(disk: TwoDisks());
+        var disk = scene.Shell.Disk;
+        disk.SelectedDrive = disk.Drives[0];
+        scene.ScanDisk();
+        scene.Disk.PendingRecycle = new TaskCompletionSource();
+        disk.Selected = disk.Tree!.Find(File);
+        disk.RecycleCommand.Execute(null);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        disk.SelectedDrive = disk.Drives[1];
+        scene.Disk.PendingRecycle.SetResult();
+        Scene.Settle();
+        Assert.True(disk.IsEmpty);
+        disk.SelectedDrive = disk.Drives[0];
+        Assert.Null(disk.Tree!.Find(File));
     }
 
     [AvaloniaFact]
@@ -848,6 +914,9 @@ public sealed class InteractionTests
 
     private static Point Center(Scene scene, Control control) =>
         control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), scene.Window)!.Value;
+
+    private static SampleDiskActions TwoDisks() => new(
+        SampleDisk.Main, new DiskDrive(@"D:\", "Photos", SampleDisk.Main.Used, SampleDisk.Main.Total - 1));
 
     private static void Click(Scene scene, Control control) => ClickPoint(scene, Center(scene, control));
 
