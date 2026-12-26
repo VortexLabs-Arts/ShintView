@@ -176,9 +176,14 @@ public static class RecycleGuard
             foreach (var item in everything)
             {
                 size += item is FileInfo file ? file.Length : 0;
-                if (size >= capacity || item.FullName.Length - LongPath.Length > LongestPath)
+                if (size >= capacity)
                 {
                     return RecycleResult.TooBigForTheBin;
+                }
+
+                if (item.FullName.Length - LongPath.Length > LongestPath)
+                {
+                    return RecycleResult.TooLongForTheBin;
                 }
 
                 if (OnlineFiles.IsOnlineOnly(item.Attributes))

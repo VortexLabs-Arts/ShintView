@@ -713,6 +713,8 @@ public sealed partial class DiskViewModel : PageViewModel
         RecycleResult.Locked => "recycle.refused.locked",
         RecycleResult.NotThere => "recycle.refused.gone",
         RecycleResult.TooBigForTheBin => "recycle.refused.big",
+        RecycleResult.TooLongForTheBin => "recycle.refused.long",
+        RecycleResult.Changed => "recycle.refused.changed",
         RecycleResult.NoBinOnThisDrive => "recycle.refused.nobin",
         RecycleResult.InUse => "recycle.refused.inuse",
         RecycleResult.LastCopy => "recycle.refused.lastcopy",

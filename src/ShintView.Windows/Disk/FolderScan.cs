@@ -49,7 +49,7 @@ public sealed class FolderScan : IDisposable
     private DiskTree Run(CancellationToken cancellation)
     {
         var root = new Folder(DiskTree.Root, $@"\\?\{_drive.Root}", Category: null, IsRoot: true);
-        if (!Read(root, new Reading()))
+        if (!Read(root, new Reading(), cancellation))
         {
             throw new IOException($"{_drive.Root} cannot be read.", new Win32Exception());
         }
@@ -91,7 +91,7 @@ public sealed class FolderScan : IDisposable
         {
             foreach (var folder in _waiting.GetConsumingEnumerable(cancellation))
             {
-                Read(folder, reading);
+                Read(folder, reading, cancellation);
                 Finish();
             }
         }
@@ -110,7 +110,7 @@ public sealed class FolderScan : IDisposable
         }
     }
 
-    private unsafe bool Read(Folder folder, Reading reading)
+    private unsafe bool Read(Folder folder, Reading reading, CancellationToken cancellation)
     {
         using var handle = PInvoke.CreateFile(
             folder.Path,
@@ -130,6 +130,7 @@ public sealed class FolderScan : IDisposable
             while (PInvoke.GetFileInformationByHandleEx(
                 (HANDLE)handle.DangerousGetHandle(), FILE_INFO_BY_HANDLE_CLASS.FileIdBothDirectoryInfo, start, BufferLength))
             {
+                cancellation.ThrowIfCancellationRequested();
                 Describe(folder, start, reading.Entries);
                 Add(folder, start, reading);
             }

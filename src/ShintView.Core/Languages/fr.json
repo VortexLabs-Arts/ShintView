@@ -273,6 +273,8 @@
   "recycle.refused.locked": "Cet élément est protégé : Windows ou vos programmes en ont besoin.",
   "recycle.refused.gone": "Cet élément n'est plus là. Analysez à nouveau le disque.",
   "recycle.refused.big": "La Corbeille ne peut pas garder cet élément. Il est sans doute trop gros. ShintView n'y a pas touché, car Windows l'effacerait pour toujours.",
+  "recycle.refused.long": "Ce dossier contient un fichier au chemin trop long pour la Corbeille. ShintView n'y a pas touché, car Windows risquerait de l'effacer pour toujours.",
+  "recycle.refused.changed": "Cet élément a changé pendant la vérification. ShintView n'y a pas touché. Analysez à nouveau le disque.",
   "recycle.refused.nobin": "Ce disque n'a pas de Corbeille. L'élément serait effacé pour toujours, alors ShintView n'y a pas touché.",
   "recycle.refused.inuse": "Un programme utilise cet élément. Fermez-le, puis réessayez.",
   "recycle.refused.lastcopy": "Aucune autre copie n'a été retrouvée à sa place. Celle-ci est peut-être la dernière.",

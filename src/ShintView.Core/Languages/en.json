@@ -273,6 +273,8 @@
   "recycle.refused.locked": "This item is protected: Windows or your programs need it.",
   "recycle.refused.gone": "This item is no longer there. Analyze the disk again.",
   "recycle.refused.big": "The Recycle Bin cannot keep this item. It is probably too big. Windows would erase it for good, so ShintView left it alone.",
+  "recycle.refused.long": "This folder holds a file whose full path is too long for the Recycle Bin. ShintView left it alone, because Windows might erase it forever.",
+  "recycle.refused.changed": "This item changed during the check. ShintView left it alone. Analyze the disk again.",
   "recycle.refused.nobin": "This drive has no Recycle Bin. The item would be erased for good, so ShintView left it alone.",
   "recycle.refused.inuse": "A program is using this item. Close it, then try again.",
   "recycle.refused.lastcopy": "No other copy was found where it should be. This one may be the last.",

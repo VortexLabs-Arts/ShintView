@@ -21,7 +21,7 @@ internal static class RecycleBin
         {
             try
             {
-                answer.SetResult(Move(item.Path));
+                answer.SetResult(Move(item));
             }
             catch (Exception error)
             {
@@ -44,10 +44,11 @@ internal static class RecycleBin
 
         return error == HRESULT.COPYENGINE_E_RECYCLE_SIZE_TOO_BIG || error == HRESULT.COPYENGINE_E_RECYCLE_FORCE_NUKE
             ? RecycleResult.TooBigForTheBin
+            : error == HRESULT.COPYENGINE_E_RECYCLE_PATH_TOO_LONG ? RecycleResult.TooLongForTheBin
             : RecycleResult.Refused;
     }
 
-    private static unsafe RecycleResult Move(string path)
+    private static unsafe RecycleResult Move(CheckedItem checkedItem)
     {
         var operation = (IFileOperation)new FileOperation();
         operation.SetOperationFlags(
@@ -59,12 +60,12 @@ internal static class RecycleBin
             | FILEOPERATION_FLAGS.FOFX_EARLYFAILURE);
         var kind = typeof(IShellItem).GUID;
         object item;
-        fixed (char* name = path)
+        fixed (char* name = checkedItem.Path)
         {
             PInvoke.SHCreateItemFromParsingName(name, null, &kind, out item).ThrowOnFailure();
         }
 
-        var watcher = new Watcher();
+        var watcher = new Watcher(checkedItem);
         operation.DeleteItem((IShellItem)item, watcher);
         using var guard = new NoToEveryQuestion();
         try
@@ -76,7 +77,7 @@ internal static class RecycleBin
             watcher.Fail((HRESULT)error.HResult);
         }
 
-        return guard.WasAsked && watcher.Result != RecycleResult.Done && File.Exists(path) | Directory.Exists(path)
+        return guard.WasAsked && watcher.Result != RecycleResult.Done && File.Exists(checkedItem.Path) | Directory.Exists(checkedItem.Path)
             ? RecycleResult.TooBigForTheBin
             : watcher.Result ?? RecycleResult.Refused;
     }
@@ -116,7 +117,7 @@ internal static class RecycleBin
         }
     }
 
-    private sealed class Watcher : IFileOperationProgressSink
+    private sealed class Watcher(CheckedItem item) : IFileOperationProgressSink
     {
         public RecycleResult? Result { get; private set; }
 
@@ -125,6 +126,12 @@ internal static class RecycleBin
             if ((dwFlags & GoesToTheBin) == 0)
             {
                 Result = RecycleResult.TooBigForTheBin;
+                throw new OperationCanceledException();
+            }
+
+            if (RecycleGuard.Identify(item.Path) != item)
+            {
+                Result = RecycleResult.Changed;
                 throw new OperationCanceledException();
             }
         }
