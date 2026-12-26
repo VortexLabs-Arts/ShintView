@@ -100,7 +100,7 @@ public sealed class AssistantTests
         scene.Ai.Sentence = new AiSentence(null, WasRemoved: true);
         scene.Ask("how much ram");
         Assert.StartsWith("Google Chrome uses the most RAM", assistant.Answer!.Headline, StringComparison.Ordinal);
-        Assert.Contains("Its sentence was removed", assistant.Answer.Source, StringComparison.Ordinal);
+        Assert.Contains("removed the AI's sentence", assistant.Answer.Source, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]

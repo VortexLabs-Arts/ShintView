@@ -22,17 +22,20 @@ public sealed class Scene : IDisposable
         SampleState? state = null,
         bool isFirstLaunch = false,
         bool isMeasured = true,
-        SampleDiskActions? disk = null)
+        SampleDiskActions? disk = null,
+        TimeProvider? clock = null,
+        bool suggestsAnAi = true)
     {
         Texts.Current.Use(language);
         Application.Current!.RequestedThemeVariant = theme ?? ThemeVariant.Dark;
         State = state ?? SamplePc.High;
         Disk = disk ?? new SampleDiskActions();
+        Ai.Suggestion = suggestsAnAi ? Ai.Suggestion : null;
         Shell = new ShellViewModel(
             new Preferences(new AppSettings { HasFinishedWelcome = !isFirstLaunch }),
             new AppServices(Programs, Disk, Sounds, new SampleIcons(), Updates, Hardware)
             {
-                Assistant = new AssistantServices(Ai, Startup, new SampleCards(), Bin, Browser),
+                Assistant = new AssistantServices(Ai, Startup, new SampleCards(), Bin, Browser) { Clock = clock ?? TimeProvider.System },
             });
         if (isMeasured)
         {

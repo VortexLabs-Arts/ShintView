@@ -62,6 +62,8 @@ public sealed partial class HomeViewModel : PageViewModel
     [ObservableProperty]
     public partial string PastText { get; private set; } = "";
 
+    public int SlowdownCount => _past?.Slowdowns.Count ?? 0;
+
     public bool HasSlowdowns => Slowdowns.Count > 0;
 
     public bool HasNoSlowdown => !HasSlowdowns;

@@ -18,7 +18,7 @@ public interface IProgramActions
 {
     Task<bool> CloseAsync(string programId, CancellationToken cancellation);
 
-    Task ForceCloseAsync(string programId, CancellationToken cancellation);
+    Task<bool> ForceCloseAsync(string programId, CancellationToken cancellation);
 }
 
 public sealed record IconPixels(int Width, int Height, byte[] Bgra);
@@ -55,6 +55,8 @@ public sealed record FoundItem(string Name, string Location, long Size, DateTime
     public int? Node { get; init; }
 
     public string? ApplicationId { get; init; }
+
+    public string? Publisher { get; init; }
 
     public bool IsEstimated { get; init; }
 
@@ -186,7 +188,10 @@ public interface IBrowser
 }
 
 public sealed record AssistantServices(
-    ILocalAi Ai, IStartupPrograms Startup, IProgramCards Cards, IRecycleBin Bin, IBrowser Browser);
+    ILocalAi Ai, IStartupPrograms Startup, IProgramCards Cards, IRecycleBin Bin, IBrowser Browser)
+{
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+}
 
 public sealed record AppServices(
     IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds, IProgramIcons Icons, IUpdates Updates, IHardware Hardware)

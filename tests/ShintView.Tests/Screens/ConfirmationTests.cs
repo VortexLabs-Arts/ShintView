@@ -62,13 +62,15 @@ public sealed class ConfirmationTests
     }
 
     [AvaloniaTheory]
-    [InlineData("ubuntu-24.04-desktop", 1, 1)]
-    [InlineData("Mariage", 2, 0)]
-    public void OnlyASingleNamedFileIsChecked(string name, int found, int isChecked)
+    [InlineData("delete ubuntu-24.04-desktop-amd64.iso", "ubuntu-24.04-desktop", 1, 1)]
+    [InlineData("delete the Mariage videos", "Mariage", 2, 0)]
+    [InlineData("delete my old downloads", "ubuntu-24.04-desktop", 1, 0)]
+    [InlineData("delete it", ".iso", 1, 0)]
+    public void OnlyASingleFileNamedByTheUserIsChecked(string question, string name, int found, int isChecked)
     {
         using var scene = Connected();
         scene.Ai.Reply = new AssistantReply(AssistantTopic.Recycle) { Files = new FileSearch(null, IsOld: false, name) };
-        scene.Ask("delete it");
+        scene.Ask(question);
         Assert.Equal(found, scene.Shell.Dialog!.Choices.Count);
         Assert.Equal(isChecked, scene.Shell.Dialog.Checked.Count);
     }
@@ -119,6 +121,73 @@ public sealed class ConfirmationTests
         Assert.True(dialog.IsExpired);
         Assert.False(dialog.ConfirmCommand.CanExecute(null));
         Assert.Equal(TimeSpan.FromSeconds(60), clock.Delay);
+    }
+
+    [AvaloniaFact]
+    public void AConfirmationAlsoExpiresWhileThePcSleeps()
+    {
+        var clock = new SampleClock();
+        var dialog = new DialogViewModel("Close?", "", "Close", "Cancel");
+        _ = dialog.ExpireAfterAsync(TimeSpan.FromSeconds(60), clock);
+        clock.Now += TimeSpan.FromMinutes(10);
+        dialog.ConfirmCommand.Execute(null);
+        Assert.True(dialog.IsExpired);
+        Assert.False(dialog.Answer.IsCompleted);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("delete my old videos")]
+    [InlineData("close chrome")]
+    public void EveryConfirmationOfTheAssistantLastsOneMinute(string question)
+    {
+        var clock = new SampleClock();
+        using var scene = Connected(clock);
+        scene.Programs.ClosesNicely = false;
+        scene.Ask(question);
+        Check(scene, 2);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        var second = scene.Shell.Dialog!;
+        Assert.True(second.IsFromAssistant);
+        Assert.Equal(TimeSpan.FromSeconds(60), clock.Delay);
+        clock.Fire();
+        Scene.Settle();
+        Assert.True(second.IsExpired);
+        second.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.Empty(scene.Disk.Recycled);
+        Assert.Empty(scene.Programs.Forced);
+    }
+
+    [AvaloniaFact]
+    public void MoreThanAHundredFilesNeedASecondConfirmation()
+    {
+        using var scene = Connected();
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Recycle) { Files = new FileSearch(FileCategory.Images, IsOld: false, null) };
+        scene.Ask("delete my pictures");
+        var dialog = scene.Shell.Dialog!;
+        var smallest = dialog.Choices.Reverse().Take(101).ToArray();
+        Assert.Equal(101, smallest.Length);
+        Assert.True(smallest.Sum(choice => choice.Size) < 10L << 30);
+        Array.ForEach(smallest, choice => choice.IsChecked = true);
+        dialog.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.Contains("101", scene.Shell.Dialog!.Text, StringComparison.Ordinal);
+        Assert.Empty(scene.Disk.Recycled);
+    }
+
+    [AvaloniaFact]
+    public void AProgramThatStaysOpenIsNotInTheJournal()
+    {
+        using var scene = Connected();
+        scene.Programs.ClosesNicely = false;
+        scene.Ask("close chrome");
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        scene.Shell.Dialog!.CancelCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal("Google Chrome is still open", scene.Assistant.Answer!.Headline);
+        Assert.Empty(scene.Assistant.Journal);
     }
 
     [AvaloniaFact]
@@ -201,9 +270,9 @@ public sealed class ConfirmationTests
         }
     }
 
-    private static Scene Connected()
+    private static Scene Connected(TimeProvider? clock = null)
     {
-        var scene = new Scene();
+        var scene = new Scene(clock: clock);
         scene.ScanDisk();
         scene.Connect();
         return scene;
@@ -215,6 +284,10 @@ public sealed class ConfirmationTests
         private object? _state;
 
         public TimeSpan Delay { get; private set; }
+
+        public DateTimeOffset Now { get; set; } = new(2026, 3, 14, 15, 42, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Now;
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {

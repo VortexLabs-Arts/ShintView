@@ -3,7 +3,6 @@ using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace ShintView.Core.Assistant;
@@ -53,7 +52,7 @@ internal sealed class LocalServer : IDisposable
         {
             using var request = Request(path, body);
             using var response = await _http.SendAsync(request, limit.Token).ConfigureAwait(false);
-            return new LocalAnswer(response.StatusCode, Parse(await response.Content.ReadAsStringAsync(limit.Token).ConfigureAwait(false)));
+            return new LocalAnswer(response.StatusCode, Json.Read(await response.Content.ReadAsByteArrayAsync(limit.Token).ConfigureAwait(false)));
         }
         catch (Exception error) when (IsSilence(error, cancellation))
         {
@@ -85,7 +84,7 @@ internal sealed class LocalServer : IDisposable
                     continue;
                 }
 
-                yield return Parse(line.ToString());
+                yield return Json.Read(line.ToString());
                 line.Clear();
             }
 
@@ -97,7 +96,7 @@ internal sealed class LocalServer : IDisposable
 
         if (line.Length > 0)
         {
-            yield return Parse(line.ToString());
+            yield return Json.Read(line.ToString());
         }
     }
 
@@ -113,18 +112,6 @@ internal sealed class LocalServer : IDisposable
         }
 
         return request;
-    }
-
-    private static JsonNode? Parse(string text)
-    {
-        try
-        {
-            return JsonNode.Parse(text);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
     }
 
     private static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken cancellation)

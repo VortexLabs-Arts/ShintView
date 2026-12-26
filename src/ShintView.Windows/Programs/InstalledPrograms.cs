@@ -6,6 +6,7 @@ using System.Runtime.Versioning;
 using System.Security;
 using Microsoft.Win32;
 using ShintView.Core.Disk;
+using ShintView.Core.Programs;
 using ShintView.Core.Services;
 using ShintView.Windows.Disk;
 
@@ -133,6 +134,7 @@ public static class InstalledPrograms
             node is { } folder ? tree.Category(folder) : FileCategory.Applications)
         {
             ApplicationId = program.Id,
+            Publisher = program.Publisher.Length > 0 ? program.Publisher : null,
             IsEstimated = measured == 0 && program.Size > 0,
         };
     }
@@ -176,7 +178,7 @@ public static class InstalledPrograms
         var folder = TextOf("InstallLocation").Trim('"').TrimEnd('\\', '/');
         return new Program(
             id,
-            name,
+            PlainName.Of(name),
             Path.IsPathFullyQualified(folder) && folder.Length > 3 ? Path.GetFullPath(folder) : "",
             TextOf("Publisher"),
             key.GetValue("EstimatedSize") is int kilobytes ? (uint)kilobytes * 1024L : 0,

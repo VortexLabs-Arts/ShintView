@@ -85,8 +85,8 @@ public sealed partial class ProgramSheetViewModel : ObservableObject
     public static string PublisherOf(ProgramCard card) => card switch
     {
         { Publisher: null } => Texts.Current["sheet.publisher.unknown"],
-        { IsPublisherSure: false } => Texts.Current.Format("sheet.publisher.unsure", ("publisher", card.Publisher)),
-        _ => card.Publisher,
+        { IsPublisherSure: false } => Texts.Current.Format("sheet.publisher.unsure", ("publisher", PlainName.Of(card.Publisher))),
+        _ => PlainName.Of(card.Publisher),
     };
 
     public void Refresh(IReadOnlyList<ProgramUsage> programs) =>

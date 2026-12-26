@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text;
+using ShintView.Core.Programs;
 
 namespace ShintView.Core.Assistant;
 
@@ -26,14 +28,7 @@ public sealed class SubjectNumbers
 
     public AiSubject? Find(int number) => _given.GetValueOrDefault(number);
 
-    // A name chosen by someone else must stay one short line for the AI.
-    public static string Clean(string name)
-    {
-        var line = new string([.. name.Where(letter => !char.IsControl(letter)
-            && char.GetUnicodeCategory(letter) is not (UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator))
-            .Select(letter => letter == '"' ? '\'' : letter)]).Trim();
-        return line.Length > LongestName ? $"{line[..LongestName]}…" : line;
-    }
+    public static string Clean(string name) => PlainName.Of(name, LongestName).Replace('"', '\'');
 
     private static IEnumerable<AiSubject> Pick(AiQuestion question)
     {
@@ -51,7 +46,7 @@ public sealed class SubjectNumbers
 
     private static string[] WordsOf(string text) =>
     [
-        .. new string([.. text.Normalize(System.Text.NormalizationForm.FormD)
+        .. new string([.. PlainName.Of(text, int.MaxValue).Normalize(NormalizationForm.FormD)
             .Where(letter => CharUnicodeInfo.GetUnicodeCategory(letter) != UnicodeCategory.NonSpacingMark)
             .Select(letter => char.IsLetterOrDigit(letter) ? char.ToLowerInvariant(letter) : ' ')])
             .Split(' ', StringSplitOptions.RemoveEmptyEntries)

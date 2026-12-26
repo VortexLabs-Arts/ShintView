@@ -98,6 +98,8 @@ public sealed class AssistantTests(ITestOutputHelper output)
             Assert.Equal(["small.gguf"], places.FindLoneFiles());
             Assert.Equal(4, places.SizeOfModelFile(model));
             Assert.Null(places.SizeOfModelFile(@"\\other-pc\share\small.gguf"));
+            Assert.Null(places.SizeOfModelFile("//other-pc/share/small.gguf"));
+            Assert.Null(places.SizeOfModelFile(@"\\?\UNC\other-pc\share\small.gguf"));
         }
         finally
         {

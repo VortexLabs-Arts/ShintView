@@ -39,6 +39,8 @@ internal sealed class FakeAiServer : IAsyncDisposable
 
     public int Status { get; set; } = 200;
 
+    public string ContentType { get; set; } = "application/json";
+
     public List<(string Path, string Body)> Asked { get; } = [];
 
     public static string Card(params string[] capabilities) =>
@@ -100,7 +102,7 @@ internal sealed class FakeAiServer : IAsyncDisposable
             var bytes = Encoding.UTF8.GetBytes(answer ?? "{}");
             var header = Redirect is { } elsewhere
                 ? $"HTTP/1.1 302 Found\r\nLocation: {elsewhere}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-                : $"HTTP/1.1 {(answer is null ? 404 : Status)} OK\r\nContent-Type: application/json\r\nContent-Length: {bytes.Length}\r\nConnection: close\r\n\r\n";
+                : $"HTTP/1.1 {(answer is null ? 404 : Status)} OK\r\nContent-Type: {ContentType}\r\nContent-Length: {bytes.Length}\r\nConnection: close\r\n\r\n";
             await stream.WriteAsync(Encoding.ASCII.GetBytes(header), _end.Token);
             if (Redirect is null)
             {

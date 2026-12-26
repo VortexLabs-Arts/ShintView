@@ -11,6 +11,8 @@ public enum StartupCaution
 
 public sealed record StartupEntry(string Id, string Name, string? Publisher, bool IsEnabled)
 {
+    public string Name { get; init; } = PlainName.Of(Name);
+
     public string? ProgramId { get; init; }
 
     public bool IsManagedByWindows { get; init; }

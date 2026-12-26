@@ -63,6 +63,8 @@ public sealed class SampleAi : ILocalAi
 
     public List<LocalModel> Released { get; } = [];
 
+    public AiFacts? Facts { get; private set; }
+
     public bool AnswersNothing { get; set; }
 
     public long FreeSpace { get; set; } = 81 * Gigabyte;
@@ -87,7 +89,7 @@ public sealed class SampleAi : ILocalAi
     public Task<bool> OpenAsync(AiSoftware software)
     {
         Search = SearchOnceOpened ?? Search;
-        return Task.FromResult(true);
+        return Task.FromResult(SearchOnceOpened is not null);
     }
 
     public long FreeSpaceFor(AiSoftware software) => FreeSpace;
@@ -108,6 +110,7 @@ public sealed class SampleAi : ILocalAi
 
     public async Task<AiSentence> SayAsync(LocalModel model, AssistantReply reply, AiFacts facts, CancellationToken cancellation)
     {
+        Facts = facts;
         await WaitAsync(PendingSentence, cancellation);
         return Sentence ?? (reply.Topic != AssistantTopic.Memory ? AiSentence.None : new AiSentence(
             Texts.Current.Language == Localizer.French ? "Voici les programmes qui prennent le plus de mémoire." : "Here are the programs that use the most memory.",
@@ -212,7 +215,11 @@ public sealed class SampleStartup : IStartupPrograms
 
     public Action? WhenOpened { get; init; }
 
-    public Task<IReadOnlyList<StartupEntry>> FindAsync() => Task.FromResult<IReadOnlyList<StartupEntry>>([.. Entries]);
+    public bool IsUnreadable { get; set; }
+
+    public Task<IReadOnlyList<StartupEntry>> FindAsync() => IsUnreadable
+        ? Task.FromException<IReadOnlyList<StartupEntry>>(new IOException())
+        : Task.FromResult<IReadOnlyList<StartupEntry>>([.. Entries]);
 
     public Task ChangeAsync(StartupEntry entry, bool isEnabled)
     {

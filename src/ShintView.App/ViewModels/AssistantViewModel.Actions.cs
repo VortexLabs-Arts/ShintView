@@ -14,6 +14,7 @@ public sealed partial class AssistantViewModel
 {
     private const int ManyItems = 100;
     private const long ManyBytes = 10L << 30;
+    private const int ShortestInstallFolder = 3;
     private static readonly TimeSpan ConfirmationTime = TimeSpan.FromSeconds(60);
 
     private async Task<IReadOnlyList<AiSubject>> FindSubjectsAsync()
@@ -32,19 +33,37 @@ public sealed partial class AssistantViewModel
             subjects[name] = (subjects.GetValueOrDefault(name) ?? new AiSubject(name) { ProgramId = entry.ProgramId }) with { Startup = entry };
         }
 
-        foreach (var application in (await _disk.LookAsync(DiskFilter.Applications)).Items)
+        var applications = (await _disk.LookAsync(DiskFilter.Applications)).Items;
+        foreach (var application in applications)
         {
-            subjects[application.Name] = (subjects.GetValueOrDefault(application.Name) ?? new AiSubject(application.Name))
-                with { ApplicationId = application.ApplicationId };
+            var name = PlainName.Of(application.Name);
+            if (subjects.GetValueOrDefault(name) is { ApplicationId: null } same)
+            {
+                subjects[name] = same with { ApplicationId = application.ApplicationId };
+            }
+            else
+            {
+                subjects[$"{name}|{application.ApplicationId}"] = new AiSubject(name) { ApplicationId = application.ApplicationId };
+            }
+        }
+
+        foreach (var (key, subject) in subjects.Where(pair => pair.Value.ApplicationId is null).ToArray())
+        {
+            subjects[key] = subject with { ApplicationId = ApplicationOf(subject.ProgramId, applications) };
         }
 
         return [.. subjects.Values];
     }
 
+    private static string? ApplicationOf(string? program, IReadOnlyList<FoundItem> applications) => program is null ? null : applications
+        .Where(application => application.Location.Split('\\', StringSplitOptions.RemoveEmptyEntries).Length >= ShortestInstallFolder
+            && FolderPath.IsSameOrInside(program, application.Location))
+        .MaxBy(application => application.Location.Length)?.ApplicationId;
+
     private void FillPast(AnswerViewModel answer)
     {
         var past = _doors.Past();
-        answer.Headline = past.Slowdowns.Count switch
+        answer.Headline = past.Count switch
         {
             0 => past.Nothing,
             1 => Text["answer.past.one"],
@@ -78,8 +97,8 @@ public sealed partial class AssistantViewModel
         var search = reply.Files is { } files && (!isRecycling || files is not { Category: null, IsOld: false, Name: null })
             ? files
             : new FileSearch(null, IsOld: true, null);
-        var found = _disk.Tree is { } tree ? search.In(tree, DateTime.UtcNow) : [];
-        var items = isRecycling ? [.. found.Where(item => !DiskViewModel.IsLocked(item))] : found;
+        var now = DateTime.UtcNow;
+        var items = _disk.Tree is { } tree ? search.In(tree, now, item => !isRecycling || !DiskViewModel.IsLocked(item)) : [];
         var size = Format.Size(items.Sum(item => item.Size));
         answer.Rows = [.. items.Take(ShownItems).Select(item => DescribeFile(item, DiskFilter.LargeAndOld))];
         answer.Headline = items.Count switch
@@ -97,9 +116,8 @@ public sealed partial class AssistantViewModel
         };
         if (isRecycling && items.Count > 0)
         {
-            answer.MainAction = new AnswerAction(
-                Text["answer.old.action"],
-                new AsyncRelayCommand(() => RecycleAsync(answer, items, isChecked: search.IsPrecise && items.Count == 1)));
+            var isChecked = items is [var only] && search.IsNamedBy(answer.Typed, only) && search.In(_disk.Tree!, now).Count == 1;
+            answer.MainAction = new AnswerAction(Text["answer.old.action"], new AsyncRelayCommand(() => RecycleAsync(answer, items, isChecked)));
         }
     }
 
@@ -148,7 +166,8 @@ public sealed partial class AssistantViewModel
     {
         if (Running(subject.ProgramId) is not { } program)
         {
-            answer.Headline = Text.Format("answer.close.done", ("program", subject.Name));
+            answer.Headline = Text.Format("answer.close.missing", ("program", subject.Name));
+            answer.Action = new AnswerAction(Text["home.all"], new RelayCommand(_doors.Programs));
             return;
         }
 
@@ -175,31 +194,39 @@ public sealed partial class AssistantViewModel
             Text.Format("programs.close.named", ("program", program.Name)), new AsyncRelayCommand(() => CloseAsync(answer, program)));
     }
 
-    private void FillUninstall(AnswerViewModel answer, AiSubject subject)
+    private async Task FillUninstallAsync(AnswerViewModel answer, AiSubject subject)
     {
-        if (subject.ApplicationId is not { } application)
+        var applications = subject.ApplicationId is null ? [] : (await _disk.LookAsync(DiskFilter.Applications)).Items;
+        if (applications.FirstOrDefault(other => other.ApplicationId == subject.ApplicationId) is not { } application)
         {
             answer.Headline = Text.Format("answer.uninstall.missing", ("program", subject.Name));
             answer.Detail = Text["uninstall.failed.text"];
             return;
         }
 
-        answer.Headline = Text.Format("answer.uninstall", ("program", subject.Name));
+        answer.Headline = Text.Format("answer.uninstall", ("program", application.Name));
         answer.Detail = Text["uninstall.text"];
-        answer.MainAction = new AnswerAction(Text.Format("answer.uninstall.action", ("program", subject.Name)), new AsyncRelayCommand(async () =>
+        answer.MainAction = new AnswerAction(Text.Format("answer.uninstall.action", ("program", application.Name)), new AsyncRelayCommand(async () =>
         {
-            if (await _disk.UninstallAsync(subject.Name, application, dialog => ConfirmAsync(answer, dialog)))
+            if (await _disk.UninstallAsync(application, dialog => ConfirmAsync(answer, dialog)))
             {
-                _journal.Add(new AcceptedAction(DateTime.Now, AcceptedKind.Uninstalled, subject.Name));
-                Finish(answer, Text.Format("answer.uninstall.done", ("program", subject.Name)));
+                _journal.Add(new AcceptedAction(DateTime.Now, AcceptedKind.Uninstalled, application.Name));
+                Finish(answer, Text.Format("answer.uninstall.done", ("program", application.Name)));
             }
         }));
     }
 
     private async Task FillStartupChangeAsync(AnswerViewModel answer, AiSubject subject, bool isWanted)
     {
-        if (_programs.Startup is not { } startup
-            || (await startup.LoadAsync()).FirstOrDefault(other => other.Id == subject.Startup?.Id) is not { } entry)
+        var startup = _programs.Startup;
+        var entries = startup is null ? [] : await startup.LoadAsync();
+        if (startup is null or { IsFailed: true })
+        {
+            ShowUnreadStartup(answer);
+            return;
+        }
+
+        if (entries.FirstOrDefault(other => other.Id == subject.Startup?.Id) is not { } entry)
         {
             answer.Headline = Text.Format("answer.startup.missing", ("program", subject.Name));
             answer.Action = new AnswerAction(Text["answer.startup.action"], new RelayCommand(_doors.Startup));
@@ -215,7 +242,7 @@ public sealed partial class AssistantViewModel
         if (entry.IsManagedByWindows)
         {
             answer.Detail = Text["answer.startup.managed"];
-            answer.MainAction = new AnswerAction(Text["startup.settings"], startup.OpenWindowsSettingsCommand);
+            answer.MainAction = new AnswerAction(Text["startup.settings"], startup.OpenWindowsSettingsCommand) { LeavesShintView = true };
             return;
         }
 
@@ -227,6 +254,13 @@ public sealed partial class AssistantViewModel
                     Finish(answer, Text.Format(isWanted ? "answer.startup.is.on" : "answer.startup.is.off", ("program", entry.Name)));
                 }
             }));
+    }
+
+    private void ShowUnreadStartup(AnswerViewModel answer)
+    {
+        answer.Headline = Text["startup.failed.title"];
+        answer.Detail = Text["startup.failed.text"];
+        answer.Action = _programs.Startup is { } startup ? new AnswerAction(Text["startup.settings"], startup.OpenWindowsSettingsCommand) : null;
     }
 
     private void FillSetting(AnswerViewModel answer, AiSetting setting)
@@ -289,12 +323,13 @@ public sealed partial class AssistantViewModel
     private Task<bool> ConfirmAsync(AnswerViewModel answer, DialogViewModel dialog)
     {
         dialog.IsFromAssistant = answer.Typed is not null;
-        _ = dialog.ExpireAfterAsync(ConfirmationTime, TimeProvider.System);
+        _ = dialog.ExpireAfterAsync(ConfirmationTime, _services.Clock);
         return _ask(dialog);
     }
 
     private async Task CloseAsync(AnswerViewModel answer, ProgramUsage program)
     {
+        var card = await _services.Cards.ReadAsync(program.Id);
         if (!await ConfirmAsync(answer, new DialogViewModel(
             Text.Format("confirm.close.title", ("program", program.Name)),
             Text["confirm.close.text"],
@@ -303,7 +338,8 @@ public sealed partial class AssistantViewModel
         {
             Facts =
             [
-                new(Text["sheet.publisher"], ProgramSheetViewModel.PublisherOf(await _services.Cards.ReadAsync(program.Id))),
+                new(Text["sheet.publisher"], ProgramSheetViewModel.PublisherOf(card)),
+                .. card.Location is { } location ? (DialogFact[])[new(Text["sheet.location"], location)] : [],
                 new(Text["column.memory"], Format.Size(program.MemoryBytes)),
             ],
         }))
@@ -317,8 +353,12 @@ public sealed partial class AssistantViewModel
             return;
         }
 
-        _journal.Add(new AcceptedAction(DateTime.Now, AcceptedKind.Closed, program.Name));
-        var isClosed = await _programs.CloseAsync(program, CancellationToken.None);
+        var isClosed = await _programs.CloseAsync(program, dialog => ConfirmAsync(answer, dialog), CancellationToken.None);
+        if (isClosed)
+        {
+            _journal.Add(new AcceptedAction(DateTime.Now, AcceptedKind.Closed, program.Name));
+        }
+
         Finish(answer, Text.Format(isClosed ? "answer.close.done" : "answer.close.open", ("program", program.Name)));
     }
 

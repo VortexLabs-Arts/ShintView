@@ -2,6 +2,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ShintView.App.Theme;
+using ShintView.Core.Programs;
 
 namespace ShintView.App.ViewModels;
 
@@ -9,9 +10,9 @@ public sealed record DialogFact(string Label, string Value);
 
 public sealed partial class DialogChoice(string name, string location, long size, bool isChecked) : ObservableObject
 {
-    public string Name { get; } = name;
+    public string Name { get; } = PlainName.Of(name, int.MaxValue);
 
-    public string Location { get; } = location;
+    public string Location { get; } = PlainName.Of(location, int.MaxValue);
 
     public long Size { get; } = size;
 
@@ -33,6 +34,7 @@ public enum CopyState
 public sealed partial class DialogViewModel(string title, string text, string confirm, string? cancel = null) : ObservableObject
 {
     private readonly TaskCompletionSource<bool> _answer = new();
+    private Func<bool>? _isLate;
 
     public string Title { get; } = title;
 
@@ -119,6 +121,9 @@ public sealed partial class DialogViewModel(string title, string text, string co
 
     public async Task ExpireAfterAsync(TimeSpan delay, TimeProvider clock)
     {
+        // A timer stops while the PC sleeps, the date does not.
+        var end = clock.GetUtcNow() + delay;
+        _isLate = () => clock.GetUtcNow() >= end;
         await Task.WhenAny(Task.Delay(delay, clock), _answer.Task);
         Expire();
     }
@@ -128,7 +133,18 @@ public sealed partial class DialogViewModel(string title, string text, string co
     private bool CanConfirm() => !IsExpired && (!HasChoices || Choices.Any(choice => choice.IsChecked));
 
     [RelayCommand(CanExecute = nameof(CanConfirm))]
-    private void Confirm() => _answer.TrySetResult(true);
+    private void Confirm()
+    {
+        if (_isLate?.Invoke() == true)
+        {
+            Expire();
+        }
+
+        if (CanConfirm())
+        {
+            _answer.TrySetResult(true);
+        }
+    }
 
     [RelayCommand]
     private void Cancel() => _answer.TrySetResult(false);

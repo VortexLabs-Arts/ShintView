@@ -3,6 +3,7 @@ using ShintView.App.ViewModels;
 using ShintView.Core.Alerts;
 using ShintView.Core.Assistant;
 using ShintView.Core.Disk;
+using ShintView.Core.Measures;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
 using ShintView.Tests.Samples;
@@ -51,10 +52,11 @@ public sealed class AssistantActionTests
     [InlineData(false)]
     public void TheUninstallerOpensOnlyAfterTheButton(bool isAccepted)
     {
-        using var scene = Ask(new AssistantReply(AssistantTopic.Uninstall) { Subject = new AiSubject("Blender 4.5") { ApplicationId = "blender" } });
+        using var scene = Ask(new AssistantReply(AssistantTopic.Uninstall) { Subject = new AiSubject("Blender 4.5") { ApplicationId = "Blender 4.5" } });
         Assert.Empty(scene.Disk.Uninstalled);
+        Assert.Contains(scene.Shell.Dialog!.Facts, fact => fact.Value == @"C:\Program Files\Blender");
         Answer(scene, isAccepted);
-        Assert.Equal(isAccepted ? ["blender"] : [], scene.Disk.Uninstalled);
+        Assert.Equal(isAccepted ? ["Blender 4.5"] : [], scene.Disk.Uninstalled);
         Assert.Equal(isAccepted ? 1 : 0, scene.Assistant.Journal.Count);
     }
 
@@ -80,6 +82,7 @@ public sealed class AssistantActionTests
         var entry = scene.Startup.Entries.Single(other => other.IsManagedByWindows);
         Ask(scene, new AssistantReply(AssistantTopic.StartupOff) { Subject = new AiSubject(entry.Name) { Startup = entry } });
         Assert.Null(scene.Shell.Dialog);
+        Assert.Equal(0, scene.Startup.SettingsOpened);
         Assert.True(scene.Startup.Entries.Single(other => other.Id == entry.Id).IsEnabled);
         Assert.Equal("Open Settings", scene.Assistant.Answer!.MainAction!.Text);
     }
@@ -138,6 +141,87 @@ public sealed class AssistantActionTests
         Answer(scene, isAccepted: true);
         Assert.Empty(scene.Programs.Asked);
         Assert.Equal("ShintView could not find this item. Nothing was done.", scene.Assistant.Answer!.Headline);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AssistantTopic.Startup)]
+    [InlineData(AssistantTopic.StartupOff)]
+    public void AnUnreadStartupIsNotAnEmptyOne(AssistantTopic topic)
+    {
+        using var scene = Prepare();
+        var entry = scene.Startup.Entries[0];
+        scene.Startup.IsUnreadable = true;
+        Ask(scene, new AssistantReply(topic) { Subject = new AiSubject(entry.Name) { Startup = entry } });
+        Assert.Equal("The list could not be read", scene.Assistant.Answer!.Headline);
+        Assert.Null(scene.Shell.Dialog);
+    }
+
+    [AvaloniaFact]
+    public void AChangeThatCannotBeCheckedIsNotCalledARefusal()
+    {
+        using var scene = Prepare();
+        var entry = scene.Startup.Entries[0];
+        Ask(scene, new AssistantReply(AssistantTopic.StartupOff) { Subject = new AiSubject(entry.Name) { Startup = entry } });
+        scene.Startup.IsUnreadable = true;
+        Answer(scene, isAccepted: true);
+        Assert.Equal("ShintView could not check", scene.Shell.Dialog!.Title);
+        Assert.Empty(scene.Assistant.Journal);
+    }
+
+    [AvaloniaFact]
+    public void AProgramThatIsNotSeenIsNotCalledClosed()
+    {
+        using var scene = Ask(new AssistantReply(AssistantTopic.CloseProgram) { Subject = new AiSubject("Blender 4.5") { ApplicationId = "Blender 4.5" } });
+        Assert.Equal("ShintView does not see Blender 4.5 among the open programs", scene.Assistant.Answer!.Headline);
+        Assert.Null(scene.Shell.Dialog);
+    }
+
+    [AvaloniaFact]
+    public void AnOpenProgramIsLinkedToTheFolderItWasInstalledIn()
+    {
+        using var scene = Prepare();
+        ProgramUsage[] programs =
+        [
+            new(@"C:\Program Files\Blender\blender-launcher.exe", "Launcher", ProgramLock.None, []),
+            new(@"C:\Program Files\Other\other.exe", "Other", ProgramLock.None, []),
+        ];
+        scene.Shell.Home.Show(scene.State.Snapshot, scene.State.Verdict, programs, SamplePc.LastHour(scene.State));
+        Ask(scene, new AssistantReply(AssistantTopic.OffTopic));
+        Assert.Equal("Blender 4.5", scene.Ai.Subjects.Single(subject => subject.Name == "Launcher").ApplicationId);
+        Assert.Null(scene.Ai.Subjects.Single(subject => subject.Name == "Other").ApplicationId);
+    }
+
+    [AvaloniaFact]
+    public void AQuestionDoesNotOpenOverAnotherPage()
+    {
+        using var scene = Prepare();
+        scene.Ai.PendingReply = new TaskCompletionSource();
+        Ask(scene, new AssistantReply(AssistantTopic.CloseProgram) { Subject = About("Discord", "discord") });
+        scene.GoTo(scene.Shell.Disk);
+        scene.Ai.PendingReply.SetResult();
+        Scene.Settle();
+        Assert.Null(scene.Shell.Dialog);
+        Assert.Equal("Close Discord", scene.Assistant.Answer!.MainAction!.Text);
+    }
+
+    [AvaloniaFact]
+    public void TheAiNeverReceivesThePlaceOfAFile()
+    {
+        using var scene = Ask(new AssistantReply(AssistantTopic.Files) { Files = new FileSearch(FileCategory.Videos, IsOld: false, null) });
+        Assert.NotEmpty(scene.Ai.Facts!.Rows);
+        Assert.DoesNotContain("Camille", $"{scene.Ai.Facts}", StringComparison.Ordinal);
+        Assert.Contains(scene.Assistant.Answer!.Rows, row => row.Detail!.Contains("Camille", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public void ASoftwareAccidentDoesNotFreezeThePage()
+    {
+        using var scene = Prepare();
+        scene.Ai.PendingReply = new TaskCompletionSource();
+        Ask(scene, new AssistantReply(AssistantTopic.Memory));
+        scene.Ai.PendingReply.SetCanceled(TestContext.Current.CancellationToken);
+        Scene.Settle();
+        Assert.False(scene.Assistant.Answer is { State: AnswerState.Thinking });
     }
 
     [AvaloniaFact]

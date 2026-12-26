@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using ShintView.Core.Programs;
 using ShintView.Core.Services;
 
 namespace ShintView.Core.Assistant;
@@ -98,7 +99,7 @@ internal sealed class LmStudioConnection(LocalServer server, IAiPlaces places) :
             var size = model.Whole("size_bytes");
             var name = model.Text("display_name");
             return new LocalModel(
-                model.Text("key")!, SubjectNumbers.Clean(name ?? "") is { Length: > 0 } clean ? clean : ReadableName(model.Text("key")!), AiSoftware.LmStudio, size, MemoryFor(size))
+                model.Text("key")!, string.IsNullOrWhiteSpace(name) ? ReadableName(model.Text("key")!) : PlainName.Of(name), AiSoftware.LmStudio, size, MemoryFor(size))
             {
                 IsLoaded = model.List("loaded_instances").Any(),
                 CanThink = model.At("capabilities").At("reasoning") is not null,

@@ -79,7 +79,7 @@ public sealed partial class StartupViewModel(
             Text.Format("startup.start.title", ("program", entry.Name)),
             Text.Format("startup.start.text", ("program", entry.Name)),
             Text["startup.start"],
-            Text["dialog.cancel"])))
+            Text["dialog.cancel"]) { Facts = FactsOf(entry) }))
         {
             return false;
         }
@@ -88,7 +88,7 @@ public sealed partial class StartupViewModel(
             Text.Format("startup.stop.title", ("program", entry.Name)),
             Text.Format("startup.stop.text", ("program", entry.Name)),
             Text["startup.stop"],
-            Text["dialog.cancel"]) { Warning = CautionOf(entry.Caution) }))
+            Text["dialog.cancel"]) { Facts = FactsOf(entry), Warning = CautionOf(entry.Caution) }))
         {
             return false;
         }
@@ -109,10 +109,19 @@ public sealed partial class StartupViewModel(
             return true;
         }
 
+        var isRefused = !IsFailed && seen is not null;
         await ask(new DialogViewModel(
-            Text["startup.refused.title"], Text["startup.refused.text"], Text["dialog.understood"]));
+            Text[isRefused ? "startup.refused.title" : "startup.unsure.title"],
+            Text[isRefused ? "startup.refused.text" : "startup.unsure.text"],
+            Text["dialog.understood"]));
         return false;
     }
+
+    private static DialogFact[] FactsOf(StartupEntry entry) =>
+    [
+        new(Text["sheet.publisher"], entry.Publisher ?? Text["sheet.publisher.unknown"]),
+        .. entry.ProgramId?.LastIndexOf('\\') is > 0 and var end ? (DialogFact[])[new(Text["sheet.location"], entry.ProgramId[..end])] : [],
+    ];
 
     protected override void OnLanguageChanged()
     {

@@ -135,6 +135,12 @@ public sealed partial class AiChoiceViewModel : PageViewModel
     public partial TrialState Trial { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOpeningText))]
+    public partial string? OpeningText { get; private set; }
+
+    public bool HasOpeningText => OpeningText is not null;
+
+    [ObservableProperty]
     public partial bool ShowsAdvanced { get; set; }
 
     [ObservableProperty]
@@ -160,7 +166,7 @@ public sealed partial class AiChoiceViewModel : PageViewModel
 
     public string NothingTitle => Text[HasOnlyClosedSoftware ? "ai.closed.title" : "ai.none.title"];
 
-    public string NothingText => Text[HasOnlyClosedSoftware ? "ai.closed.text" : "ai.none.text"];
+    public string NothingText => Text[HasOnlyClosedSoftware ? "ai.closed.text" : HasSuggestion ? "ai.none.text" : "ai.none.how"];
 
     public bool IsTrying => Trial == TrialState.Running;
 
@@ -181,6 +187,12 @@ public sealed partial class AiChoiceViewModel : PageViewModel
         : "";
 
     public bool NeedsStudioHelp => _search.Software.Any(found => found is { Software: AiSoftware.LmStudio, State: SoftwareState.Closed });
+
+    public bool HasLockedSoftware => LockedSoftware is not null;
+
+    public string LockedText => Text.Format("ai.locked", ("software", LockedSoftware is { } locked ? NameOf(locked.Software) : ""));
+
+    private SoftwareFound? LockedSoftware => _search.Software.FirstOrDefault(found => found.State == SoftwareState.Locked);
 
     public static string NameOf(AiSoftware software) => software switch
     {
@@ -215,6 +227,10 @@ public sealed partial class AiChoiceViewModel : PageViewModel
         {
             _search = new([], [], []);
         }
+        finally
+        {
+            IsSearching = false;
+        }
 
         Software = [.. _search.Software.Select(found => new SoftwareRow(found.Software, found.State))];
         var kept = Suggestion?.HasJustInstalled == true ? null : Selected?.Model ?? Connected;
@@ -237,12 +253,13 @@ public sealed partial class AiChoiceViewModel : PageViewModel
         }
 
         Cards = cards;
-        IsSearching = false;
         State = PageState.Ready;
         Suggestion?.Refresh(_search);
         OnPropertyChanged(nameof(HasLoneFiles));
         OnPropertyChanged(nameof(LoneFilesText));
         OnPropertyChanged(nameof(NeedsStudioHelp));
+        OnPropertyChanged(nameof(HasLockedSoftware));
+        OnPropertyChanged(nameof(LockedText));
         ConnectCommand.NotifyCanExecuteChanged();
     }
 
@@ -259,15 +276,17 @@ public sealed partial class AiChoiceViewModel : PageViewModel
         using var trial = new CancellationTokenSource();
         _trial = trial;
         Trial = TrialState.Running;
+        var ending = TrialState.NoAnswer;
         try
         {
             var result = await _ai.TryAsync(card.Model, trial.Token);
-            Trial = result switch
+            ending = result switch
             {
                 AiTrial.Passed => TrialState.None,
                 AiTrial.CannotUseTools => TrialState.CannotUseTools,
                 _ => TrialState.NoAnswer,
             };
+            Trial = ending;
             if (result == AiTrial.Passed)
             {
                 Connected = card.Model;
@@ -276,15 +295,25 @@ public sealed partial class AiChoiceViewModel : PageViewModel
         }
         catch (OperationCanceledException)
         {
-            Trial = TrialState.None;
+            ending = TrialState.None;
         }
         finally
         {
+            Trial = ending;
             _trial = null;
         }
     }
 
-    public Task<bool> AcceptsMemoryAsync(LocalModel model) => AcceptsWeightAsync(new AiCard(model, long.MaxValue));
+    public async Task<bool> AcceptsMemoryAsync(LocalModel model)
+    {
+        if (model.IsLoaded)
+        {
+            await SearchAsync();
+            model = _search.Models.FirstOrDefault(other => other.Id == model.Id && other.Software == model.Software) ?? model with { IsLoaded = false };
+        }
+
+        return await AcceptsWeightAsync(new AiCard(model, long.MaxValue));
+    }
 
     private async Task<bool> AcceptsWeightAsync(AiCard card)
     {
@@ -318,8 +347,10 @@ public sealed partial class AiChoiceViewModel : PageViewModel
     [RelayCommand]
     private async Task OpenSoftwareAsync(SoftwareRow row)
     {
-        await _ai.OpenAsync(row.Software);
+        OpeningText = Text.Format("ai.opening", ("software", row.Name));
+        var isOpen = await _ai.OpenAsync(row.Software);
         await SearchAsync();
+        OpeningText = !isOpen && row.Software == AiSoftware.Ollama ? Text["ai.opening.silent"] : null;
     }
 
     [RelayCommand]

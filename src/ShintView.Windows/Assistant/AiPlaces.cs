@@ -96,11 +96,23 @@ public sealed class AiPlaces(Func<DiskTree?> tree) : IAiPlaces
         }
     }
 
-    public long? SizeOfModelFile(string path) =>
-        Path.IsPathFullyQualified(path) && !path.StartsWith(@"\\", StringComparison.Ordinal)
-            && path.EndsWith(ModelFile, StringComparison.OrdinalIgnoreCase) && File.Exists(path)
-            ? new FileInfo(path).Length
-            : null;
+    public long? SizeOfModelFile(string path)
+    {
+        try
+        {
+            var file = Path.IsPathFullyQualified(path) ? new FileInfo(Path.GetFullPath(path)) : null;
+            return file is not null && file.Extension.Equals(ModelFile, StringComparison.OrdinalIgnoreCase)
+                && Path.GetPathRoot(file.FullName) is [var letter, ':', ..] root && char.IsAsciiLetter(letter)
+                && new DriveInfo(root).DriveType is DriveType.Fixed or DriveType.Removable
+                && file.Exists
+                ? file.Length
+                : null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
 
     private static string? ProgramOf(AiSoftware software) => (software switch
     {

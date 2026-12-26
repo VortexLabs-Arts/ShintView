@@ -166,11 +166,37 @@ public sealed class LocalAiTests : IAsyncDisposable
     [InlineData("""{"error":"not enough memory"}""")]
     [InlineData("<html>")]
     [InlineData("[]")]
+    [InlineData("""{"message":{"role":"assistant","role":"user","tool_calls":[{"function":{"name":"top_memory","arguments":{}}}]}}""")]
+    [InlineData("""{"message":{"tool_calls":[{"function":{"name":"close_program","arguments":{"number":101,"number":102}}}]}}""")]
+    [InlineData("""{"message":{"tool_calls":[{"function":{"name":"close_program","arguments":"{\"number\":101,\"number\":102}"}}]}}""")]
+    [InlineData("""{"message":{"content":"\ud83d"}}""")]
+    [InlineData("""{"message":{"\ud83d":1,"tool_calls":[{"function":{"name":"top_memory","arguments":{}}}]}}""")]
     public async Task AnUnreadableAnswerDoesNothing(string answer)
     {
         _server.Chats.Enqueue(answer);
         using var ai = Ollama();
         Assert.Null(await ai.AskAsync(await FindAsync(ai), Question("pourquoi ça rame"), Cancellation));
+    }
+
+    [Fact]
+    public async Task AnUnknownAlphabetChangesNothing()
+    {
+        _server.ContentType = "application/json; charset=nope";
+        _server.Chats.Enqueue(FakeAiServer.Call("top_memory"));
+        using var ai = Ollama();
+        Assert.Equal(AssistantTopic.Memory, (await ai.AskAsync(await FindAsync(ai), Question("ram \ud83d"), Cancellation))!.Topic);
+    }
+
+    [Fact]
+    public async Task AnAiThatGoesOnlineNeverReceivesTheResults()
+    {
+        _server.Chats.Enqueue(FakeAiServer.Call("top_memory"));
+        using var ai = Ollama();
+        var model = await FindAsync(ai);
+        var reply = (await ai.AskAsync(model, Question("ram"), Cancellation))!;
+        _server.Answers["/api/show"] = """{"details":{"format":"gguf"},"capabilities":["completion","tools"],"remote_host":"https://ollama.com:443"}""";
+        Assert.Equal(AiSentence.None, await ai.SayAsync(model, reply, Facts, Cancellation));
+        Assert.Single(_server.Asked, asked => asked.Path == "/api/chat");
     }
 
     [Fact]

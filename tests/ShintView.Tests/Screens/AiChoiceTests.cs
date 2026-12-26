@@ -122,16 +122,21 @@ public sealed class AiChoiceTests
     public void AClosedAppIsOfferedForOpening()
     {
         using var scene = Choose(SampleAi.Closed, out var choice);
-        Assert.Equal("Your AI app is closed", choice.NothingTitle);
+        Assert.Equal("Your AI app is not ready", choice.NothingTitle);
         Assert.True(choice.NeedsStudioHelp);
         Assert.Contains("Mistral-7B-Instruct-Q4.gguf", choice.LoneFilesText, StringComparison.Ordinal);
         choice.Suggestion!.InstallCommand.Execute(null);
         Assert.Equal("Open Ollama or LM Studio first", scene.Shell.Dialog!.Title);
         scene.Shell.Dialog.ConfirmCommand.Execute(null);
 
+        choice.OpenSoftwareCommand.Execute(choice.Software[0]);
+        Scene.Settle();
+        Assert.StartsWith("Ollama is not answering yet", choice.OpeningText, StringComparison.Ordinal);
+
         scene.Ai.SearchOnceOpened = SampleAi.One;
         choice.OpenSoftwareCommand.Execute(choice.Software[0]);
         Scene.Settle();
+        Assert.Null(choice.OpeningText);
         Assert.Equal(1, choice.UsableCount);
     }
 
@@ -191,10 +196,30 @@ public sealed class AiChoiceTests
         suggestion.OpenOllamaPageCommand.Execute(null);
         Assert.Equal([new Uri("https://ollama.com/download")], scene.Browser.Opened);
 
+        suggestion.ResumeCommand.Execute(null);
+        Scene.Settle();
+        Assert.StartsWith("Ollama is not on your PC yet", suggestion.Problem, StringComparison.Ordinal);
+
         scene.Ai.Search = SampleAi.OnlySoftware;
         suggestion.ResumeCommand.Execute(null);
         Scene.Settle();
         Assert.Equal("Download Ministral 3 3B?", scene.Shell.Dialog!.Title);
+    }
+
+    [AvaloniaFact]
+    public void WithoutASuggestionTheWayToGetAnAiIsStillExplained()
+    {
+        using var scene = new Scene(suggestsAnAi: false);
+        scene.OpenAssistant(SampleAi.Nothing).ChooseAiCommand.Execute(null);
+        Assert.False(scene.Assistant.Choice.HasSuggestion);
+        Assert.StartsWith("To add one, install Ollama or LM Studio", scene.Assistant.Choice.NothingText, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public void APasswordIsExplained()
+    {
+        using var scene = Choose(SampleAi.Nothing with { Software = [new(AiSoftware.LmStudio, SoftwareState.Locked)] }, out var choice);
+        Assert.StartsWith("LM Studio asks for a password", choice.LockedText, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]

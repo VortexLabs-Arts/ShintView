@@ -1,7 +1,7 @@
 using System.Net;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using ShintView.Core.Programs;
 
 namespace ShintView.Core.Assistant;
 
@@ -48,7 +48,7 @@ internal abstract partial class AiConnection(LocalServer server) : IDisposable
         name = name.EndsWith(":latest", StringComparison.Ordinal) ? name[..^7] : name;
         var words = name.Split(['-', ':', '_'], StringSplitOptions.RemoveEmptyEntries)
             .Select(word => Weight().IsMatch(word) ? word.ToUpperInvariant() : $"{char.ToUpperInvariant(word[0])}{word[1..]}");
-        return SubjectNumbers.Clean(string.Join(' ', words)) is { Length: > 0 } readable ? readable : "?";
+        return PlainName.Of(string.Join(' ', words));
     }
 
     protected static AiMessage? ReadMessage(JsonNode? message)
@@ -69,17 +69,8 @@ internal abstract partial class AiConnection(LocalServer server) : IDisposable
         return function is not null && call is null ? null : new AiMessage((JsonObject)raw.DeepClone(), call, raw.Text("content"));
     }
 
-    private static JsonObject? ReadArguments(string text)
-    {
-        try
-        {
-            return string.IsNullOrWhiteSpace(text) ? [] : JsonNode.Parse(text) as JsonObject;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
+    private static JsonObject? ReadArguments(string text) =>
+        string.IsNullOrWhiteSpace(text) ? [] : Json.Read(text) as JsonObject;
 
     [GeneratedRegex(@"^\d+(\.\d+)?b$", RegexOptions.IgnoreCase)]
     private static partial Regex Weight();

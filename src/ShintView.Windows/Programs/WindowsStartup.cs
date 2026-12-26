@@ -76,7 +76,7 @@ public sealed class WindowsStartup : IStartupPrograms
 
             yield return Describe(
                 $@"{owner}\{StartupSwitch.StartupFolder}\{file.Name}",
-                Path.GetFileNameWithoutExtension(file.Name),
+                Path.GetFileNameWithoutExtension(file.Name) is { Length: > 0 } name ? name : file.Name,
                 ProgramOf(file),
                 StartupSwitch.IsOn(switches, StartupSwitch.StartupFolder, file.Name));
         }
@@ -93,7 +93,7 @@ public sealed class WindowsStartup : IStartupPrograms
         {
             return Shortcut.Read(file.FullName) is var (target, arguments) ? StartupCommand.ProgramOf(target, arguments) : null;
         }
-        catch (COMException)
+        catch (Exception error) when (error is COMException or UnauthorizedAccessException or IOException or ArgumentException)
         {
             return null;
         }

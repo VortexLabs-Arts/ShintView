@@ -18,10 +18,10 @@ public sealed class SamplePrograms : IProgramActions
         return Task.FromResult(ClosesNicely);
     }
 
-    public Task ForceCloseAsync(string programId, CancellationToken cancellation)
+    public Task<bool> ForceCloseAsync(string programId, CancellationToken cancellation)
     {
         Forced.Add(programId);
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
 }
 

@@ -1,9 +1,37 @@
+using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace ShintView.Core.Assistant;
 
 internal static class Json
 {
+    private static readonly JsonDocumentOptions Strictly = new() { AllowDuplicateProperties = false };
+
+    // JsonNode reads names and texts later, so a broken one would throw far from here.
+    public static JsonNode? Read(ReadOnlySpan<byte> text)
+    {
+        try
+        {
+            var reader = new Utf8JsonReader(text);
+            while (reader.Read())
+            {
+                if (reader.TokenType is JsonTokenType.PropertyName or JsonTokenType.String)
+                {
+                    reader.GetString();
+                }
+            }
+
+            return JsonNode.Parse(text, documentOptions: Strictly);
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    public static JsonNode? Read(string text) => Read(Encoding.UTF8.GetBytes(text));
+
     public static JsonNode? At(this JsonNode? node, string name) => node is JsonObject value ? value[name] : null;
 
     public static string? Text(this JsonNode? node, string name) =>

@@ -137,7 +137,8 @@ public sealed class LocalAi : ILocalAi, IDisposable
 
     public async Task<AiSentence> SayAsync(LocalModel model, AssistantReply reply, AiFacts facts, CancellationToken cancellation)
     {
-        if (_last is not { Message.Call: not null } turn || !ReferenceEquals(turn.Reply, reply) || ConnectionOf(model) is not { } connection)
+        if (_last is not { Message.Call: not null } turn || !ReferenceEquals(turn.Reply, reply) || ConnectionOf(model) is not { } connection
+            || !await connection.IsLocalAsync(model, cancellation).ConfigureAwait(false))
         {
             return AiSentence.None;
         }

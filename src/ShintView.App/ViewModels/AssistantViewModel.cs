@@ -6,6 +6,7 @@ using ShintView.Core.Alerts;
 using ShintView.Core.Assistant;
 using ShintView.Core.Disk;
 using ShintView.Core.Measures;
+using ShintView.Core.Programs;
 using ShintView.Core.Services;
 
 namespace ShintView.App.ViewModels;
@@ -20,7 +21,7 @@ public enum AssistantScreen
 
 public sealed record PcReading(SystemSnapshot Snapshot, Verdict Verdict, IReadOnlyList<ProgramUsage> Programs);
 
-public sealed record PastReading(IReadOnlyList<SlowdownRow> Slowdowns, string Nothing);
+public sealed record PastReading(int Count, IReadOnlyList<SlowdownRow> Slowdowns, string Nothing);
 
 public sealed record AssistantDoors(
     Func<PcReading?> Pc, Func<PastReading> Past, Action<DiskFilter> Disk, Action Programs, Action Startup, Action<string> Sheet);
@@ -31,9 +32,12 @@ public sealed partial class AssistantViewModel : PageViewModel
 {
     public const int LongestQuestion = 300;
     private const int ShownPrograms = 3;
+    private const int QuietProcessor = 5;
+    private const int BusyProcessor = 25;
     private const int ShownItems = 5;
     private const int ShownStartup = 8;
     private const int LongestHistory = 20;
+    private const int LongestRowForAi = 160;
     private static readonly TimeSpan ModelStays = TimeSpan.FromMinutes(2);
 
     private readonly AssistantServices _services;
@@ -87,6 +91,8 @@ public sealed partial class AssistantViewModel : PageViewModel
     }
 
     public AiChoiceViewModel Choice { get; }
+
+    public bool IsShown { get; set; }
 
     public IReadOnlyList<ReadyQuestion> Questions => ReadyQuestion.All;
 
@@ -231,7 +237,7 @@ public sealed partial class AssistantViewModel : PageViewModel
                     AcceptedKind.ReadEverything => "journal.everything",
                     _ => "journal.installed",
                 },
-                ("name", action.Name),
+                ("name", PlainName.Of(action.Name)),
                 ("size", Format.Size(action.Size ?? 0))))),
     ];
 
@@ -279,7 +285,10 @@ public sealed partial class AssistantViewModel : PageViewModel
 
         if (reply.ActsOnThePc)
         {
-            answer.MainAction?.Command.Execute(null);
+            if (IsShown && ShowsAnswer && Answer == answer && answer.MainAction is { LeavesShintView: false } action)
+            {
+                action.Command.Execute(null);
+            }
         }
         else if (reply.Topic is not (AssistantTopic.OffTopic or AssistantTopic.Scan))
         {
@@ -296,18 +305,20 @@ public sealed partial class AssistantViewModel : PageViewModel
         }
 
         answer.State = AnswerState.Thinking;
-        if (DateTime.UtcNow - _lastUse > ModelStays && !await Choice.AcceptsMemoryAsync(model))
-        {
-            ShowQuestions();
-            return false;
-        }
-
+        var isAnswered = false;
         using var thinking = new CancellationTokenSource();
         _thinking = thinking;
         try
         {
+            if (DateTime.UtcNow - _lastUse > ModelStays && !await Choice.AcceptsMemoryAsync(model))
+            {
+                ShowQuestions();
+                return false;
+            }
+
             var question = new AiQuestion(answer.Question, Text.Language, await FindSubjectsAsync());
             answer.Reply = await _services.Ai.AskAsync(model, question, thinking.Token);
+            isAnswered = answer.Reply is not null;
         }
         catch (OperationCanceledException)
         {
@@ -322,14 +333,14 @@ public sealed partial class AssistantViewModel : PageViewModel
         finally
         {
             _lastUse = DateTime.UtcNow;
+            answer.State = isAnswered ? answer.State : AnswerState.Failed;
             if (_thinking == thinking)
             {
                 _thinking = null;
             }
         }
 
-        answer.State = answer.Reply is null ? AnswerState.Failed : answer.State;
-        return answer.Reply is not null;
+        return isAnswered;
     }
 
     private async Task FillAsync(AnswerViewModel answer)
@@ -375,7 +386,7 @@ public sealed partial class AssistantViewModel : PageViewModel
                 FillReadingEverything(answer);
                 break;
             case AssistantTopic.Uninstall:
-                FillUninstall(answer, reply.Subject!);
+                await FillUninstallAsync(answer, reply.Subject!);
                 break;
             case AssistantTopic.StartupOn or AssistantTopic.StartupOff:
                 await FillStartupChangeAsync(answer, reply.Subject!, reply.Topic == AssistantTopic.StartupOn);
@@ -440,7 +451,7 @@ public sealed partial class AssistantViewModel : PageViewModel
         answer.State = AnswerState.Thinking;
         try
         {
-            var facts = new AiFacts(answer.Headline, answer.Detail, [.. answer.Rows.Select(row => $"{row}")]);
+            var facts = new AiFacts(answer.Headline, answer.Detail, [.. answer.Rows.Select(row => PlainName.Of(row.ForAi ?? $"{row}", LongestRowForAi))]);
             answer.Sentence = await _services.Ai.SayAsync(model, reply, facts, thinking.Token);
         }
         catch (OperationCanceledException)
@@ -448,6 +459,8 @@ public sealed partial class AssistantViewModel : PageViewModel
         }
         finally
         {
+            ShowSentence(answer);
+            answer.State = AnswerState.Ready;
             _lastUse = DateTime.UtcNow;
             if (_thinking == thinking)
             {
@@ -455,14 +468,13 @@ public sealed partial class AssistantViewModel : PageViewModel
             }
         }
 
-        ShowSentence(answer);
-        answer.State = AnswerState.Ready;
     }
 
     private void FillSlowness(AnswerViewModel answer)
     {
         if (_doors.Pc() is not { } pc)
         {
+            answer.Headline = Text["answer.measuring"];
             return;
         }
 
@@ -483,6 +495,7 @@ public sealed partial class AssistantViewModel : PageViewModel
     {
         if (_doors.Pc() is not { } pc || ProgramRanking.Greediest(pc.Programs, measure, ShownPrograms) is not [var first, ..] greediest)
         {
+            answer.Headline = Text["answer.measuring"];
             return;
         }
 
@@ -493,9 +506,11 @@ public sealed partial class AssistantViewModel : PageViewModel
                 ("program", first.Name),
                 ("used", Format.Size(first.MemoryBytes)),
                 ("total", Format.Size(pc.Snapshot.MemoryTotal)))
-            : first.ProcessorPercent < 5
-                ? Text["answer.processor.quiet"]
-                : Text.Format("answer.processor", ("program", first.Name), ("percent", Format.Percent(first.ProcessorPercent)));
+            : first.ProcessorPercent >= QuietProcessor
+                ? Text.Format("answer.processor", ("program", first.Name), ("percent", Format.Percent(first.ProcessorPercent)))
+                : pc.Snapshot.ProcessorPercent < BusyProcessor
+                    ? Text["answer.processor.quiet"]
+                    : Text.Format("answer.processor.spread", ("percent", Format.Percent(pc.Snapshot.ProcessorPercent)));
         answer.Detail = Text.Format(
             HasAi(greediest) ? "answer.programs.with.ai" : "answer.programs",
             ("count", Format.Count(greediest.Count)),
@@ -606,18 +621,30 @@ public sealed partial class AssistantViewModel : PageViewModel
     }
 
     private static AnswerRow DescribeFile(FoundItem item, DiskFilter filter) => new(
-        item.Name,
+        PlainName.Of(item.Name, int.MaxValue),
         filter == DiskFilter.LargeAndOld && item.Modified is { } date
             ? Text.Format("answer.old.row", ("date", Format.Date(date)), ("location", item.Location))
             : item.Location,
         item.Growth is { } growth ? $"+{Format.Size(growth)}" : Format.Size(item.Size))
     {
         Icon = filter == DiskFilter.Grown ? "Icon.Folder" : "Icon.File",
+        ForAi = string.Join(", ", new[]
+        {
+            PlainName.Of(item.Name),
+            item.Modified is { } modified ? Format.Date(modified) : null,
+            Format.Size(item.Growth ?? item.Size),
+        }.OfType<string>()),
     };
 
     private async Task FillStartupAsync(AnswerViewModel answer)
     {
         var entries = _programs.Startup is { } startup ? await startup.LoadAsync() : [];
+        if (_programs.Startup is null or { IsFailed: true })
+        {
+            ShowUnreadStartup(answer);
+            return;
+        }
+
         var active = entries.Where(entry => entry.IsEnabled).ToArray();
         answer.Headline = active.Length switch
         {

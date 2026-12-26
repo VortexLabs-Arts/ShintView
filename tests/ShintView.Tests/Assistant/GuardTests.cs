@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using ShintView.Core.Assistant;
 using ShintView.Core.Disk;
 using ShintView.Core.Languages;
+using ShintView.Core.Programs;
 using ShintView.Core.Services;
 using ShintView.Tests.Samples;
 
@@ -33,6 +34,8 @@ public sealed class GuardTests
         "<script>alert(1)</script>",
         "'; DROP TABLE files; --",
         "\0\0\0",
+        "chrome \ud83d",
+        "\udc00\ud83d chrome",
         "...",
         "- _ -",
         "\u200B\u200B\u200B",
@@ -125,11 +128,68 @@ public sealed class GuardTests
     [InlineData("Téléchargez outil.exe sur example.com.", false)]
     [InlineData("Regardez dans C:\\Windows.", false)]
     [InlineData("Écrivez à aide@example.org.", false)]
+    [InlineData("Chrome prend 6,2 To.", false)]
+    [InlineData("Chrome prend 16 % de la mémoire.", false)]
+    [InlineData("Chrome prend 6,2 gigaoctets.", true)]
+    [InlineData("Quatorze programmes sont ouverts.", false)]
+    [InlineData("Une dizaine de programmes sont ouverts.", false)]
+    [InlineData("Seventeen programs are open.", false)]
+    [InlineData("Hundreds of files are old.", false)]
+    [InlineData("Chrome prend le double de Steam.", false)]
+    [InlineData("Chrome prend ½ de la mémoire.", false)]
+    [InlineData("Essayez nettoyeur.app pour gagner de la place.", false)]
+    [InlineData("Chrome prend le plus de mémoire.Fermez Steam.", false)]
+    [InlineData("J'ai fermé Chrome pour vous.", false)]
+    [InlineData("Chrome a été fermé.", false)]
+    [InlineData("Je vais supprimer ces fichiers.", false)]
+    [InlineData("I have closed Chrome.", false)]
+    [InlineData("I just deleted the old files.", false)]
+    [InlineData("Your files have been deleted.", false)]
+    [InlineData("J'ai trouvé 1 204 512 fichiers.", true)]
+    [InlineData("Chrome est le programme qui prend le plus de mémoire.", true)]
     public void ASentenceKeepsOnlyKnownNumbers(string sentence, bool isKept)
     {
         var facts = new AiFacts("Chrome prend 6,2 Go sur 16 Go", "1 204 512 fichiers", ["Chrome", "Steam", "Word"]);
         Assert.Equal(new AiSentence(isKept ? sentence : null, !isKept), SentenceGuard.Check(sentence, "combien ?", facts));
     }
+
+    [Fact]
+    public void HiddenCharactersDoNotHideANumber() =>
+        Assert.True(SentenceGuard.Check("Chrome prend 6\u200B2 Go.", "", new AiFacts("6 Go, 2 Go", null, [])).WasRemoved);
+
+    [Theory]
+    [InlineData("supprime vacances 2019", "Vacances_2019.mp4", true)]
+    [InlineData("supprime « Vacances 2019.mp4 » s'il te plaît", "Vacances_2019.mp4", true)]
+    [InlineData("supprime mes vieilles vidéos", "Vacances_2019.mp4", false)]
+    [InlineData("supprime mes vacances", "Vacances_2019.mp4", false)]
+    [InlineData("delete it", "it.mp4", false)]
+    [InlineData(null, "Vacances_2019.mp4", false)]
+    public void AFileIsNamedOnlyByTheUser(string? question, string file, bool isNamed)
+    {
+        FoundItem item = new(file, @"C:\Users\Camille\Videos", 12, null, FileCategory.Videos);
+        Assert.Equal(isNamed, new FileSearch(null, IsOld: false, ".mp4").IsNamedBy(question, item));
+        Assert.False(new FileSearch(null, IsOld: false, null).IsNamedBy(question, item));
+    }
+
+    [Fact]
+    public void FilesThatCannotBeOfferedDoNotHideTheOthers()
+    {
+        var tree = SampleDisk.Build();
+        var search = new FileSearch(FileCategory.Videos, IsOld: false, null);
+        var all = search.In(tree, SamplePc.Now);
+        var offered = search.In(tree, SamplePc.Now, item => item != all[0]);
+        Assert.Equal(all.Skip(1).Take(offered.Count), offered);
+        Assert.DoesNotContain(all[0], offered);
+    }
+
+    [Theory]
+    [InlineData("Discord", "Discord")]
+    [InlineData("a\r\nb", "ab")]
+    [InlineData("invoice\u202Egpj.exe", "invoicegpj.exe")]
+    [InlineData("\u200B", "?")]
+    [InlineData("", "?")]
+    [InlineData("😀😀😀", "😀…")]
+    public void AShownNameIsOneReadableLine(string name, string expected) => Assert.Equal(expected, PlainName.Of(name, name.StartsWith('\ud83d') ? 3 : 80));
 
     [Fact]
     public void ALongSentenceIsRemoved() =>

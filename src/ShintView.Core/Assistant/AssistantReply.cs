@@ -40,6 +40,8 @@ public enum AiSetting
 
 public sealed record AiSubject(string Name)
 {
+    public string Name { get; init; } = PlainName.Of(Name);
+
     public string? ProgramId { get; init; }
 
     public StartupEntry? Startup { get; init; }

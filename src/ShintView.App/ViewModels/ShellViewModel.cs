@@ -45,7 +45,7 @@ public sealed partial class ShellViewModel : ObservableObject
             AskAsync,
             new AssistantDoors(
                 () => Home.Reading,
-                () => new PastReading(Home.Slowdowns, Home.PastText),
+                () => new PastReading(Home.SlowdownCount, Home.Slowdowns, Home.PastText),
                 OpenDisk,
                 () => OpenPrograms(0),
                 () => OpenPrograms(1),
@@ -143,6 +143,7 @@ public sealed partial class ShellViewModel : ObservableObject
 
     partial void OnCurrentChanged(NavigationItem value)
     {
+        Assistant?.IsShown = value.Page == Assistant;
         if (value.Page == Disk)
         {
             _ = Disk.RefreshDrivesAsync();

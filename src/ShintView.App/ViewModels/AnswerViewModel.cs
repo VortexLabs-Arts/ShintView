@@ -30,6 +30,8 @@ public sealed record AnswerRow(string Name, string? Detail, string Value)
 
     public object? Target { get; init; }
 
+    public string? ForAi { get; init; }
+
     public bool HasMark => HasPicture || Icon is not null;
 
     public bool HasPicture => Initial is not null;
@@ -43,7 +45,10 @@ public sealed record AnswerRow(string Name, string? Detail, string Value)
     public override string ToString() => string.Join(", ", new[] { Name, Detail, Value }.Where(text => !string.IsNullOrEmpty(text)));
 }
 
-public sealed record AnswerAction(string Text, ICommand Command);
+public sealed record AnswerAction(string Text, ICommand Command)
+{
+    public bool LeavesShintView { get; init; }
+}
 
 public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic) : ObservableObject
 {

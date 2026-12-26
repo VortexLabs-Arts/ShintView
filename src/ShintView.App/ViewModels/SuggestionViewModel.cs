@@ -44,6 +44,10 @@ public sealed partial class SuggestionViewModel(
     [NotifyPropertyChangedFor(nameof(ProgressText))]
     public partial double Percent { get; private set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Problem), nameof(HasProblem))]
+    public partial bool IsStillMissing { get; private set; }
+
     public LocalModel Model => suggestion.Model;
 
     public bool HasJustInstalled { get; private set; }
@@ -82,6 +86,7 @@ public sealed partial class SuggestionViewModel(
         SuggestionState.TooHeavy => Text["suggest.tooheavy"],
         SuggestionState.Cancelled => Text["suggest.cancelled"],
         SuggestionState.Cut => Text["suggest.cut"],
+        SuggestionState.NeedsSoftware when IsStillMissing => Text["suggest.missing"],
         SuggestionState.NoSpace => Text.Format("suggest.nospace", ("size", Texts.Format.Size(Model.Size + SpaceKeptFree))),
         _ => null,
     };
@@ -203,7 +208,8 @@ public sealed partial class SuggestionViewModel(
     private async Task ResumeAsync()
     {
         await searchAgain();
-        if (_software is not null)
+        IsStillMissing = NeedsSoftware;
+        if (!NeedsSoftware)
         {
             await InstallAsync();
         }

@@ -687,18 +687,27 @@ public sealed partial class DiskViewModel : PageViewModel
     private Task RecycleFoundAsync(FoundRow row) => AskAndRecycleAsync(row.Item);
 
     [RelayCommand]
-    private Task<bool> UninstallAsync(FoundRow row) => UninstallAsync(row.Name, row.Item.ApplicationId ?? "", _ask);
+    private Task<bool> UninstallAsync(FoundRow row) => UninstallAsync(row.Item, _ask);
 
-    public async Task<bool> UninstallAsync(string name, string applicationId, Func<DialogViewModel, Task<bool>> confirm)
+    public async Task<bool> UninstallAsync(FoundItem application, Func<DialogViewModel, Task<bool>> confirm)
     {
         var dialog = new DialogViewModel(
-            Text.Format("uninstall.title", ("name", name)), Text["uninstall.text"], Text["disk.uninstall"], Text["dialog.cancel"]);
+            Text.Format("uninstall.title", ("name", application.Name)), Text["uninstall.text"], Text["disk.uninstall"], Text["dialog.cancel"])
+        {
+            Facts =
+            [
+                new(Text["sheet.publisher"], application.Publisher ?? Text["sheet.publisher.unknown"]),
+                .. application.Location.Contains('\\', StringComparison.Ordinal)
+                    ? (DialogFact[])[new(Text["sheet.location"], application.Location)] : [],
+                .. application.Size > 0 ? (DialogFact[])[new(Text["column.size"], Format.Size(application.Size))] : [],
+            ],
+        };
         if (!await confirm(dialog))
         {
             return false;
         }
 
-        var result = await _actions.UninstallAsync(applicationId);
+        var result = await _actions.UninstallAsync(application.ApplicationId ?? "");
         if (result == UninstallResult.Opened)
         {
             _ = ForgetUninstalledAsync(looks: 20);

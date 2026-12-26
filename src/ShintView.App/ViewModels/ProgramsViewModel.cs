@@ -121,8 +121,8 @@ public sealed partial class ProgramsViewModel : PageViewModel
 
     public Task RefreshStartupAsync() => Startup?.LoadAsync() ?? Task.CompletedTask;
 
-    public Task<bool> CloseAsync(ProgramUsage program, CancellationToken cancellation) =>
-        CloseAsync(program.Id, program.Name, cancellation);
+    public Task<bool> CloseAsync(ProgramUsage program, Func<DialogViewModel, Task<bool>> confirm, CancellationToken cancellation) =>
+        CloseAsync(program.Id, program.Name, confirm, cancellation);
 
     public static string? LockReasonOf(ProgramLock programLock) => programLock switch
     {
@@ -278,7 +278,7 @@ public sealed partial class ProgramsViewModel : PageViewModel
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task CloseAsync(ProgramRow row, CancellationToken cancellation) =>
-        await CloseAsync(row.Id, row.Name, cancellation);
+        await CloseAsync(row.Id, row.Name, _ask, cancellation);
 
     [RelayCommand]
     private async Task CloseFromSheetAsync(CancellationToken cancellation)
@@ -286,11 +286,11 @@ public sealed partial class ProgramsViewModel : PageViewModel
         if (Sheet?.Program is { } program)
         {
             Sheet = null;
-            await CloseAsync(program, cancellation);
+            await CloseAsync(program, _ask, cancellation);
         }
     }
 
-    private async Task<bool> CloseAsync(string id, string name, CancellationToken cancellation)
+    private async Task<bool> CloseAsync(string id, string name, Func<DialogViewModel, Task<bool>> confirm, CancellationToken cancellation)
     {
         _closing.Add(id);
         Refresh();
@@ -306,13 +306,7 @@ public sealed partial class ProgramsViewModel : PageViewModel
                 Text["programs.force.text"],
                 Text["programs.force.confirm"],
                 Text["programs.force.cancel"]);
-            if (!await _ask(dialog))
-            {
-                return false;
-            }
-
-            await _actions.ForceCloseAsync(id, cancellation);
-            return true;
+            return await confirm(dialog) && await _actions.ForceCloseAsync(id, cancellation);
         }
         finally
         {
