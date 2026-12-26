@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
 using ShintView.Windows.Desktop;
 using Velopack;
 using Velopack.Locators;
@@ -32,6 +34,13 @@ internal static class Program
                 break;
             case "window":
                 Application.Run(new Form { Text = "ShintView test", ShowInTaskbar = true });
+                break;
+            case "uninstall":
+                Process.Start(Environment.ProcessPath!, ["uninstall-window", arguments[1]]);
+                break;
+            case "uninstall-window":
+                Application.Run(new Form { Text = "ShintView test uninstaller" });
+                Registry.CurrentUser.DeleteSubKey(arguments[1]);
                 break;
             case "fullscreen":
                 Application.Run(FullScreen(isTopmost: arguments.Contains("topmost")));

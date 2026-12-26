@@ -598,7 +598,7 @@ public sealed partial class DiskViewModel : PageViewModel
     {
         var dialog = new DialogViewModel(
             Text.Format("uninstall.title", ("name", row.Name)), Text["uninstall.text"], Text["disk.uninstall"], Text["dialog.cancel"]);
-        if (await _ask(dialog) && !_actions.Uninstall(row.Item.ApplicationId ?? ""))
+        if (await _ask(dialog) && await _actions.UninstallAsync(row.Item.ApplicationId ?? "") == UninstallResult.Failed)
         {
             await _ask(new DialogViewModel(Text["uninstall.failed.title"], Text["uninstall.failed.text"], Text["dialog.understood"]));
         }

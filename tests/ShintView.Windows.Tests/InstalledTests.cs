@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.Runtime.Versioning;
+using FlaUI.Core.Definitions;
 using Microsoft.Win32;
 using ShintView.Core.Disk;
 using ShintView.Core.Services;
+using ShintView.Core.Settings;
 using ShintView.Windows.Disk;
 using ShintView.Windows.Programs;
 
@@ -37,10 +39,10 @@ public sealed class InstalledTests(ITestOutputHelper output)
             Assert.Equal(RecycleResult.Locked, RecycleGuard.Check(drive.Root + "Games", out _));
 
             var before = Processes();
-            Assert.True(disk.Uninstall(item.ApplicationId!));
+            Assert.Equal(UninstallResult.Opened, await disk.UninstallAsync(item.ApplicationId!));
             var opened = Assert.Single(Processes().Except(before));
             Process.GetProcessById(opened).Kill();
-            Assert.False(disk.Uninstall(@"me\Nothing"));
+            Assert.Equal(UninstallResult.Failed, await disk.UninstallAsync(@"me\Nothing"));
         }
         finally
         {
@@ -50,6 +52,120 @@ public sealed class InstalledTests(ITestOutputHelper output)
         static HashSet<int> Processes() =>
             [.. Process.GetProcessesByName(Path.GetFileNameWithoutExtension(TestProgram.Location)).Select(process => process.Id)];
     }
+
+    [Fact]
+    public async Task ASharedFolderIsNeverCountedForOneProgram()
+    {
+        using var drive = new TestDrive();
+        drive.Write(@"Alone\data.bin", 9 << 20, 1);
+        drive.Write(@"Shared\data.bin", 9 << 20, 2);
+        drive.Write(@"Suite\Inside\data.bin", 9 << 20, 3);
+        drive.Write(@"Personal\Cloud\film.mp4", 9 << 20, 4);
+        var oneDrive = Environment.GetEnvironmentVariable("OneDrive");
+        Environment.SetEnvironmentVariable("OneDrive", drive.Root + @"Personal\Cloud");
+        try
+        {
+            Declare("Alone", 1);
+            Declare("Twin A", 2000, "Shared");
+            Declare("Twin B", null, @"SHARED\");
+            Declare("Suite", 3000);
+            Declare("Inside", 1, @"Suite\Inside");
+            Declare("Personal", 4000);
+            var disk = new WindowsDisk(Path.GetTempPath(), new ProtectedScan("", null));
+            var tree = FolderScan.Run(drive.Drive, new Progress<ScanProgress>(), TestContext.Current.CancellationToken);
+            var found = await disk.FindAsync(tree, DiskFilter.Applications, new Progress<double>(), TestContext.Current.CancellationToken);
+            Assert.Equal(
+                [("Alone", 9L << 20, false), ("Inside", 9L << 20, false), ("Personal", 4000L << 10, true), ("Suite", 3000L << 10, true), ("Twin A", 2000L << 10, true), ("Twin B", 0L, false)],
+                found.Items.Select(item => (item.Name, item.Size, item.IsEstimated)).OrderBy(item => item.Name, StringComparer.Ordinal));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("OneDrive", oneDrive);
+            foreach (var name in new[] { "Alone", "Twin A", "Twin B", "Suite", "Inside", "Personal" })
+            {
+                Registry.CurrentUser.DeleteSubKey($"{Uninstall}{name}", throwOnMissingSubKey: false);
+            }
+        }
+
+        void Declare(string name, int? kilobytes, string? folder = null)
+        {
+            using var key = Registry.CurrentUser.CreateSubKey($"{Uninstall}{name}");
+            key.SetValue("DisplayName", name);
+            key.SetValue("InstallLocation", drive.Root + (folder ?? name));
+            key.SetValue("UninstallString", "cmd.exe");
+            if (kilobytes is { } size)
+            {
+                key.SetValue("EstimatedSize", size);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task AnUninstallerThatHandsOverIsNotOpenedTwice()
+    {
+        using var drive = new TestDrive();
+        const string Id = @"me\ShintViewTest";
+        DeclareWithUninstaller(drive.Root);
+        try
+        {
+            var disk = new WindowsDisk(Path.GetTempPath(), new ProtectedScan("", null));
+            Assert.Equal(UninstallResult.Opened, await disk.UninstallAsync(Id));
+            var uninstaller = UninstallerAlone();
+            Assert.Equal(UninstallResult.AlreadyOpen, await disk.UninstallAsync(Id));
+            Assert.Contains(Id, await disk.FindInstalledAsync());
+            uninstaller.CloseMainWindow();
+            Assert.True(uninstaller.WaitForExit(10_000));
+            Assert.DoesNotContain(Id, await disk.FindInstalledAsync());
+            Assert.Equal(UninstallResult.Failed, await disk.UninstallAsync(Id));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKey(Uninstall, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
+    public void TheRealWindowForgetsAnUninstalledProgram()
+    {
+        using var drive = new TestDrive();
+        drive.Write(@"Test Game\data.bin", 9 << 20, 1);
+        DeclareWithUninstaller(drive.Root);
+        try
+        {
+            using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, Language = "en" });
+            app.AnalyzeDrive(drive.Root);
+            app.Click("Games and apps");
+            app.Find("Test Game");
+            app.Click("Uninstall", ControlType.Button);
+            app.FindLast("Uninstall", ControlType.Button).Click();
+            var uninstaller = UninstallerAlone();
+            RunningApp.Capture("17 desinstalleur ouvert");
+            app.Window.Focus();
+            app.Find("Test Game");
+            uninstaller.CloseMainWindow();
+            Assert.True(uninstaller.WaitForExit(10_000));
+            app.WaitUntilGone("Test Game");
+            RunningApp.Capture("18 programme parti");
+            app.Quit();
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKey(Uninstall, throwOnMissingSubKey: false);
+        }
+    }
+
+    private static void DeclareWithUninstaller(string root)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(Uninstall);
+        key.SetValue("DisplayName", "Test Game");
+        key.SetValue("InstallLocation", root + "Test Game");
+        key.SetValue("UninstallString", $"\"{TestProgram.Location}\" uninstall {Uninstall}");
+    }
+
+    private static Process UninstallerAlone() => RunningApp.WaitFor("the uninstaller", () =>
+        Process.GetProcessesByName(Path.GetFileNameWithoutExtension(TestProgram.Location)) is [{ MainWindowTitle: "ShintView test uninstaller" } alone]
+            ? alone
+            : null);
 
     [Fact]
     public void AProgramBehindAJunctionIsLocked()

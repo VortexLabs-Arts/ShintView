@@ -25,6 +25,8 @@ public static class InstalledPrograms
 
     public static IReadOnlyList<string> Folders => [.. Read().Select(program => program.Folder).Where(folder => folder.Length > 0)];
 
+    public static IReadOnlySet<string> Ids => Read().Select(program => program.Id).ToHashSet();
+
     public static IReadOnlyList<FoundItem> On(DiskTree tree)
     {
         var root = tree.Name(DiskTree.Root);
@@ -40,21 +42,21 @@ public static class InstalledPrograms
         ];
     }
 
-    public static bool Uninstall(string id)
+    public static UninstallResult Uninstall(string id)
     {
         if (Read().FirstOrDefault(program => program.Id == id) is not { } found || Split(found.Command) is not var (file, arguments))
         {
-            return false;
+            return UninstallResult.Failed;
         }
 
         try
         {
             using var process = Process.Start(new ProcessStartInfo(file, arguments) { UseShellExecute = true });
-            return true;
+            return UninstallResult.Opened;
         }
         catch (Win32Exception error)
         {
-            return error.NativeErrorCode == Refused;
+            return error.NativeErrorCode == Refused ? UninstallResult.Cancelled : UninstallResult.Failed;
         }
     }
 

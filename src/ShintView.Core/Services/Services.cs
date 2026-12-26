@@ -52,6 +52,8 @@ public sealed record FoundItem(string Name, string Location, long Size, DateTime
 
     public string? ApplicationId { get; init; }
 
+    public bool IsEstimated { get; init; }
+
     public long? Growth { get; init; }
 
     public CopyOf? Copy { get; init; }
@@ -65,13 +67,23 @@ public enum RecycleResult
     Locked,
     NotThere,
     TooBigForTheBin,
+    TooLongForTheBin,
     NoBinOnThisDrive,
     InUse,
     LastCopy,
     OnlyOnline,
     Link,
+    Changed,
     Erased,
     Refused,
+}
+
+public enum UninstallResult
+{
+    Opened,
+    AlreadyOpen,
+    Cancelled,
+    Failed,
 }
 
 public interface IDiskActions
@@ -86,7 +98,9 @@ public interface IDiskActions
 
     void ShowInFolder(string path);
 
-    bool Uninstall(string applicationId);
+    Task<UninstallResult> UninstallAsync(string applicationId);
+
+    Task<IReadOnlySet<string>> FindInstalledAsync();
 }
 
 public interface ISoundPlayer

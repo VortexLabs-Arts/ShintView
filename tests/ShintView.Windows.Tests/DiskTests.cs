@@ -269,6 +269,28 @@ public sealed class DiskTests(ITestOutputHelper output) : IDisposable
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
+    [Fact]
+    public void StoppingWorksInsideAVeryLargeFolder()
+    {
+        using var drive = new TestDrive();
+        for (var index = 0; index < 5000; index++)
+        {
+            File.Create($"{drive.Root}{index} with a rather long name to fill the memory.txt").Dispose();
+        }
+
+        using var stop = new CancellationTokenSource();
+        var reports = 0;
+        Assert.ThrowsAny<OperationCanceledException>(() => FolderScan.Run(drive.Drive, new Direct(_ => StopAndWait()), stop.Token));
+        Assert.Equal(1, reports);
+
+        void StopAndWait()
+        {
+            reports++;
+            stop.Cancel();
+            Thread.Sleep(200);
+        }
+    }
+
     private sealed class Direct(Action<ScanProgress> see) : IProgress<ScanProgress>
     {
         public void Report(ScanProgress value) => see(value);

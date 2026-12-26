@@ -51,6 +51,38 @@ public sealed class RecycleTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
+    public async Task ATooLongPathIsNotCalledTooBig()
+    {
+        using var drive = new TestDrive();
+        var folder = drive.Root + "Work";
+        var deep = Path.Combine(folder, new string('a', 120), new string('b', 120));
+        Directory.CreateDirectory($@"\\?\{deep}");
+        await File.WriteAllTextAsync($@"\\?\{deep}\small.txt", "small", TestContext.Current.CancellationToken);
+        Assert.Equal(RecycleResult.TooLongForTheBin, await Recycle(folder));
+        Assert.True(File.Exists($@"\\?\{deep}\small.txt"));
+    }
+
+    [Fact]
+    public async Task WhatReplacedTheCheckedItemIsLeftAlone()
+    {
+        using var drive = new TestDrive();
+        var file = drive.Write(@"Work\report.txt", 100, 1);
+        Assert.Equal(RecycleResult.Done, RecycleGuard.Check(file, out var checkedFile));
+        File.Delete(file);
+        drive.Write(@"Work\report.txt", 100, 2);
+        Assert.Equal(RecycleResult.Changed, await RecycleBin.MoveAsync(checkedFile));
+        Assert.True(File.Exists(file));
+
+        var folder = drive.Root + "Work";
+        Assert.Equal(RecycleResult.Done, RecycleGuard.Check(folder, out var checkedFolder));
+        Directory.Move(folder, drive.Root + "Elsewhere");
+        drive.Write(@"Work\other.txt", 100, 3);
+        Assert.Equal(RecycleResult.Changed, await RecycleBin.MoveAsync(checkedFolder));
+        Assert.True(File.Exists(folder + @"\other.txt"));
+        Assert.Equal(RecycleResult.Done, await Recycle(folder));
+    }
+
+    [Fact]
     public async Task EvenWithoutTheFirstCheckWindowsErasesNothing()
     {
         using var drive = new TestDrive();
@@ -58,7 +90,7 @@ public sealed class RecycleTests(ITestOutputHelper output) : IDisposable
         var folder = Path.GetDirectoryName(file)!;
         foreach (var path in new[] { file, folder })
         {
-            var move = RecycleBin.MoveAsync(path);
+            var move = RecycleBin.MoveAsync(RecycleGuard.Identify(path)!);
             if (await Task.WhenAny(move, Task.Delay(15_000, TestContext.Current.CancellationToken)) != move)
             {
                 RunningApp.Capture("question de Windows");

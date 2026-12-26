@@ -11,6 +11,8 @@ using Windows.Win32.Storage.FileSystem;
 
 namespace ShintView.Windows.Disk;
 
+public sealed record CheckedItem(string Path, uint Volume, ulong File);
+
 [SupportedOSPlatform("windows10.0.17763")]
 public static class RecycleGuard
 {
@@ -41,9 +43,9 @@ public static class RecycleGuard
 
     private static readonly string[] OneDriveNames = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
 
-    public static RecycleResult Check(string path, out string realPath)
+    public static RecycleResult Check(string path, out CheckedItem item)
     {
-        realPath = "";
+        item = new CheckedItem("", 0, 0);
         if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal))
         {
             return RecycleResult.NoBinOnThisDrive;
@@ -57,12 +59,13 @@ public static class RecycleGuard
                 : RecycleResult.Refused;
         }
 
-        if (RealPathOf(handle) is not { } real)
+        if (Identify(handle) is not { } found)
         {
             return RecycleResult.NoBinOnThisDrive;
         }
 
-        realPath = real;
+        item = found;
+        var real = found.Path;
         var attributes = File.GetAttributes(LongPath + real);
         if (OnlineFiles.IsOnlineOnly(attributes))
         {
@@ -101,11 +104,22 @@ public static class RecycleGuard
             : RecycleResult.TooBigForTheBin;
     }
 
+    internal static CheckedItem? Identify(string path)
+    {
+        using var handle = Open(path);
+        return handle.IsInvalid ? null : Identify(handle);
+    }
+
     public static string? RealPath(string path)
     {
         using var handle = Open(path, FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS);
         return handle.IsInvalid ? null : RealPathOf(handle);
     }
+
+    private static CheckedItem? Identify(SafeFileHandle handle) =>
+        RealPathOf(handle) is { } path && PInvoke.GetFileInformationByHandle(handle, out var file)
+            ? new CheckedItem(path, file.dwVolumeSerialNumber, ((ulong)file.nFileIndexHigh << 32) | file.nFileIndexLow)
+            : null;
 
     private static SafeFileHandle Open(
         string path,

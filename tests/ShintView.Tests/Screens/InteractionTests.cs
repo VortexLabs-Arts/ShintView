@@ -258,12 +258,55 @@ public sealed class InteractionTests
         disk.UninstallCommand.Execute(disk.Found[0]);
         scene.Shell.Dialog!.CancelCommand.Execute(null);
         Assert.Empty(scene.Disk.Uninstalled);
-        scene.Disk.Uninstalls = false;
+        scene.Disk.UninstallResult = UninstallResult.Failed;
         disk.UninstallCommand.Execute(disk.Found[0]);
         scene.Shell.Dialog!.ConfirmCommand.Execute(null);
         Scene.Settle();
         Assert.Equal(["Baldur's Gate 3"], scene.Disk.Uninstalled);
         Assert.Equal("The uninstaller did not open", scene.Shell.Dialog!.Title);
+    }
+
+    [AvaloniaFact]
+    public void ACancelledUninstallShowsNoErrorAndASecondLaunchIsExplained()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        disk.FilterIndex = (int)DiskFilter.Applications;
+        Scene.Settle();
+        foreach (var result in new[] { UninstallResult.Opened, UninstallResult.Cancelled })
+        {
+            scene.Disk.UninstallResult = result;
+            disk.UninstallCommand.Execute(disk.Found[0]);
+            scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+            Scene.Settle();
+            Assert.Null(scene.Shell.Dialog);
+        }
+
+        scene.Disk.UninstallResult = UninstallResult.AlreadyOpen;
+        disk.UninstallCommand.Execute(disk.Found[0]);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal("The uninstaller is already open", scene.Shell.Dialog?.Title);
+    }
+
+    [AvaloniaFact]
+    public void AnUninstalledProgramLeavesTheListWhenShintViewComesBack()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        disk.FilterIndex = (int)DiskFilter.Applications;
+        Scene.Settle();
+        var rows = disk.Found;
+        scene.Window.Activate();
+        Scene.Settle();
+        Assert.Same(rows, disk.Found);
+        scene.Disk.NoLongerInstalled.Add("Baldur's Gate 3");
+        scene.Window.Activate();
+        Scene.Settle();
+        Assert.Equal(["Hogwarts Legacy", "Adobe Photoshop 2025", "Microsoft Office", "Blender 4.5"], disk.Found.Select(row => row.Name));
+        Assert.Equal([DiskFilter.Applications], scene.Disk.Searches);
     }
 
     [AvaloniaFact]

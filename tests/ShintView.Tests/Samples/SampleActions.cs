@@ -67,11 +67,16 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
 
     public bool CanReadProtected { get; set; } = true;
 
-    public bool Uninstalls { get; set; } = true;
+    public UninstallResult UninstallResult { get; set; }
+
+    public HashSet<string> NoLongerInstalled { get; } = [];
 
     public List<string> Uninstalled { get; } = [];
 
     public List<IReadOnlyList<string>> OtherCopies { get; } = [];
+
+    private static readonly string[] Applications =
+        ["Baldur's Gate 3", "Hogwarts Legacy", "Adobe Photoshop 2025", "Microsoft Office", "Blender 4.5"];
 
     public List<DiskFilter> Searches { get; } = [];
 
@@ -147,11 +152,14 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
     {
     }
 
-    public bool Uninstall(string applicationId)
+    public Task<UninstallResult> UninstallAsync(string applicationId)
     {
         Uninstalled.Add(applicationId);
-        return Uninstalls;
+        return Task.FromResult(UninstallResult);
     }
+
+    public Task<IReadOnlySet<string>> FindInstalledAsync() =>
+        Task.FromResult<IReadOnlySet<string>>(Applications.Except(NoLongerInstalled).ToHashSet());
 }
 
 public sealed class SampleIcons : IProgramIcons

@@ -14,14 +14,14 @@ internal static class RecycleBin
     private const int SharingViolation = unchecked((int)0x80070020);
     private const int LockViolation = unchecked((int)0x80070021);
 
-    public static Task<RecycleResult> MoveAsync(string path)
+    public static Task<RecycleResult> MoveAsync(CheckedItem item)
     {
         var answer = new TaskCompletionSource<RecycleResult>();
         var thread = new Thread(() =>
         {
             try
             {
-                answer.SetResult(Move(path));
+                answer.SetResult(Move(item.Path));
             }
             catch (Exception error)
             {
