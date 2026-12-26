@@ -38,10 +38,10 @@
                     <c:LineIcon Width="24" Height="24" Data="{Binding Icon, Converter={x:Static t:Converters.Icon}}" Foreground="{DynamicResource InkSoft}" />
                     <StackPanel Grid.Column="1" Margin="20,0" VerticalAlignment="Center" Spacing="2">
                       <TextBlock Classes="strong" Text="{Binding Name}" />
-                      <StackPanel Orientation="Horizontal" Spacing="8">
+                      <DockPanel HorizontalSpacing="8">
                         <c:StateIcon Width="16" Height="16" Level="Critical" IsVisible="{Binding HasProblem}" />
-                        <TextBlock Classes="body soft" Text="{Binding Sentence}" />
-                      </StackPanel>
+                        <TextBlock Classes="body soft" Text="{Binding Sentence}" TextWrapping="Wrap" />
+                      </DockPanel>
                     </StackPanel>
                     <Button Grid.Column="2"
                             Classes="quiet"

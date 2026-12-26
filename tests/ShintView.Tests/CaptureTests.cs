@@ -580,7 +580,7 @@ public sealed class CaptureTests
         return workshop;
     }
 
-    private static void Save(Scene scene, string name, string theme, string language, double height = 800)
+    private static void Save(Scene scene, string name, string theme, string language, double height = 0)
     {
         var usual = scene.Window.Height;
         scene.Window.Height = Math.Max(usual, height);
