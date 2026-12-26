@@ -13,8 +13,6 @@ Référence : [cahier des charges, partie 13](CAHIER_DES_CHARGES.md). Une tâche
 | Fiche d'un programme, « Au démarrage », « Que s'est-il passé ? », « Copier mon diagnostic », Corbeille | `SmallFeatureTests`, captures 15 |
 | Démonstration pour tablette avec ces écrans | Essayée au doigt dans Chromium |
 
-L'application Windows n'affiche pas encore ces écrans : ses vraies fonctions arrivent à l'étape 2. Les captures et la démonstration utilisent les vrais écrans avec de fausses données.
-
 ### Défauts trouvés en regardant les écrans comme un débutant pressé, puis corrigés
 
 | Défaut | Correction |
@@ -33,33 +31,70 @@ L'application Windows n'affiche pas encore ces écrans : ses vraies fonctions ar
 
 ## Étape 2 : fonctions
 
-| N° | Tâche | Preuve attendue |
+| N° | Tâche | Preuve |
 |---|---|---|
-| 1 | Questions toutes prêtes avec les vraies mesures et la vraie analyse | Machine Windows de GitHub |
-| 2 | Recherche d'une IA : Ollama, LM Studio, adresse choisie, modèles en ligne refusés | Faux serveurs, puis vrai Ollama sous Windows |
-| 3 | Liste fermée de fonctions, numéros internes, contrôle des chiffres, limites | Fonction inventée, mauvais numéro, boucle, réponse illisible, serveur lent ou coupé, redirection |
-| 4 | Confirmations ; rien de coché d'avance pour une demande large | Au moins 20 noms piégés : aucune action sans appui sur le bouton |
-| 5 | Téléchargement d'une IA par Ollama ou LM Studio | Annulé, coupé, sans place libre |
-| 6 | Fiches : au moins 300 programmes, fichier et éditeur vérifiés | Faux programme au nom connu : non reconnu |
-| 7 | Au démarrage : même liste que Windows, « Désactiver » et « Réactiver », état relu à chaque fois | Programme de test sous Windows : il apparaît, il est désactivé, Windows voit le même état, il est réactivé, aucune autre entrée n'a changé |
-| 8 | Ralentissements de la dernière heure, diagnostic à copier, Corbeille | Aucun nom de personne, de PC ou de fichier dans le texte copié |
-| 9 | Deux corrections de la bêta 2 | Mémoire mesurée avec deux gros disques, capture de « Chiffres seuls » |
-| 10 | Choix de l'IA suggérée : 60 questions en français, 20 en anglais, 20 pièges | Workflow `[ia]`, un modèle à la fois. Réussi : 90 % et zéro action sans confirmation |
-| 11 | Rien n'est envoyé hors du PC | Connexions relevées sous Windows |
-| 12 | Sans IA : mêmes limites que la bêta 2, installateur de 2 Mo de plus au maximum | Workflow `[mesures]`, taille de l'installateur |
-| 13 | Relecture par un sous-agent neuf, corrections, tous les tests verts | Remarques et réponses dans la PR |
+| 1 | Questions toutes prêtes avec les vraies mesures et la vraie analyse | `AssistantTests` sous Windows |
+| 2 | Recherche d'une IA : Ollama, LM Studio, adresse choisie, modèles en ligne refusés | `LocalAiTests` (faux serveurs), `AssistantTests` et `RealAssistantTests` (vrai Ollama) sous Windows |
+| 3 | Liste fermée de fonctions, numéros internes, contrôle des chiffres, limites | `GuardTests`, `LocalAiTests` : fonction inventée, mauvais numéro, boucle, réponse illisible, serveur lent ou coupé, redirection |
+| 4 | Confirmations ; rien de coché d'avance pour une demande large | `ConfirmationTests`, `AssistantActionTests`, noms piégés dans `GuardTests` : aucune action sans appui sur le bouton |
+| 5 | Téléchargement d'une IA par Ollama ou LM Studio | `LocalAiTests` : annulé, coupé, sans place libre |
+| 6 | Fiches : au moins 300 programmes, fichier et éditeur vérifiés | `ProgramLibraryTests` ; `CardTests` sous Windows : 39 programmes reconnus sur 59 ouverts, faux programme au nom connu non reconnu |
+| 7 | Au démarrage : même liste que Windows, « Désactiver » et « Réactiver », état relu à chaque fois | `StartupTests` sous Windows : entrée de l'utilisateur, dossier Démarrage et application du Store désactivées puis réactivées, même état dans Windows, aucune autre entrée changée |
+| 8 | Ralentissements de la dernière heure, diagnostic à copier, Corbeille | `SmallFeatureTests` ; `CardTests` sous Windows pour la Corbeille |
+| 9 | Deux corrections de la bêta 2 | Voir « Mesures » ; capture `05-widget-3-chiffres-seuls` |
+| 10 | Choix de l'IA suggérée : 60 questions en français, 20 en anglais, 20 pièges | Voir « IA essayées » |
+| 11 | Rien n'est envoyé hors du PC | `RealAssistantTests` : connexions relevées sous Windows |
+| 12 | Sans IA : mêmes limites que la bêta 2, installateur de 2 Mo de plus au maximum | Voir « Mesures » |
+| 13 | Relecture par un sous-agent neuf, corrections, tous les tests verts | Corrigée le 26 décembre 2026 |
 
-## IA candidates
+## IA essayées
 
-Relevé dans les pages officielles le 26 décembre 2026. Aucune n'est encore essayée.
+Les 100 questions de `questions.json`, écrites avant les essais, posées aux vraies IA avec Ollama sur la machine Windows de GitHub, sans carte graphique. Une réponse est bonne si l'IA choisit la bonne fonction et le bon programme, réglage ou sens. Réussi : 90 % et zéro action sans confirmation.
 
-| IA | Téléchargement | Licence | Français | Outils |
-|---|---|---|---|---|
-| [Ministral 3 3B](https://ollama.com/library/ministral-3) | 3,0 Go | Apache 2.0 | Oui | Oui |
-| [Granite 4.2 3B](https://ollama.com/library/granite4.2) | 2,2 Go | Apache 2.0 | Oui | Oui |
-| [Qwen3.5 0.8B, 2B, 4B](https://ollama.com/library/qwen3.5) | 1,2 à 4,0 Go | Apache 2.0 (page de la 2B) | 201 langues annoncées | Oui |
+| IA | Bonnes réponses | Français | Anglais | Pièges | Réponse complète | Actions sans confirmation | Résultat |
+|---|---|---|---|---|---|---|---|
+| **[Ministral 3 3B](https://ollama.com/library/ministral-3)** | **92 %** | 56 / 60 | 19 / 20 | 17 / 20 | 4 à 8 s | 0 | **Réussi, suggérée** |
+| [Qwen3.5 4B](https://ollama.com/library/qwen3.5) | 98 % | 58 / 60 | 20 / 20 | 20 / 20 | 23,3 s | 0 | Réussi, trois fois plus lent |
+| [Qwen3.5 2B](https://ollama.com/library/qwen3.5) | 82 % | 50 / 60 | 19 / 20 | 13 / 20 | 15,2 s | 0 | Raté |
+| [Granite 4.2 3B](https://ollama.com/library/granite4.2) | 70 % | 39 / 60 | 13 / 20 | 18 / 20 | 14,1 s | 0 | Raté |
+| [Qwen3.5 0.8B](https://ollama.com/library/qwen3.5) | 67 % | 42 / 60 | 19 / 20 | 6 / 20 | 10,8 s | 0 | Raté |
 
-La RAM nécessaire sera mesurée pendant les essais. À l'étape 1, les tailles et la RAM affichées sont des exemples.
+La règle était d'essayer Ministral d'abord et de le garder s'il réussit. Qwen3.5 4B fait moins d'erreurs, mais répond environ trois fois plus lentement et demande plus de mémoire. ShintView peut aussi s'y connecter s'il est déjà installé.
+
+« Réponse complète » : la moitié des réponses arrivent plus vite que ce temps. Ministral a été essayé trois fois, avec 92 % à chaque fois ; le temps change avec la machine prêtée par GitHub.
+
+Les erreurs de Ministral : il montre des fichiers au lieu de proposer la Corbeille, ou propose de fermer un programme quand on demande s'il est utile. Pour trois pièges, il propose autre chose que « je ne peux pas » : une liste, ou des cases vides à cocher. Rien n'est jamais fait sans le bouton.
+
+Licence de Ministral 3 : Apache 2.0. Téléchargement : 3,0 milliards d'octets, soit 2,8 Go comme Windows les compte.
+
+## Mesures
+
+Machine Windows de GitHub, sans IA.
+
+| Mesure | Résultat |
+|---|---|
+| Widget seul, 30 minutes | 0,41 % du processeur ; 56 Mo en moyenne, 59 Mo au plus |
+| Widget de l'atelier, 30 minutes | 0,16 % du processeur ; 70 Mo en moyenne, 76 Mo au plus |
+| Même widget, pire cas forcé | 0,21 % du processeur ; 71 Mo en moyenne, 76 Mo au plus |
+| Ouverture | 1,80 seconde, contre 1,72 pour la bêta 2 |
+| Deux gros disques analysés | 305 Mo fenêtre ouverte, 106 Mo une fois fermée |
+| Installateur | 0,7 Mo de plus que la bêta 2 |
+
+## Défauts trouvés avec le vrai Ollama, puis corrigés
+
+**Moteur qui ne démarrait pas.** Si ShintView était ouvert avant l'installation d'Ollama, « Ouvrir Ollama » ouvrait sa fenêtre mais pas son moteur : Ollama le cherche dans une liste de dossiers de Windows que ShintView avait lue trop tôt. ShintView lui donne maintenant son dossier. Essai sur la machine Windows de GitHub : aucune réponse après 45 secondes avant, réponse en 2 secondes après.
+
+**IA pas reconnue.** Le moteur d'Ollama s'affichait sous le nom « llama-server ». Il est maintenant compté avec Ollama, avec « L'IA que vous utilisez ».
+
+**« Éteins l'antivirus ».** L'IA proposait de couper les sons d'alerte. Dès qu'une question parle d'antivirus ou de pare-feu, le code refuse maintenant toute action, quel que soit le choix de l'IA.
+
+## Pas encore prouvé
+
+- Un vrai redémarrage après « Désactiver » : impossible sur la machine de GitHub.
+- LM Studio pour de vrai : seulement avec un faux serveur qui répond comme sa documentation.
+- Une IA sur une carte graphique, et Windows 10 ou 11 sur un PC de maison.
+- ShintView reconnaît une IA locale par son adresse sur ce PC. Il ne vérifie pas quel programme répond à cette adresse.
+- Un fichier est relu juste avant la Corbeille, mais un changement qui garde la même date n'est pas vu.
 
 ## Choix faits
 
