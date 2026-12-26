@@ -45,6 +45,8 @@ public sealed record ProcessUsage(string Name, double ProcessorPercent, long Mem
 
 public sealed record ProgramUsage(string Id, string Name, ProgramLock Lock, IReadOnlyList<ProcessUsage> Processes)
 {
+    public bool IsNamedAfterItsFile { get; init; }
+
     public double ProcessorPercent => Processes.Sum(process => process.ProcessorPercent);
 
     public long MemoryBytes => Processes.Sum(process => process.MemoryBytes);

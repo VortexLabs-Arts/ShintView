@@ -1,4 +1,5 @@
 using ShintView.App.Theme;
+using ShintView.Core.Alerts;
 using ShintView.Core.Hardware;
 using ShintView.Core.Services;
 
@@ -14,7 +15,7 @@ public static class DiagnosisReport
         var format = Texts.Format;
         var colon = text["components.colon"];
         var snapshot = reading.Snapshot;
-        var diagnosis = DiagnosisText.From(reading.Verdict.Main, snapshot);
+        var diagnosis = DiagnosisText.From(WithoutPrivateName(reading.Verdict.Main), snapshot);
         var parts = await Task.WhenAll(UsefulParts.Select(async kind => new PartRow(kind) { Part = await ReadAsync(hardware, kind), IsRead = true }));
         foreach (var part in parts)
         {
@@ -41,6 +42,12 @@ public static class DiagnosisReport
 
         string Used(long used, long total) => text.Format("measure.used", ("used", format.Size(used)), ("total", format.Size(total)));
     }
+
+    private static Diagnosis WithoutPrivateName(Diagnosis diagnosis) =>
+        diagnosis.Program is { } program && (program.IsNamedAfterItsFile
+            || new[] { Environment.UserName, Environment.MachineName }.Any(name => name.Length > 2 && program.Name.Contains(name, StringComparison.OrdinalIgnoreCase)))
+            ? diagnosis with { Program = program with { Name = Texts.Current["report.program"] } }
+            : diagnosis;
 
     private static async Task<PcPart?> ReadAsync(IHardware hardware, PartKind kind)
     {

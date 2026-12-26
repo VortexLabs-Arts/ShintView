@@ -45,7 +45,10 @@ public sealed class ProgramReader
             return
             [
                 .. programs.Select(program => new ProgramUsage(
-                    program.Key, program.Value.Identity.Name, LockOf(program.Key), program.Value.Processes)),
+                    program.Key, program.Value.Identity.Name, LockOf(program.Key), program.Value.Processes)
+                {
+                    IsNamedAfterItsFile = program.Value.Identity.IsNamedAfterItsFile,
+                }),
             ];
         }
     }
