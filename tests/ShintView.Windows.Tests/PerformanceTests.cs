@@ -67,8 +67,6 @@ public sealed class PerformanceTests(ITestOutputHelper output)
             app.Process.Refresh();
             return app.Process.PrivateMemorySize64 / 1048576.0;
         }
-
-        static double Share(TimeSpan used, TimeSpan elapsed) => 100 * used / elapsed / Environment.ProcessorCount;
     }
 
     private static WidgetStyle WithEveryLook()
@@ -124,6 +122,38 @@ public sealed class PerformanceTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void TheListOfProgramsStaysAsLightAsInThePreviousVersion()
+    {
+        var previous = Environment.GetEnvironmentVariable("SHINTVIEW_PREVIOUS_APP");
+        Assert.SkipUnless(File.Exists(previous), "The previous version was not built.");
+        var (old, current) = (new List<double>(), new List<double>());
+        for (var turn = 0; turn < 5; turn++)
+        {
+            foreach (var (path, shares) in new[] { (previous, old), (Places.App, current) })
+            {
+                Assert.True(new SettingsFile(Path.Combine(Places.Settings, "settings.json")).Save(Ready));
+                using var app = new RunningApp(Process.Start(path));
+                app.Find("What uses your PC the most");
+                app.Click("Programs");
+                Thread.Sleep(TimeSpan.FromSeconds(15));
+                app.Process.Refresh();
+                var before = app.Process.TotalProcessorTime;
+                var watch = Stopwatch.StartNew();
+                Thread.Sleep(TimeSpan.FromSeconds(30));
+                app.Process.Refresh();
+                shares.Add(Share(app.Process.TotalProcessorTime - before, watch.Elapsed));
+                app.Quit();
+            }
+        }
+
+        var (was, now) = (old.Order().ElementAt(2), current.Order().ElementAt(2));
+        output.WriteLine($"Previous version: {string.Join(", ", old.Select(share => $"{share:0.00}"))} %.");
+        output.WriteLine($"This one: {string.Join(", ", current.Select(share => $"{share:0.00}"))} %.");
+        output.WriteLine($"Middle values: {was:0.00} % before, {now:0.00} % now");
+        Assert.InRange(now, 0, was * 1.5);
+    }
+
+    [Fact]
     public async Task AMillionFilesAreRead()
     {
         const int Folders = 1000;
@@ -162,4 +192,6 @@ public sealed class PerformanceTests(ITestOutputHelper output)
     }
 
     private static long Middle(List<long> times) => times.Order().ElementAt(times.Count / 2);
+
+    private static double Share(TimeSpan used, TimeSpan elapsed) => 100 * used / elapsed / Environment.ProcessorCount;
 }

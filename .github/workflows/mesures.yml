@@ -20,7 +20,7 @@ jobs:
           - { id: widget, name: Widget pendant 30 minutes, filter: "DisplayName~ready-made" }
           - { id: atelier, name: "Widget de l'atelier pendant 30 minutes", filter: "DisplayName~created widget" }
           - { id: atelier-pire-cas, name: "Widget de l'atelier pendant 30 minutes, pire cas", filter: "DisplayName~created widget", cleaning: "4000000" }
-          - { id: ouverture, name: "Ouverture, un million de fichiers", filter: "FullyQualifiedName~TheWindowOpens|FullyQualifiedName~AMillionFilesAreRead" }
+          - { id: ouverture, name: "Ouverture, un million de fichiers", filter: "FullyQualifiedName~TheWindowOpens|FullyQualifiedName~TheListOfProgramsStays|FullyQualifiedName~AMillionFilesAreRead" }
     runs-on: windows-latest
     timeout-minutes: 75
     steps:

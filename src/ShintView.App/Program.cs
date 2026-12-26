@@ -9,6 +9,8 @@ namespace ShintView.App;
 
 internal static class Program
 {
+    private const long MostBytesOfDrawingsKept = 16 << 20;
+
     [STAThread]
     private static void Main(string[] arguments)
     {
@@ -37,6 +39,7 @@ internal static class Program
         AppBuilder.Configure(() => new App { Start = lifetime => new DesktopHost(lifetime, instance) })
             .UseWin32()
             .UseSkia()
+            .With(new SkiaOptions { MaxGpuResourceSizeBytes = MostBytesOfDrawingsKept })
             .UseHarfBuzz()
             .StartWithClassicDesktopLifetime(arguments, ShutdownMode.OnExplicitShutdown);
     }
