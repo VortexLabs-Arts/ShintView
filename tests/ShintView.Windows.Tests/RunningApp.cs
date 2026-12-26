@@ -75,6 +75,14 @@ public sealed partial class RunningApp : IDisposable
         throw new TimeoutException($"Never seen: {what}");
     }
 
+    public static async Task WaitForAsync(string what, Func<Task<bool>> isTrue, int seconds = 20)
+    {
+        for (var watch = Stopwatch.StartNew(); !await isTrue(); await Task.Delay(500))
+        {
+            Assert.True(watch.Elapsed.TotalSeconds < seconds, $"Never seen: {what}");
+        }
+    }
+
     public static void Capture(string name)
     {
         if (Environment.GetEnvironmentVariable("SHINTVIEW_CAPTURES") is { Length: > 0 } folder)
