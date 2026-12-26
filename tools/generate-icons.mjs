@@ -61,6 +61,15 @@ const icons = {
   Sent: "arrow-up",
   Tidy: "layout-dashboard",
   Brush: "paintbrush",
+  Ask: "message-circle-question-mark",
+  Spark: "sparkles",
+  Outside: "external-link",
+  Refresh: "refresh-cw",
+  Start: "rocket",
+  Grown: "trending-up",
+  Shield: "shield-check",
+  Speed: "gauge",
+  Unplug: "unplug",
 };
 
 const number = (value) => Number(value ?? 0);

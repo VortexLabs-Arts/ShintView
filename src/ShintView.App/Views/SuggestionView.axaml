@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
+             xmlns:v="using:ShintView.App.Views"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.SuggestionView"
+             x:DataType="vm:SuggestionViewModel">
+  <Border Classes="card" Padding="20">
+    <StackPanel Spacing="12">
+      <TextBlock Classes="small soft" Text="{t:Tr suggest.title}" />
+      <DockPanel HorizontalSpacing="12">
+        <c:ProgramPicture Initial="{Binding Initial}" />
+        <TextBlock Classes="heading" Text="{Binding Name}" TextWrapping="Wrap" />
+      </DockPanel>
+
+      <StackPanel IsVisible="{Binding ShowsFacts}" Spacing="12">
+        <TextBlock Classes="body" Text="{t:Tr suggest.why}" />
+        <StackPanel>
+          <Grid MinHeight="28" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="soft" Text="{t:Tr suggest.download}" />
+            <TextBlock Grid.Column="1" Text="{Binding Download}" />
+          </Grid>
+          <Grid MinHeight="28" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="soft" Text="{t:Tr suggest.memory}" />
+            <TextBlock Grid.Column="1" Text="{Binding Memory}" />
+          </Grid>
+        </StackPanel>
+        <DockPanel HorizontalSpacing="8">
+          <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Shield}" Foreground="{DynamicResource InkSoft}" />
+          <TextBlock Classes="body" Text="{t:Tr suggest.private}" />
+        </DockPanel>
+      </StackPanel>
+
+      <DockPanel HorizontalSpacing="8" IsVisible="{Binding HasProblem}">
+        <c:StateIcon Width="16" Height="16" Margin="0,2,0,0" VerticalAlignment="Top" Level="Watch" />
+        <TextBlock Classes="body" AutomationProperties.LiveSetting="Polite" Text="{Binding Problem}" />
+      </DockPanel>
+
+      <StackPanel IsVisible="{Binding NeedsSoftware}" Spacing="12">
+        <TextBlock Classes="strong" Text="{t:Tr suggest.steps}" TextWrapping="Wrap" />
+        <TextBlock Classes="body" Text="{t:Tr suggest.step.one}" />
+        <Button Command="{Binding OpenOllamaPageCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{t:Tr suggest.site}" />
+            <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Outside}" />
+          </StackPanel>
+        </Button>
+        <TextBlock Classes="body" Text="{t:Tr suggest.step.two}" />
+        <Button Command="{Binding ResumeCommand}" Content="{t:Tr suggest.resume}" />
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding IsInstalling}" Spacing="8">
+        <c:MeterBar Percent="{Binding Percent}" />
+        <TextBlock Classes="soft" AutomationProperties.LiveSetting="Polite" Text="{Binding ProgressText}" />
+        <Button Command="{Binding CancelCommand}" Content="{t:Tr suggest.cancel}" />
+      </StackPanel>
+
+      <DockPanel HorizontalSpacing="8" IsVisible="{Binding IsAlreadyHere}">
+        <c:StateIcon Width="16" Height="16" Level="Calm" />
+        <TextBlock Text="{t:Tr suggest.here}" />
+      </DockPanel>
+
+      <Button Classes.primary="{Binding $parent[UserControl;1].((vm:AiChoiceViewModel)DataContext).NeedsSuggestion}"
+              Command="{Binding InstallCommand}"
+              Content="{Binding InstallText}"
+              IsVisible="{Binding CanInstall}" />
+      <Button Classes="link" Command="{Binding LearnMoreCommand}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="{t:Tr suggest.more}" />
+          <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Outside}" />
+        </StackPanel>
+      </Button>
+    </StackPanel>
+  </Border>
+</UserControl>

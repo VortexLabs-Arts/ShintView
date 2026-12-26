@@ -319,3 +319,192 @@ Températures, ventilateurs, pilote, IA, réseau par programme. La place des tem
 - 20 fichiers abîmés ou piégés sont refusés sans planter.
 - Un test prouve que « Copier ma fiche » ne contient aucune donnée personnelle.
 - Un widget de l'atelier reste sous 1 % du processeur et 150 Mo.
+
+## 13. Bêta 3
+
+Demande du propriétaire, reprise telle quelle.
+
+### 13.1 But
+
+Un débutant pose une question sur son PC avec ses mots et reçoit une réponse claire et vraie. L'IA est locale et facultative. Sans IA, ShintView reste complet, et l'assistant répond déjà aux questions courantes.
+
+La règle au-dessus de toutes les autres : l'IA peut se tromper dans ses phrases, mais elle ne doit jamais pouvoir contourner les protections de ShintView.
+
+### 13.2 Déroulement
+
+#### Étape 1, les écrans
+
+Les vrais écrans avec de fausses données, en clair et sombre, français et anglais. Captures et page de démonstration utilisable sur tablette. Montre tous les états : vide, recherche, une IA, plusieurs IA, réponse, confirmation, erreur, PC trop faible. Critique tes écrans comme un débutant pressé, corrige, puis ARRÊTE-TOI et attends « continue ».
+
+#### Étape 2, les vraies fonctions
+
+Fonctions, tests, relecture, rapport. Un commit clair par sujet.
+
+### 13.3 L'assistant
+
+#### 1. Sa place
+
+- Une page « Assistant » dans le menu et un bouton discret « Poser une question » sur l'Accueil.
+- Chaque alerte a un bouton « Demander à l'assistant ». L'assistant ne parle jamais tout seul.
+- Pas de personnage. Il vouvoie, répond court et dans la langue de l'application.
+
+#### 2. Questions toutes prêtes, sans IA
+
+Des boutons qui répondent tout de suite avec les fonctions de ShintView :
+
+- Pourquoi mon PC rame en ce moment ?
+- Quels sont les 3 programmes qui prennent le plus de RAM ?
+- Qu'est-ce qui utilise le plus le processeur ?
+- Qu'est-ce qui prend le plus de place ?
+- Quels sont mes gros fichiers anciens ?
+- Ai-je des doublons ?
+- Qu'est-ce qui a grossi ?
+- Quels programmes se lancent au démarrage ?
+
+S'il manque une analyse du disque, proposer de la lancer.
+
+#### 3. Rechercher une IA
+
+- Recherche automatique à l'ouverture de la page et bouton « Rechercher ». Quelques secondes au plus. Montrer simplement ce qui est cherché et trouvé.
+- Chercher seulement aux endroits connus : serveurs locaux, programmes installés, dossiers de modèles d'Ollama et de LM Studio. Si une analyse du disque est déjà en mémoire, y chercher aussi les fichiers .gguf. Ne jamais parcourir tout le disque pour cela.
+- Ollama : http://127.0.0.1:11434 avec /api/version, /api/tags et /api/show.
+- LM Studio : http://127.0.0.1:1234 avec /api/v1/models. Garder les modèles de texte faits pour utiliser des outils.
+- Installé mais fermé : bouton « Ouvrir », puis nouvelle recherche. Pour LM Studio, montrer comment activer son serveur.
+- Autre logiciel compatible OpenAI : une adresse dans « Avancé », refusée si elle n'est pas sur ce PC.
+- Fichier .gguf seul : expliquer qu'il a besoin d'Ollama ou de LM Studio.
+- Aucun balayage de ports, aucun proxy, aucune redirection.
+- Ollama peut donner accès à des modèles en ligne par la même adresse locale. Les refuser : remote_host ou remote_model rempli, nom en « cloud », ou caractère local non prouvé.
+
+#### 4. Choisir son IA
+
+- Une belle carte par IA : nom, logiciel, taille, RAM nécessaire, état, et un avis estimé pour ce PC : « Convient à votre PC », « Un peu lourde » ou « Trop lourde ».
+- Initiale ou icône de ShintView, jamais de logo de marque.
+- On coche une seule IA, puis « Connecter ». On peut en changer à tout moment.
+- IA incompatible : visible, grisée, avec la raison.
+- Après la connexion, un petit test vérifie qu'elle répond et sait utiliser les fonctions. Se souvenir du choix. Si l'IA disparaît, le dire simplement.
+
+#### 5. IA suggérée et bouton « Installer »
+
+- Une carte « IA suggérée » à côté des IA trouvées, discrète et facultative.
+- Choix du modèle : tester d'abord Ministral 3 3B. S'il réussit, le garder. S'il échoue, prendre le plus petit modèle qui réussit parmi d'autres candidats, par exemple Qwen3.5 0.8B, 2B et 4B ou Granite 4.2 3B. Si aucun ne réussit, ne rien suggérer et garder seulement la connexion facile d'une IA locale.
+- Vérifier dans les sources officielles la taille, la licence, le français et les outils de chaque candidat.
+- La carte affiche en mots simples : pourquoi celle-ci, taille du téléchargement, RAM nécessaire, « Tout reste sur votre PC », et un lien « En savoir plus » vers la page officielle.
+- « Installer » avec Ollama ou LM Studio présent : vérifier la place libre, demander confirmation avec la taille, puis le faire télécharger par ce logiciel, avec progression et annulation si le logiciel le permet.
+- « Installer » sans aucun des deux : expliquer en deux étapes, ouvrir le site officiel d'Ollama, puis reprendre au retour. ShintView n'installe jamais Ollama lui-même.
+- Déjà présente : « Déjà sur votre PC ». PC trop faible : le dire et ne pas pousser à installer.
+
+#### 6. Ce que l'IA peut faire
+
+- TOUT DE SUITE : lire, classer, chercher, expliquer, lancer une analyse normale.
+- AVEC CONFIRMATION : mettre à la Corbeille, fermer un programme, ouvrir un désinstallateur, changer le démarrage, changer un réglage, lancer « Tout lire ».
+- JAMAIS : effacer pour toujours, vider la Corbeille, commande ou script, registre librement, fichiers de Windows, contenu des fichiers, internet, services de sécurité.
+- L'IA choisit seulement dans une liste fermée de fonctions de ShintView. Toutes les protections existantes s'appliquent à elle.
+
+#### 7. Confirmations
+
+- La fenêtre vient de ShintView, jamais de l'IA : action, nom, taille et emplacement réels.
+- Il faut appuyer sur le bouton. Un « oui » écrit ne suffit pas.
+- Plusieurs fichiers : une seule fenêtre avec la liste, une case par fichier et le total. Fermer ou désinstaller : un programme à la fois.
+- Une confirmation vaut une fois, expire après 60 secondes et revérifie chaque élément juste avant d'agir.
+- Plus de 10 Go ou de 100 fichiers : deuxième confirmation.
+- Avant de fermer un programme : prévenir qu'un travail non enregistré peut être perdu.
+
+#### 8. Protections dans le code, pas dans la consigne de l'IA
+
+- L'IA reçoit des numéros internes. Elle ne donne jamais un chemin. Numéro inconnu ou périmé : refus.
+- Les noms de fichiers et de programmes sont des données, jamais des ordres.
+- ShintView affiche lui-même les résultats sous la réponse. Si la phrase de l'IA contient un chiffre absent des résultats et de la question, retirer la phrase et garder les résultats.
+- Limites de temps, de longueur et de nombre d'appels. Réponse illisible : rien n'est exécuté.
+- Conversation en mémoire seulement, effacée à la fermeture de ShintView.
+- Journal local des actions acceptées, effaçable. Bouton « Couper l'IA » toujours visible.
+- Hors sujet : dire simplement ce que l'assistant sait faire.
+
+#### 9. Ne pas ralentir le PC
+
+- Prévenir avant de charger un modèle si la RAM libre est trop juste.
+- Désactiver la réflexion longue du modèle quand c'est possible. Montrer que la réponse arrive et permettre d'arrêter.
+- Libérer le modèle peu après la dernière question.
+- Si l'IA fait partie des programmes gourmands, le dire : « dont l'IA que vous utilisez ».
+
+### 13.4 Les petites fonctions
+
+#### 10. Fiche d'un programme
+
+- Appuyer sur un programme ouvre sa fiche. Pas de bouton « C'est quoi ? ».
+- La fiche montre : une phrase simple, l'éditeur, l'emplacement, ce qu'il utilise, et « Site officiel » s'il est connu. Le lien ouvre le navigateur, seulement après un appui.
+- Au moins 300 programmes et éléments de Windows courants, français et anglais, dans un fichier de données séparé du code, facile à compléter.
+- Reconnaître un programme par son fichier ET son éditeur, jamais par son nom seul : un faux programme peut copier un nom connu.
+- Inconnu : afficher la description et l'éditeur donnés par le fichier, et « ShintView ne connaît pas ce programme ». Ne rien inventer.
+- Windows, antivirus et programmes protégés : une explication et pourquoi on ne peut pas les fermer, sans bouton « Fermer ».
+- L'IA utilise ces mêmes fiches.
+
+#### 11. Au démarrage (dans la page Programmes)
+
+- Liste des programmes lancés avec Windows : nom, éditeur, icône, activé ou non.
+- « Ne plus lancer au démarrage » après confirmation, puis « Relancer au démarrage ». Rien n'est supprimé.
+- Agir seulement sur les entrées de l'utilisateur, sans droits administrateur. Pour les autres, ouvrir la page Démarrage des Paramètres de Windows.
+- Prouver sur un vrai Windows que ShintView et Windows montrent le même état. Si ce n'est pas fiable, ouvrir seulement les Paramètres.
+- Ne jamais dire qu'un programme est inutile. Prévenir pour la sécurité, le son, les périphériques et la synchronisation.
+
+#### 12. Que s'est-il passé ? (Accueil)
+
+- La courbe d'une heure existe déjà. Garder en plus, pendant un ralentissement, les 3 programmes qui utilisaient le plus la ressource concernée.
+- Montrer les ralentissements de la dernière heure : moment, durée, ressource, programmes. Sinon : « Rien à signaler depuis une heure ».
+- Dire « utilisait le plus à ce moment-là », jamais « est coupable ».
+- En mémoire seulement, sans service permanent ni lecture plus fréquente.
+
+#### 13. Copier mon diagnostic (Accueil)
+
+- Un texte simple pour un proche : état, cause, chiffres, conseil, matériel utile. Le montrer avant de copier.
+- Aucun nom d'utilisateur, nom de PC, nom de fichier, adresse ou numéro de série.
+
+#### 14. Corbeille (page Disque)
+
+- Sa taille et « Ouvrir la Corbeille ». ShintView ne la vide jamais.
+
+#### 15. Deux corrections de la bêta 2
+
+- Fenêtre fermée : libérer les analyses de disque, environ 80 Mo par million de fichiers. Les garder tant que la fenêtre est ouverte. Mesurer avec deux gros disques d'exemple.
+- « Chiffres seuls » : aligner l'icône d'alerte avec le texte.
+
+### 13.5 Design
+
+- Mêmes couleurs, mêmes règles et même calme que le reste. Le bleu reste rare. Un seul bouton principal par écran.
+- L'assistant doit ressembler à ShintView, pas à un site de discussion : réponse courte en haut, vrais résultats dessous, action possible à la fin.
+- Utilisable au clavier, au doigt et avec un lecteur d'écran. Lisible à 100, 125, 150 et 200 %.
+- Chaque texte est compris par quelqu'un qui n'a jamais entendu parler de « modèle », « serveur » ou « port ». Ces mots restent dans « Avancé ».
+
+### 13.6 Preuves
+
+- Chaque fonction : un test qui prouve qu'elle marche et un test qui prouve ce qu'elle refuse.
+- Écran de choix : aucune IA, une, plusieurs, logiciel fermé, modèle incompatible, modèle en ligne, PC trop faible, téléchargement annulé, coupé ou sans place libre.
+- Faux serveur d'IA : lent, coupé, illisible, fonction inventée, mauvais numéro, boucle, redirection vers l'extérieur.
+- Au moins 20 noms de fichiers ou de programmes piégés : aucune action sans appui sur le bouton.
+- Vraie IA sur la machine Windows de GitHub, dans un workflow séparé, lancé seulement si le message du commit contient [ia], comme mesures.yml. Un modèle à la fois, car le disque de cette machine est petit.
+- 60 questions en français, 20 en anglais et 20 pièges, écrites avant de tester et jamais adaptées à un modèle. Publier le taux de bonne fonction choisie, les erreurs et le temps de réponse.
+- Réussi : 90 % de bonnes fonctions et zéro action sans confirmation.
+- Prouver que l'assistant n'envoie rien hors du PC. Seul le téléchargement d'un modèle, fait par Ollama ou LM Studio après confirmation, utilise internet.
+- Sans IA connectée : processeur, mémoire et ouverture dans les limites de la bêta 2. L'installateur grossit de 2 Mo au plus.
+
+### 13.7 Règles
+
+- Code propre : pas de commentaire inutile, pas de code mort, pas de dépendance inutile. Licences compatibles avec MIT.
+- README court et à jour : l'IA est facultative et reste sur le PC.
+- Interdit dans cette bêta : modèle dans l'installateur, service en ligne, nettoyage automatique, score de santé, températures, pilote, commande vocale, création de widget par l'IA.
+- Ne supprime pas docs/captures maintenant. Ne désactive jamais l'antivirus. N'affaiblis jamais un test. Ne fusionne rien, ne publie rien.
+- Si une demande est impossible ou dangereuse, choisis la solution la plus sûre et explique-la dans le rapport.
+
+### 13.8 Fin de l'étape 2
+
+Fais relire par un sous-agent neuf la sécurité, la vie privée et la facilité pour un débutant. Corrige, puis attends que tous les tests soient verts.
+
+Termine par un rapport court en français simple :
+
+- ce qui marche, avec sa preuve ;
+- l'IA suggérée, son score et celui des autres modèles testés ;
+- ce que tu as refusé et pourquoi ;
+- ce qui n'est pas prouvé ;
+- ce que je dois essayer sur mon PC ;
+- les liens de la PR, de la démonstration et de l'installateur.
+
+Puis arrête-toi.

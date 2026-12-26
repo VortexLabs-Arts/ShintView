@@ -18,7 +18,7 @@
     </Style>
   </UserControl.Styles>
   <Grid Margin="32,44,32,24" RowDefinitions="Auto,Auto,*">
-    <Grid ColumnDefinitions="Auto,*,Auto">
+    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
       <TextBlock Classes="display" Text="{t:Tr disk.title}" />
       <ComboBox Grid.Column="1"
                 Width="336"
@@ -43,6 +43,13 @@
                 IsVisible="{Binding !IsLoading}" />
         <Button Command="{Binding StopCommand}" Content="{t:Tr disk.stop}" IsVisible="{Binding IsLoading}" />
       </Panel>
+      <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,8,0,0" IsVisible="{Binding HasBin}" Orientation="Horizontal" Spacing="8">
+        <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Trash}" Foreground="{DynamicResource InkSoft}" />
+        <TextBlock Classes="soft" Text="{Binding BinText}" />
+        <Button Classes="link" Margin="8,0,0,0" Command="{Binding OpenBinCommand}">
+          <TextBlock Text="{t:Tr bin.open}" />
+        </Button>
+      </StackPanel>
     </Grid>
 
     <c:Notice Grid.Row="1"

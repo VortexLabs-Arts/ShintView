@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
+             xmlns:v="using:ShintView.App.Views"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.QuestionField"
+             x:DataType="vm:AssistantViewModel">
+  <Grid ColumnDefinitions="*,Auto">
+    <TextBox Name="Field"
+             MinHeight="44"
+             MaxLength="{x:Static vm:AssistantViewModel.LongestQuestion}"
+             AutomationProperties.Name="{t:Tr assistant.field}"
+             PlaceholderText="{t:Tr assistant.field}"
+             Text="{Binding Typed}">
+      <TextBox.InnerLeftContent>
+        <c:LineIcon Width="16" Height="16" Margin="12,0,-4,0" Data="{StaticResource Icon.Ask}" Foreground="{DynamicResource InkSoft}" />
+      </TextBox.InnerLeftContent>
+    </TextBox>
+    <Button Name="Send" Grid.Column="1" MinHeight="44" Margin="8,0,0,0" Command="{Binding AskCommand}" Content="{t:Tr assistant.ask}" />
+  </Grid>
+</UserControl>

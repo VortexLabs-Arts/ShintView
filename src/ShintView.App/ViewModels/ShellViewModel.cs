@@ -1,5 +1,9 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using ShintView.App.Theme;
+using ShintView.Core.Assistant;
+using ShintView.Core.Disk;
 using ShintView.Core.Measures;
 using ShintView.Core.Services;
 using ShintView.Core.Widgets;
@@ -13,28 +17,52 @@ public sealed record NavigationItem(string Icon, LiveText Text, PageViewModel Pa
 
 public sealed partial class ShellViewModel : ObservableObject
 {
+    private readonly ObservableCollection<AcceptedAction> _journal = [];
+    private readonly IHardware _hardware;
     private Task _previousDialog = Task.CompletedTask;
 
     public ShellViewModel(Preferences preferences, AppServices services)
     {
         Preferences = preferences;
+        _hardware = services.Hardware;
         Pictures = new ProgramPictures(services.Icons);
-        Home = new HomeViewModel(preferences, Pictures, GoTo);
-        Programs = new ProgramsViewModel(services.Programs, Pictures, AskAsync);
-        Disk = new DiskViewModel(services.Disk, AskAsync);
+        Home = new HomeViewModel(preferences, Pictures, GoTo, services.Assistant is null ? null : new HomeExtras(
+            new RelayCommand(() => GoTo(Assistant)),
+            new AsyncRelayCommand(ExplainAsync),
+            new RelayCommand<string>(OpenSheet),
+            new AsyncRelayCommand(ShowDiagnosisAsync)));
+        Programs = new ProgramsViewModel(services.Programs, Pictures, AskAsync, services.Assistant, _journal.Add);
+        Disk = new DiskViewModel(services.Disk, AskAsync, bin: services.Assistant?.Bin);
         Components = new ComponentsViewModel(services.Hardware);
         Widget = new WidgetEditorViewModel(preferences, OpenWorkshop);
         Settings = new SettingsViewModel(preferences, services.Sounds);
         Update = new UpdateViewModel(preferences, services.Updates);
+        Assistant = services.Assistant is null ? null : new AssistantViewModel(
+            services.Assistant,
+            Disk,
+            Programs,
+            Pictures,
+            () => Home.Reading,
+            AskAsync,
+            new AssistantDoors(OpenDisk, () => OpenPrograms(0), () => OpenPrograms(1), OpenSheet),
+            _journal);
         Navigation =
         [
             new("Icon.Home", new LiveText("nav.home"), Home),
+            .. Assistant is null ? (NavigationItem[])[] : [new("Icon.Ask", new LiveText("nav.assistant"), Assistant)],
             new("Icon.Programs", new LiveText("nav.programs"), Programs),
             new("Icon.Disk", new LiveText("nav.disk"), Disk),
             new("Icon.Processor", new LiveText("nav.components"), Components),
             new("Icon.Widget", new LiveText("nav.widget"), Widget),
             new("Icon.Settings", new LiveText("nav.settings"), Settings),
         ];
+        Programs.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(ProgramsViewModel.Sheet))
+            {
+                OnPropertyChanged(nameof(IsMainFree));
+            }
+        };
         Current = Navigation[0];
         if (!preferences.HasFinishedWelcome)
         {
@@ -47,6 +75,8 @@ public sealed partial class ShellViewModel : ObservableObject
     public ProgramPictures Pictures { get; }
 
     public HomeViewModel Home { get; }
+
+    public AssistantViewModel? Assistant { get; }
 
     public ProgramsViewModel Programs { get; }
 
@@ -74,7 +104,12 @@ public sealed partial class ShellViewModel : ObservableObject
     public partial WorkshopViewModel? Workshop { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMainFree), nameof(IsSheetFree))]
     public partial DialogViewModel? Dialog { get; set; }
+
+    public bool IsMainFree => IsSheetFree && Programs.Sheet is null;
+
+    public bool IsSheetFree => Dialog is null;
 
     public bool IsMainShown => Welcome is null && Workshop is null;
 
@@ -104,15 +139,60 @@ public sealed partial class ShellViewModel : ObservableObject
         if (value.Page == Disk)
         {
             _ = Disk.RefreshDrivesAsync();
+            _ = Disk.RefreshBinAsync();
         }
         else if (value.Page == Components)
         {
             _ = Components.LoadAsync();
+        }
+        else if (value.Page == Assistant)
+        {
+            _ = Assistant?.OpenAsync();
         }
     }
 
     private void OpenWorkshop(WidgetStyle? edited) =>
         Workshop = new WorkshopViewModel(Preferences, AskAsync, () => Workshop = null, edited);
 
-    private void GoTo(Measure? cause) => Current = Navigation[cause == Measure.Disk ? 2 : 1];
+    private void GoTo(PageViewModel? page) => Current = Navigation.FirstOrDefault(item => item.Page == page) ?? Current;
+
+    private void GoTo(Measure? cause) => GoTo(cause == Measure.Disk ? Disk : Programs);
+
+    private void OpenDisk(DiskFilter filter)
+    {
+        GoTo(Disk);
+        Disk.FilterIndex = (int)filter;
+    }
+
+    private void OpenPrograms(int tab)
+    {
+        GoTo(Programs);
+        Programs.TabIndex = tab;
+    }
+
+    private void OpenSheet(string? programId)
+    {
+        if (programId is not null)
+        {
+            Programs.OpenSheet(programId);
+        }
+    }
+
+    private Task ExplainAsync()
+    {
+        GoTo(Assistant);
+        return Assistant?.AskReadyAsync(AssistantTopic.Slowness) ?? Task.CompletedTask;
+    }
+
+    private async Task ShowDiagnosisAsync()
+    {
+        if (Home.Reading is { } reading)
+        {
+            await AskAsync(new DialogViewModel(
+                Texts.Current["report.title"], Texts.Current["report.text"], Texts.Current["report.copy"], Texts.Current["dialog.close.short"])
+            {
+                Excerpt = await DiagnosisReport.WriteAsync(reading, _hardware),
+            });
+        }
+    }
 }

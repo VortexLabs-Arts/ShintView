@@ -1,0 +1,19 @@
+namespace ShintView.Core.Programs;
+
+public enum StartupCaution
+{
+    None,
+    Security,
+    Sound,
+    Device,
+    Sync,
+}
+
+public sealed record StartupEntry(string Id, string Name, string? Publisher, bool IsEnabled)
+{
+    public string? ProgramId { get; init; }
+
+    public bool IsManagedByWindows { get; init; }
+
+    public StartupCaution Caution { get; init; }
+}

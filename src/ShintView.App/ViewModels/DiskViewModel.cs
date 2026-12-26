@@ -39,6 +39,7 @@ public sealed partial class DiskViewModel : PageViewModel
     private readonly Queue<DateTime> _recentScans = new();
     private static readonly TimeSpan UninstallPace = TimeSpan.FromSeconds(3);
 
+    private readonly IRecycleBin? _bin;
     private readonly TimeProvider _clock;
     private ScanProgress _progress = new(0, 0);
     private FoundItems _found = new([]);
@@ -48,8 +49,9 @@ public sealed partial class DiskViewModel : PageViewModel
     private bool _isTranslating;
     private bool _isListingDrives;
 
-    public DiskViewModel(IDiskActions actions, Func<DialogViewModel, Task<bool>> ask, TimeProvider? clock = null)
+    public DiskViewModel(IDiskActions actions, Func<DialogViewModel, Task<bool>> ask, TimeProvider? clock = null, IRecycleBin? bin = null)
     {
+        _bin = bin;
         _actions = actions;
         _ask = ask;
         _clock = clock ?? TimeProvider.System;
@@ -130,6 +132,21 @@ public sealed partial class DiskViewModel : PageViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanReadProtected))]
     public partial string Unread { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BinText))]
+    public partial long? BinSize { get; private set; }
+
+    public bool HasBin => _bin is not null;
+
+    public string BinText => BinSize switch
+    {
+        null => Text["bin.unknown"],
+        0 => Text["bin.empty"],
+        { } size => Text.Format("bin.size", ("size", Format.Size(size))),
+    };
+
+    public DriveChoice? PreparedDrive => SelectedDrive ?? (Drives.Count > 0 ? Drives[0] : null);
 
     public bool CanReadProtected => Unread.Length > 0 && !HasReadProtected;
 
@@ -285,6 +302,56 @@ public sealed partial class DiskViewModel : PageViewModel
         }
     }
 
+    public async Task RefreshBinAsync()
+    {
+        if (_bin is not null)
+        {
+            BinSize = await _bin.MeasureAsync();
+        }
+    }
+
+    public async Task<bool> PrepareAsync()
+    {
+        SelectedDrive = PreparedDrive;
+        if (AnalyzeCommand.CanExecute(null))
+        {
+            await AnalyzeCommand.ExecuteAsync(null);
+        }
+
+        return Tree is not null;
+    }
+
+    public Task<FoundItems> LookAsync(DiskFilter filter) => Tree is { } tree
+        ? _actions.FindAsync(tree, filter, new Progress<double>(), CancellationToken.None)
+        : Task.FromResult(new FoundItems([]));
+
+    public async Task<IReadOnlyList<FoundItem>> RecycleAsync(IReadOnlyList<FoundItem> items)
+    {
+        var moved = new List<FoundItem>();
+        var tree = Tree;
+        IsMoving = true;
+        try
+        {
+            foreach (var item in items)
+            {
+                if (!IsLocked(item) && await _actions.RecycleAsync(PathOf(item), []) == RecycleResult.Done)
+                {
+                    moved.Add(item);
+                    Forget(tree, item);
+                }
+            }
+        }
+        finally
+        {
+            IsMoving = false;
+        }
+
+        await RefreshBinAsync();
+        return moved;
+    }
+
+    public static bool IsLocked(FoundItem item) => item.ApplicationId is null && KnownFolders.IsLocked(PathOf(item));
+
     private void ShowDrives(IReadOnlyList<DiskDrive> drives)
     {
         foreach (var gone in _results.Values.Where(result => !drives.Any(drive => IsSame(drive, result.Drive))).ToArray())
@@ -427,7 +494,7 @@ public sealed partial class DiskViewModel : PageViewModel
             : null,
         item.Modified is { } date ? Format.Date(date) : "",
         CanUninstall: item.ApplicationId is not null,
-        IsLocked: item.ApplicationId is null && KnownFolders.IsLocked(PathOf(item)));
+        IsLocked: IsLocked(item));
 
     private static string PathOf(FoundItem item) => $@"{item.Location.TrimEnd('\\')}\{item.Name}";
 
@@ -549,6 +616,9 @@ public sealed partial class DiskViewModel : PageViewModel
             }
         }
     }
+
+    [RelayCommand]
+    private void OpenBin() => _bin?.Open();
 
     [RelayCommand]
     private void Open(int node)
@@ -684,6 +754,7 @@ public sealed partial class DiskViewModel : PageViewModel
         if (result == RecycleResult.Done)
         {
             Forget(tree, item);
+            await RefreshBinAsync();
             return;
         }
 

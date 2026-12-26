@@ -3,6 +3,7 @@ using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ShintView.App.Theme;
+using ShintView.Core.Assistant;
 using ShintView.Core.Measures;
 using ShintView.Core.Services;
 
@@ -44,16 +45,39 @@ public sealed partial class ProgramsViewModel : PageViewModel
     private readonly IProgramActions _actions;
     private readonly ProgramPictures _pictures;
     private readonly Func<DialogViewModel, Task<bool>> _ask;
+    private readonly AssistantServices? _services;
     private readonly HashSet<string> _expanded = [];
     private readonly HashSet<string> _closing = [];
     private IReadOnlyList<ProgramUsage> _programs = [];
 
-    public ProgramsViewModel(IProgramActions actions, ProgramPictures pictures, Func<DialogViewModel, Task<bool>> ask)
+    public ProgramsViewModel(
+        IProgramActions actions,
+        ProgramPictures pictures,
+        Func<DialogViewModel, Task<bool>> ask,
+        AssistantServices? services,
+        Action<AcceptedAction> remember)
     {
         _actions = actions;
         _pictures = pictures;
         _ask = ask;
+        _services = services;
+        Startup = services is null ? null : new StartupViewModel(services.Startup, pictures, ask, remember);
     }
+
+    public StartupViewModel? Startup { get; }
+
+    public bool HasStartup => Startup is not null;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsStartup), nameof(ShowsPrograms))]
+    public partial int TabIndex { get; set; }
+
+    [ObservableProperty]
+    public partial ProgramSheetViewModel? Sheet { get; private set; }
+
+    public bool ShowsStartup => HasStartup && TabIndex == 1;
+
+    public bool ShowsPrograms => !ShowsStartup;
 
     [ObservableProperty]
     public partial string Search { get; set; } = "";
@@ -86,7 +110,33 @@ public sealed partial class ProgramsViewModel : PageViewModel
     {
         _programs = programs;
         Refresh();
+        Sheet?.Refresh(programs);
     }
+
+    public void OpenSheet(string programId)
+    {
+        if (_services is not null && _programs.FirstOrDefault(program => program.Id == programId) is { } program)
+        {
+            Sheet = new ProgramSheetViewModel(
+                program,
+                _services.Cards.Read(programId),
+                _pictures[programId],
+                _services.Browser,
+                () => Sheet = null,
+                CloseFromSheetCommand);
+        }
+    }
+
+    public Task<bool> CloseAsync(ProgramUsage program, CancellationToken cancellation) =>
+        CloseAsync(program.Id, program.Name, cancellation);
+
+    public static string? LockReasonOf(ProgramLock programLock) => programLock switch
+    {
+        ProgramLock.None => null,
+        ProgramLock.ShintView => Text["programs.lock.shintview"],
+        ProgramLock.Protected => Text["programs.lock.protected"],
+        _ => Text["programs.lock.windows"],
+    };
 
     protected override void OnLanguageChanged()
     {
@@ -99,6 +149,14 @@ public sealed partial class ProgramsViewModel : PageViewModel
     }
 
     partial void OnSearchChanged(string value) => Refresh();
+
+    partial void OnTabIndexChanged(int value)
+    {
+        if (ShowsStartup)
+        {
+            _ = Startup?.LoadAsync();
+        }
+    }
 
     private void Refresh()
     {
@@ -176,12 +234,7 @@ public sealed partial class ProgramsViewModel : PageViewModel
             CanClose: !isLocked && !_closing.Contains(program.Id),
             IsLocked: isLocked,
             IsClosing: _closing.Contains(program.Id),
-            Text[program.Lock switch
-            {
-                ProgramLock.ShintView => "programs.lock.shintview",
-                ProgramLock.Protected => "programs.lock.protected",
-                _ => "programs.lock.windows",
-            }],
+            LockReasonOf(program.Lock) ?? "",
             Text.Format("programs.close.named", ("program", program.Name)));
     }
 
@@ -208,30 +261,46 @@ public sealed partial class ProgramsViewModel : PageViewModel
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task CloseAsync(ProgramRow row, CancellationToken cancellation)
+    private async Task CloseAsync(ProgramRow row, CancellationToken cancellation) =>
+        await CloseAsync(row.Id, row.Name, cancellation);
+
+    [RelayCommand]
+    private async Task CloseFromSheetAsync(CancellationToken cancellation)
     {
-        _closing.Add(row.Id);
+        if (Sheet?.Program is { } program)
+        {
+            Sheet = null;
+            await CloseAsync(program, cancellation);
+        }
+    }
+
+    private async Task<bool> CloseAsync(string id, string name, CancellationToken cancellation)
+    {
+        _closing.Add(id);
         Refresh();
         try
         {
-            if (await _actions.CloseAsync(row.Id, cancellation))
+            if (await _actions.CloseAsync(id, cancellation))
             {
-                return;
+                return true;
             }
 
             var dialog = new DialogViewModel(
-                Text.Format("programs.force.title", ("program", row.Name)),
+                Text.Format("programs.force.title", ("program", name)),
                 Text["programs.force.text"],
                 Text["programs.force.confirm"],
                 Text["programs.force.cancel"]);
-            if (await _ask(dialog))
+            if (!await _ask(dialog))
             {
-                await _actions.ForceCloseAsync(row.Id, cancellation);
+                return false;
             }
+
+            await _actions.ForceCloseAsync(id, cancellation);
+            return true;
         }
         finally
         {
-            _closing.Remove(row.Id);
+            _closing.Remove(id);
             Refresh();
         }
     }

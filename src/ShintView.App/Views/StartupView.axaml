@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
+             xmlns:v="using:ShintView.App.Views"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.StartupView"
+             x:DataType="vm:StartupViewModel">
+  <Panel>
+    <c:PageMessage Title="{t:Tr startup.loading.title}" Text="{t:Tr startup.loading.text}" Icon="{StaticResource Icon.Start}" IsVisible="{Binding IsLoading}" />
+    <c:PageMessage Title="{t:Tr startup.empty.title}" Text="{t:Tr startup.empty.text}" Icon="{StaticResource Icon.Start}" IsVisible="{Binding IsEmpty}" />
+    <c:PageMessage Title="{t:Tr startup.failed.title}" Text="{t:Tr startup.failed.text}" Icon="{StaticResource Icon.Watch}" IsVisible="{Binding IsFailed}" />
+    <DockPanel IsVisible="{Binding IsReady}">
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12" HorizontalSpacing="16">
+        <Button DockPanel.Dock="Right" Classes="link" Command="{Binding OpenWindowsSettingsCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{t:Tr startup.settings}" />
+            <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Outside}" />
+          </StackPanel>
+        </Button>
+        <TextBlock Classes="body soft" Text="{t:Tr startup.text}" />
+      </DockPanel>
+      <Border Classes="card" VerticalAlignment="Top" ClipToBounds="True">
+        <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.Styles>
+              <Style Selector="ContentPresenter:not(:nth-child(1)) > Border.entry">
+                <Setter Property="BorderThickness" Value="0,1,0,0" />
+              </Style>
+            </ItemsControl.Styles>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:StartupRow">
+                <Border Classes="entry" MinHeight="56" Padding="20,8" BorderBrush="{DynamicResource Line}">
+                  <Grid ColumnDefinitions="Auto,*,96,260">
+                    <c:ProgramPicture Initial="{Binding Initial}" Picture="{Binding Picture}" />
+                    <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                      <TextBlock Classes="trim" Text="{Binding Entry.Name}" />
+                      <TextBlock Classes="small soft trim" Text="{Binding Publisher}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Classes="soft" Text="{Binding State}" />
+                    <Button Grid.Column="3"
+                            Classes="small"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.Name="{Binding ActionLabel}"
+                            Command="{Binding $parent[UserControl].((vm:StartupViewModel)DataContext).ChangeCommand}"
+                            CommandParameter="{Binding}"
+                            Content="{Binding Action}"
+                            IsVisible="{Binding CanChange}" />
+                    <TextBlock Grid.Column="3" Classes="small soft" HorizontalAlignment="Right" Text="{t:Tr startup.windows}" TextAlignment="Right" TextWrapping="Wrap" IsVisible="{Binding !CanChange}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Border>
+    </DockPanel>
+  </Panel>
+</UserControl>

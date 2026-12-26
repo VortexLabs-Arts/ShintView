@@ -12,6 +12,7 @@ using Avalonia.VisualTree;
 using ShintView.App.ViewModels;
 using ShintView.App.Views;
 using ShintView.Core.Alerts;
+using ShintView.Core.Assistant;
 using ShintView.Core.Disk;
 using ShintView.Core.Hardware;
 using ShintView.Core.Measures;
@@ -544,6 +545,196 @@ public sealed class CaptureTests
 
     [AvaloniaTheory]
     [MemberData(nameof(Looks))]
+    public void AssistantWithoutAi(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        var assistant = scene.OpenAssistant();
+        Save(scene, "12-assistant-01-sans-ia", theme, language);
+        Ask(scene, AssistantTopic.Slowness);
+        Save(scene, "12-assistant-02-pourquoi-ca-rame", theme, language);
+        Ask(scene, AssistantTopic.Memory);
+        Save(scene, "12-assistant-03-memoire", theme, language);
+        Ask(scene, AssistantTopic.Startup);
+        Save(scene, "12-assistant-04-demarrage", theme, language);
+
+        Ask(scene, AssistantTopic.Space);
+        Save(scene, "12-assistant-05-analyse-a-lancer", theme, language);
+        scene.Disk.PendingScan = new TaskCompletionSource<DiskTree>();
+        scene.Disk.Progress = new ScanProgress(418_260, 64);
+        assistant.ScanCommand.Execute(null);
+        Save(scene, "12-assistant-06-analyse-en-cours", theme, language);
+        scene.Disk.PendingScan.SetResult(SampleDisk.Tree);
+        Save(scene, "12-assistant-07-place", theme, language);
+        Ask(scene, AssistantTopic.OldFiles);
+        Save(scene, "12-assistant-08-gros-fichiers-anciens", theme, language);
+        Ask(scene, AssistantTopic.Duplicates);
+        Save(scene, "12-assistant-09-doublons", theme, language);
+        Ask(scene, AssistantTopic.Growth);
+        Save(scene, "12-assistant-10-grossi", theme, language);
+        assistant.ShowQuestionsCommand.Execute(null);
+        Save(scene, "12-assistant-11-questions-precedentes", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void AssistantWithAi(string theme, string language)
+    {
+        using var scene = Open(theme, language, SamplePc.WithAi);
+        var assistant = scene.Connect();
+        Save(scene, "12-assistant-20-ia-connectee", theme, language);
+
+        scene.Ai.PendingReply = new TaskCompletionSource();
+        scene.Ask(language == "fr" ? "mon pc bloque c koi le probleme" : "my pc keeps freezing whats wrong");
+        Save(scene, "12-assistant-21-ia-reflechit", theme, language);
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Memory)
+        {
+            Sentence = language == "fr"
+                ? "Ollama et Chrome prennent le plus de mémoire en ce moment."
+                : "Ollama and Chrome are using the most memory right now.",
+        };
+        scene.Ai.PendingReply.SetResult();
+        Save(scene, "12-assistant-22-reponse-de-l-ia", theme, language);
+
+        scene.Ai.PendingReply = null;
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Memory) { WasSentenceRemoved = true };
+        scene.Ask(language == "fr" ? "combien de ram prend chrome" : "how much ram does chrome use");
+        Save(scene, "12-assistant-23-chiffre-invente", theme, language);
+
+        scene.Ai.Reply = null;
+        scene.Ask(language == "fr" ? "quelle est la météo demain" : "what is the weather tomorrow");
+        Save(scene, "12-assistant-24-hors-sujet", theme, language);
+
+        scene.Ai.AnswersNothing = true;
+        scene.Ask(language == "fr" ? "pourquoi c'est lent" : "why is it slow");
+        Save(scene, "12-assistant-25-ia-sans-reponse", theme, language);
+
+        scene.GoTo(scene.Shell.Home);
+        scene.OpenAssistant(SampleAi.Closed).ShowQuestionsCommand.Execute(null);
+        Save(scene, "12-assistant-26-ia-disparue", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void AiChoice(string theme, string language)
+    {
+        using var scene = Open(theme, language, SamplePc.Calm);
+        scene.Ai.PendingSearch = new TaskCompletionSource();
+        scene.OpenAssistant().ChooseAiCommand.Execute(null);
+        var choice = scene.Assistant.Choice;
+        var suggestion = choice.Suggestion!;
+        Save(scene, "13-ia-01-recherche", theme, language);
+        scene.Ai.PendingSearch.SetResult();
+        scene.Ai.PendingSearch = null;
+        Save(scene, "13-ia-02-aucune", theme, language);
+        suggestion.InstallCommand.Execute(null);
+        Save(scene, "13-ia-03-deux-etapes", theme, language);
+
+        scene.Ai.Search = SampleAi.Closed;
+        choice.SearchAgainCommand.Execute(null);
+        Save(scene, "13-ia-04-logiciel-ferme", theme, language, height: 860);
+        choice.ShowsAdvanced = true;
+        choice.Address = "192.168.1.20:11434";
+        choice.UseAddressCommand.Execute(null);
+        Save(scene, "13-ia-05-adresse-refusee", theme, language, height: 1040);
+        choice.ShowsAdvanced = false;
+        choice.Address = "";
+
+        scene.Ai.Search = SampleAi.OnlySoftware;
+        choice.SearchAgainCommand.Execute(null);
+        Scene.Settle();
+        suggestion.InstallCommand.Execute(null);
+        Save(scene, "13-ia-06-installer", theme, language);
+        scene.Ai.PendingInstall = new TaskCompletionSource<AiInstall>();
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        scene.Ai.Progress!.Report(42);
+        Save(scene, "13-ia-07-telechargement", theme, language);
+        scene.Ai.PendingInstall.SetResult(AiInstall.Cut);
+        Save(scene, "13-ia-08-telechargement-coupe", theme, language);
+
+        scene.Ai.Search = SampleAi.One;
+        choice.SearchAgainCommand.Execute(null);
+        Save(scene, "13-ia-09-une-ia", theme, language);
+        scene.Ai.PendingTrial = new TaskCompletionSource();
+        choice.ConnectCommand.Execute(null);
+        Save(scene, "13-ia-10-petit-test", theme, language);
+        scene.Ai.Trial = AiTrial.CannotUseTools;
+        scene.Ai.PendingTrial.SetResult();
+        Save(scene, "13-ia-11-test-rate", theme, language);
+
+        scene.Ai.Search = SampleAi.Several;
+        choice.SearchAgainCommand.Execute(null);
+        Save(scene, "13-ia-12-plusieurs", theme, language, height: 1120);
+        choice.Cards.Single(card => card.Model == SampleAi.Mistral).IsSelected = true;
+        choice.ConnectCommand.Execute(null);
+        Save(scene, "13-ia-13-trop-lourde", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void AiChoiceOnWeakPc(string theme, string language)
+    {
+        using var scene = Open(theme, language, SamplePc.Weak);
+        scene.OpenAssistant().ChooseAiCommand.Execute(null);
+        Save(scene, "13-ia-14-pc-trop-faible", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void Confirmations(string theme, string language)
+    {
+        using var scene = Open(theme, language, SamplePc.WithAi);
+        scene.ScanDisk();
+        scene.Connect();
+        scene.Ask(language == "fr" ? "supprime mes vieilles vidéos" : "delete my old videos");
+        Save(scene, "14-confirmation-1-corbeille", theme, language);
+        foreach (var choice in scene.Shell.Dialog!.Choices)
+        {
+            choice.IsChecked = true;
+        }
+
+        scene.Shell.Dialog.ConfirmCommand.Execute(null);
+        Save(scene, "14-confirmation-2-beaucoup", theme, language);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Save(scene, "14-confirmation-3-fait", theme, language);
+
+        scene.Ask(language == "fr" ? "ferme chrome" : "close chrome");
+        Save(scene, "14-confirmation-4-fermer", theme, language);
+        scene.Shell.Dialog!.Expire();
+        Save(scene, "14-confirmation-5-expiree", theme, language);
+        scene.Shell.Dialog.CancelCommand.Execute(null);
+        scene.Assistant.ShowQuestionsCommand.Execute(null);
+        scene.Assistant.ShowJournalCommand.Execute(null);
+        Save(scene, "14-confirmation-6-actions-acceptees", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void SmallFeatures(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        scene.GoTo(scene.Shell.Programs);
+        foreach (var (program, name) in new[] { ("chrome", "1-fiche"), ("astrohelper", "2-fiche-inconnue"), ("defender", "3-fiche-protegee") })
+        {
+            scene.Shell.Programs.OpenSheet(program);
+            Save(scene, $"15-petites-fonctions-{name}", theme, language);
+            scene.Shell.Programs.Sheet!.CloseCommand.Execute(null);
+        }
+
+        scene.Shell.Programs.TabIndex = 1;
+        Save(scene, "15-petites-fonctions-4-au-demarrage", theme, language);
+        scene.Shell.Programs.Startup!.ChangeCommand.Execute(scene.Shell.Programs.Startup.Rows[2]);
+        Save(scene, "15-petites-fonctions-5-arreter-au-demarrage", theme, language);
+        scene.Shell.Dialog!.CancelCommand.Execute(null);
+
+        scene.GoTo(scene.Shell.Home);
+        Save(scene, "15-petites-fonctions-6-que-s-est-il-passe", theme, language, height: 1000);
+        scene.Shell.Home.Extras!.CopyDiagnosis.Execute(null);
+        Save(scene, "15-petites-fonctions-7-diagnostic", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
     public void SmallestWindow(string theme, string language)
     {
         using var scene = new Scene(ThemeOf(theme), language, width: 1024, height: 640);
@@ -566,8 +757,36 @@ public sealed class CaptureTests
         Save(scene, "08-petite-fenetre-5-reglages", theme, language);
     }
 
-    private static Scene Open(string theme, string language, bool isFirstLaunch = false) =>
-        new(ThemeOf(theme), language, isFirstLaunch: isFirstLaunch);
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void SmallestAssistant(string theme, string language)
+    {
+        using var scene = new Scene(ThemeOf(theme), language, width: 1024, height: 640, state: SamplePc.WithAi);
+        scene.ScanDisk();
+        scene.OpenAssistant(SampleAi.Several);
+        Save(scene, "08-petite-fenetre-7-assistant", theme, language);
+        scene.Assistant.ChooseAiCommand.Execute(null);
+        Save(scene, "08-petite-fenetre-8-choisir-une-ia", theme, language);
+        Ask(scene, AssistantTopic.OldFiles);
+        scene.Assistant.Answer!.MainAction!.Command.Execute(null);
+        Save(scene, "08-petite-fenetre-9-corbeille", theme, language);
+        scene.Shell.Dialog!.CancelCommand.Execute(null);
+        scene.GoTo(scene.Shell.Programs);
+        scene.Shell.Programs.TabIndex = 1;
+        Save(scene, "08-petite-fenetre-10-au-demarrage", theme, language);
+        scene.Shell.Programs.TabIndex = 0;
+        scene.Shell.Programs.OpenSheet("chrome");
+        Save(scene, "08-petite-fenetre-11-fiche", theme, language);
+    }
+
+    private static void Ask(Scene scene, AssistantTopic topic)
+    {
+        _ = scene.Assistant.AskReadyAsync(topic);
+        Scene.Settle();
+    }
+
+    private static Scene Open(string theme, string language, SampleState? state = null, bool isFirstLaunch = false) =>
+        new(ThemeOf(theme), language, state: state, isFirstLaunch: isFirstLaunch);
 
     private static ThemeVariant ThemeOf(string theme) => theme == "clair" ? ThemeVariant.Light : ThemeVariant.Dark;
 

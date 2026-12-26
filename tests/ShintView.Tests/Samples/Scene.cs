@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.App.Views;
+using ShintView.Core.Assistant;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
 
@@ -29,7 +30,10 @@ public sealed class Scene : IDisposable
         Disk = disk ?? new SampleDiskActions();
         Shell = new ShellViewModel(
             new Preferences(new AppSettings { HasFinishedWelcome = !isFirstLaunch }),
-            new AppServices(Programs, Disk, Sounds, new SampleIcons(), Updates, Hardware));
+            new AppServices(Programs, Disk, Sounds, new SampleIcons(), Updates, Hardware)
+            {
+                Assistant = new AssistantServices(Ai, Startup, new SampleCards(), Bin, Browser),
+            });
         if (isMeasured)
         {
             Measure();
@@ -52,7 +56,17 @@ public sealed class Scene : IDisposable
 
     public SampleHardware Hardware { get; } = new();
 
+    public SampleAi Ai { get; } = new();
+
+    public SampleStartup Startup { get; } = new();
+
+    public SampleBin Bin { get; } = new();
+
+    public SampleBrowser Browser { get; } = new();
+
     public ShellViewModel Shell { get; }
+
+    public AssistantViewModel Assistant => Shell.Assistant!;
 
     public MainWindow Window { get; }
 
@@ -86,11 +100,36 @@ public sealed class Scene : IDisposable
         Settle();
     }
 
+    public AssistantViewModel OpenAssistant(AiSearch? search = null)
+    {
+        Ai.Search = search ?? Ai.Search;
+        GoTo(Assistant);
+        return Assistant;
+    }
+
+    public AssistantViewModel Connect()
+    {
+        OpenAssistant(SampleAi.Loaded).ChooseAiCommand.Execute(null);
+        Assistant.Choice.SearchAgainCommand.Execute(null);
+        Settle();
+        Assistant.Choice.ConnectCommand.Execute(null);
+        Settle();
+        return Assistant;
+    }
+
+    public void Ask(string question)
+    {
+        Assistant.Typed = question;
+        Assistant.AskCommand.Execute(null);
+        Settle();
+    }
+
     public void Dispose() => Window.Close();
 
     private void Measure()
     {
         Shell.Home.Show(State.Snapshot, State.Verdict, State.Programs, SamplePc.LastHour(State));
+        Shell.Home.Show(SamplePc.PastOf(State));
         Shell.Programs.Show(State.Programs);
     }
 }

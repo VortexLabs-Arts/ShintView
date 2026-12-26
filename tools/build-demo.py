@@ -40,6 +40,14 @@ open(os.path.join(target, "languages.js"), "w").write(f'export const languages =
 open(os.path.join(target, "main.js"), "w").write("""import { dotnet } from './_framework/dotnet.js'
 import { languages } from './languages.js'
 
+// Avalonia ne lit que les touches : les lettres accentuées d'un clavier à l'écran n'en sont pas.
+document.addEventListener('beforeinput', typed => {
+  if (typed.inputType !== 'insertText' || !typed.data || typed.isComposing) return;
+  typed.preventDefault();
+  for (const step of ['compositionstart', 'compositionend'])
+    typed.composedPath()[0].dispatchEvent(new CompositionEvent(step, { data: typed.data, bubbles: true, cancelable: true }));
+}, true);
+
 const bytes = Uint8Array.from(atob(languages), letter => letter.charCodeAt(0));
 const runtime = await dotnet
   .withDiagnosticTracing(false)

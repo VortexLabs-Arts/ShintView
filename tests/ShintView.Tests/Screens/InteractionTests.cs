@@ -480,6 +480,30 @@ public sealed class InteractionTests
     }
 
     [AvaloniaFact]
+    public void EveryPageAlreadyOpenFollowsTheLanguage()
+    {
+        List<HashSet<string?>> expected = [];
+        using (var french = new Scene(language: "fr"))
+        {
+            foreach (var item in french.Shell.Navigation)
+            {
+                french.GoTo(item.Page);
+                expected.Add(TextsOf(french));
+            }
+        }
+
+        using var scene = new Scene();
+        foreach (var (item, texts) in scene.Shell.Navigation.Zip(expected))
+        {
+            ShintView.App.Theme.Texts.Current.Use("en");
+            scene.GoTo(item.Page);
+            ShintView.App.Theme.Texts.Current.Use("fr");
+            Scene.Settle();
+            Assert.Equal(texts, TextsOf(scene));
+        }
+    }
+
+    [AvaloniaFact]
     public void TheListOfDisksFollowsThePcAndKeepsTheChoice()
     {
         using var scene = new Scene();
@@ -999,12 +1023,13 @@ public sealed class InteractionTests
     [InlineData(3)]
     [InlineData(4)]
     [InlineData(5)]
+    [InlineData(6)]
     public void EveryPageIsReachableWithTheKeyboard(int page)
     {
         using var scene = new Scene();
         scene.Shell.Current = scene.Shell.Navigation[page];
         Scene.Settle();
-        if (page == 2)
+        if (scene.Shell.Current.Page == scene.Shell.Disk)
         {
             scene.ScanDisk();
         }
