@@ -542,6 +542,7 @@ public sealed partial class DiskViewModel : PageViewModel
             await RefreshDrivesAsync();
             var drive = Drives.FirstOrDefault(choice => choice.Drive.Root == root)?.Drive ?? throw new IOException($"{root} is gone.");
             var tree = await _actions.ScanAsync(drive, readsProtected, new Progress<ScanProgress>(Report), scan.Token);
+            scan.Token.ThrowIfCancellationRequested();
             _results[drive.Root] = new DiskResult(
                 drive, tree, readsProtected, Unread: drive.IsNtfs ? drive.Used - tree.Size(DiskTree.Root) : 0);
             _scan = null;
@@ -574,6 +575,16 @@ public sealed partial class DiskViewModel : PageViewModel
 
     [RelayCommand]
     private void Stop() => _scan?.Cancel();
+
+    public void Release()
+    {
+        Stop();
+        _search?.Cancel();
+        _results.Clear();
+        _found = new([]);
+        ShowAnotherDrive();
+        RefreshFound();
+    }
 
     [RelayCommand]
     private void UseLastResult()

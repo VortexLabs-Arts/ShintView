@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
+using FlaUI.Core.Definitions;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
 using ShintView.Core.Widgets;
@@ -188,6 +189,53 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         finally
         {
             Directory.Delete(memory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ClosingTheWindowGivesBackTheMemoryOfTheDisks()
+    {
+        const int Folders = 500;
+        const int FilesInEach = 1000;
+        const int Drives = 2;
+        using var first = new TestDrive();
+        using var second = new TestDrive();
+        Parallel.For(0, Drives * Folders, index =>
+        {
+            var folder = Directory.CreateDirectory($@"{(index % Drives == 0 ? first : second).Root}{index / 100}\{index}").FullName;
+            for (var file = 0; file < FilesInEach; file++)
+            {
+                using var _ = File.Create($@"{folder}\{file}.txt");
+            }
+        });
+
+        using var app = new RunningApp(settings: Ready);
+        app.Find("What uses your PC the most");
+        app.Window.Close();
+        var before = MemoryLater("closed, before any scan");
+        app.ChooseInTray("Open ShintView");
+        app.AnalyzeDrive(first.Root);
+        app.AnalyzeDrive(second.Root);
+        var kept = MemoryLater("open, with both disks");
+        app.Click("Home", ControlType.ListItem);
+        app.Click("Disk", ControlType.ListItem);
+        app.Find("Analyze again", ControlType.Button);
+        app.Window.Close();
+        var after = MemoryLater("closed again");
+        Assert.InRange(kept - before, 50, 1000);
+        Assert.InRange(after - before, -1000, 25);
+        app.ChooseInTray("Open ShintView");
+        app.Click("Disk", ControlType.ListItem);
+        app.Find("Analyze", ControlType.Button);
+        app.Quit();
+
+        double MemoryLater(string moment)
+        {
+            Thread.Sleep(TimeSpan.FromSeconds(20));
+            app.Process.Refresh();
+            var memory = app.Process.PrivateMemorySize64 / 1048576.0;
+            output.WriteLine($"{moment}: {memory:0} MB");
+            return memory;
         }
     }
 

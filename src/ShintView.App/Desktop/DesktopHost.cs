@@ -223,6 +223,7 @@ public sealed class DesktopHost : IDisposable
             _window.Closed += (_, _) =>
             {
                 _window = null;
+                _shell.Disk.Release();
                 _watcher.IsWindowOpen = false;
             };
             _watcher.IsWindowOpen = true;

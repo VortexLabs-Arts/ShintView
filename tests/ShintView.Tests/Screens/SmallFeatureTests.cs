@@ -5,6 +5,8 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using ShintView.App.ViewModels;
+using ShintView.Core.Services;
+using ShintView.Core.Disk;
 using ShintView.Tests.Samples;
 
 namespace ShintView.Tests.Screens;
@@ -213,6 +215,58 @@ public sealed class SmallFeatureTests
         Assert.Same(dialog, scene.Shell.Dialog);
     }
 
+    [AvaloniaTheory]
+    [InlineData(true, "An unnamed program")]
+    [InlineData(false, "Google Chrome")]
+    public void ANameThatComesFromAFileStaysOutOfTheDiagnosis(bool isFromFile, string shown)
+    {
+        using var scene = new Scene();
+        var main = scene.State.Verdict.Main;
+        var verdict = scene.State.Verdict with { Main = main with { Program = main.Program! with { IsNamedAfterItsFile = isFromFile } } };
+        scene.Shell.Home.Show(scene.State.Snapshot, verdict, scene.State.Programs, SamplePc.LastHour(scene.State));
+        scene.Shell.Home.Extras!.CopyDiagnosis.Execute(null);
+        Scene.Settle();
+        Assert.Contains(shown, scene.Shell.Dialog!.Excerpt, StringComparison.Ordinal);
+        Assert.Equal(!isFromFile, scene.Shell.Dialog.Excerpt!.Contains("Google Chrome", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public void ReleasingTheDisksForgetsThem()
+    {
+        using var scene = new Scene();
+        var disk = scene.Shell.Disk;
+        var tree = Scan(scene);
+        disk.FilterIndex = (int)DiskFilter.Largest;
+        Scene.Settle();
+        Assert.True(disk.HasFound);
+        disk.Release();
+        Scene.Settle();
+        Assert.Null(disk.Tree);
+        Assert.False(disk.HasFound);
+        Assert.Equal(PageState.Empty, disk.State);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Assert.False(tree.TryGetTarget(out _));
+        Scan(scene);
+        Assert.Equal(PageState.Ready, disk.State);
+    }
+
+    [AvaloniaFact]
+    public void AScanStoppedByTheClosedWindowIsNotKept()
+    {
+        using var scene = new Scene();
+        scene.Disk.PendingScan = new TaskCompletionSource<DiskTree>();
+        var scan = scene.Shell.Disk.PrepareAsync();
+        Scene.Settle();
+        scene.Shell.Disk.Release();
+        scene.Disk.PendingScan.TrySetResult(SampleDisk.Build());
+        Scene.Settle();
+        Assert.True(scan.IsCompleted);
+        Assert.Null(scene.Shell.Disk.Tree);
+        Assert.Equal(PageState.Empty, scene.Shell.Disk.State);
+    }
+
     [AvaloniaFact]
     public void TheRecycleBinIsOnlyMeasuredAndOpened()
     {
@@ -222,6 +276,13 @@ public sealed class SmallFeatureTests
         scene.Shell.Disk.OpenBinCommand.Execute(null);
         Assert.Equal(1, scene.Bin.Opened);
         Assert.Empty(scene.Disk.Recycled);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference<DiskTree> Scan(Scene scene)
+    {
+        scene.ScanDisk();
+        return new WeakReference<DiskTree>(scene.Shell.Disk.Tree!);
     }
 
     private static StartupRow Row(StartupViewModel startup, string name) => startup.Rows.Single(row => row.Entry.Name == name);
