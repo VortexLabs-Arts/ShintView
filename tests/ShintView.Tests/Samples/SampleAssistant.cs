@@ -193,14 +193,14 @@ public sealed class SampleStartup : IStartupPrograms
 
     public Task<IReadOnlyList<StartupEntry>> FindAsync() => Task.FromResult<IReadOnlyList<StartupEntry>>([.. Entries]);
 
-    public Task<bool> ChangeAsync(StartupEntry entry, bool isEnabled)
+    public Task ChangeAsync(StartupEntry entry, bool isEnabled)
     {
         if (Accepts)
         {
             Entries[Entries.FindIndex(other => other.Id == entry.Id)] = entry with { IsEnabled = isEnabled };
         }
 
-        return Task.FromResult(Accepts);
+        return Task.CompletedTask;
     }
 
     public void OpenWindowsSettings()
@@ -244,8 +244,8 @@ public sealed class SampleCards : IProgramCards
             "L'application que vous utilisez en ce moment.", null),
     };
 
-    public ProgramCard Read(string programId) => Known.GetValueOrDefault(programId)
-        ?? new ProgramCard(null, @"C:\Users\Camille\AppData\Local\AstroHelper") { Description = "AstroHelper background task" };
+    public Task<ProgramCard> ReadAsync(string programId) => Task.FromResult(Known.GetValueOrDefault(programId)
+        ?? new ProgramCard(null, @"C:\Users\Camille\AppData\Local\AstroHelper") { Description = "AstroHelper background task" });
 
     private static ProgramCard Card(string publisher, string location, string english, string french, string? site) =>
         new(publisher, location) { About = new LocalText(english, french), Site = site is null ? null : new Uri(site) };

@@ -47,10 +47,10 @@ public sealed class SmallFeatureTests
     }
 
     [AvaloniaFact]
-    public void AnUnknownProgramIsNotInvented()
+    public async Task AnUnknownProgramIsNotInvented()
     {
         using var scene = new Scene();
-        scene.Shell.Programs.OpenSheet("astrohelper");
+        await scene.Shell.Programs.OpenSheetAsync("astrohelper");
         var sheet = scene.Shell.Programs.Sheet!;
         Assert.Equal("ShintView does not know this program.", sheet.About);
         Assert.False(sheet.HasSite);
@@ -61,10 +61,10 @@ public sealed class SmallFeatureTests
     [InlineData("defender")]
     [InlineData("explorer")]
     [InlineData("shintview")]
-    public void AProtectedProgramHasNoCloseButton(string program)
+    public async Task AProtectedProgramHasNoCloseButton(string program)
     {
         using var scene = new Scene();
-        scene.Shell.Programs.OpenSheet(program);
+        await scene.Shell.Programs.OpenSheetAsync(program);
         Assert.False(scene.Shell.Programs.Sheet!.CanClose);
         Assert.NotEmpty(scene.Shell.Programs.Sheet.LockReason!);
     }
@@ -82,7 +82,7 @@ public sealed class SmallFeatureTests
         scene.Shell.Dialog!.ConfirmCommand.Execute(null);
         Scene.Settle();
         Assert.False(scene.Startup.Entries[0].IsEnabled);
-        Assert.Equal("Off", Row(startup, "Steam").State);
+        Assert.Equal("Disabled", Row(startup, "Steam").State);
         startup.ChangeCommand.Execute(Row(startup, "Steam"));
         Scene.Settle();
         Assert.True(scene.Startup.Entries[0].IsEnabled);
@@ -116,8 +116,68 @@ public sealed class SmallFeatureTests
         scene.Shell.Dialog!.ConfirmCommand.Execute(null);
         Scene.Settle();
         Assert.Equal("Windows refused", scene.Shell.Dialog!.Title);
-        Assert.Equal("On", Row(startup, "Discord").State);
+        Assert.Equal("Enabled", Row(startup, "Discord").State);
         Assert.False(scene.Assistant.HasJournal);
+    }
+
+    [AvaloniaFact]
+    public void TheListCountsEveryProgramAndStartsWithTheEnabledOnes()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Programs);
+        var startup = scene.Shell.Programs.Startup!;
+        Assert.Equal("At startup (7)", startup.TabText);
+        Assert.Contains(scene.Window.GetVisualDescendants().OfType<ListBoxItem>(), tab => tab.Content as string == "At startup (7)");
+        Assert.Equal("Spotify", startup.Rows[^1].Entry.Name);
+        startup.ChangeCommand.Execute(Row(startup, "AstroHelper"));
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal(["AstroHelper", "Spotify"], startup.Rows.TakeLast(2).Select(row => row.Entry.Name));
+    }
+
+    [AvaloniaFact]
+    public void AProgramForTheWholePcIsChangedInTheSettingsOfWindows()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Programs);
+        scene.Shell.Programs.TabIndex = 1;
+        Scene.Settle();
+        Click(scene, scene.Window.GetVisualDescendants().OfType<Button>()
+            .Single(button => button.IsEffectivelyVisible && button.Content as string == "Open Settings"));
+        Assert.Equal(1, scene.Startup.SettingsOpened);
+        Assert.Null(scene.Shell.Dialog);
+    }
+
+    [AvaloniaFact]
+    public async Task TheRealStateIsReadAgainWhenShintViewComesBack()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Programs);
+        var startup = scene.Shell.Programs.Startup!;
+        scene.Startup.Entries[0] = scene.Startup.Entries[0] with { IsEnabled = false };
+        Assert.True(Row(startup, "Steam").Entry.IsEnabled);
+        await scene.Shell.Programs.RefreshStartupAsync();
+        Assert.Equal("Disabled", Row(startup, "Steam").State);
+        scene.Startup.Entries.RemoveAt(0);
+        scene.GoTo(scene.Shell.Home);
+        scene.GoTo(scene.Shell.Programs);
+        Assert.Equal("At startup (6)", startup.TabText);
+    }
+
+    [AvaloniaFact]
+    public void PressingANameOpensTheSheetEvenWhenTheProgramIsClosed()
+    {
+        using var scene = new Scene();
+        scene.Shell.Programs.Show([.. scene.State.Programs.Where(program => program.Id != "spotify")]);
+        scene.GoTo(scene.Shell.Programs);
+        scene.Shell.Programs.TabIndex = 1;
+        Scene.Settle();
+        Click(scene, scene.Window.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "Spotify" && text.IsEffectivelyVisible));
+        var sheet = scene.Shell.Programs.Sheet!;
+        Assert.Equal("Spotify", sheet.Name);
+        Assert.Equal("An app to listen to music.", sheet.About);
+        Assert.Contains(sheet.Facts, fact => fact.Value == "This program is closed.");
+        Assert.False(sheet.CanClose);
     }
 
     [AvaloniaFact]

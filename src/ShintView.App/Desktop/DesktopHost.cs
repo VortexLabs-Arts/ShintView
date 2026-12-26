@@ -54,6 +54,7 @@ public sealed class DesktopHost : IDisposable
     private readonly WidgetHost _widget;
     private MainWindow? _window;
     private bool _isExplainingAnError;
+    private bool _isFollowingStartup;
 
     public DesktopHost(IClassicDesktopStyleApplicationLifetime lifetime, SingleInstance instance)
     {
@@ -71,7 +72,12 @@ public sealed class DesktopHost : IDisposable
         _preferences.PropertyChanged += (_, change) => OnPreferenceChanged(change.PropertyName);
         Texts.Current.PropertyChanged += (_, _) => _saving.Start();
         ApplyAppearance();
-        WindowsPreferences.StartWithWindows(_preferences.StartsWithWindows);
+        if (WindowsPreferences.StartsWithWindows != false)
+        {
+            WindowsPreferences.StartWithWindows(_preferences.StartsWithWindows);
+        }
+
+        FollowStartup();
 
         var widget = new WidgetViewModel(_preferences.Widget, _preferences.Thresholds);
         _tray = new NotificationIcon(BuildMenu);
@@ -134,10 +140,17 @@ public sealed class DesktopHost : IDisposable
             case nameof(Preferences.Appearance):
                 ApplyAppearance();
                 break;
-            case nameof(Preferences.StartsWithWindows):
+            case nameof(Preferences.StartsWithWindows) when !_isFollowingStartup:
                 WindowsPreferences.StartWithWindows(_preferences.StartsWithWindows);
                 break;
         }
+    }
+
+    private void FollowStartup()
+    {
+        _isFollowingStartup = true;
+        _preferences.StartsWithWindows = WindowsPreferences.StartsWithWindows == true;
+        _isFollowingStartup = false;
     }
 
     private async void OnUnexpectedError(object sender, DispatcherUnhandledExceptionEventArgs e)

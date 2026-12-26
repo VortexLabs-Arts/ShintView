@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
-using ShintView.Core.Measures;
 using ShintView.Core.Services;
 
 namespace ShintView.App.Theme;
@@ -14,13 +13,13 @@ public sealed class ProgramPictures(IProgramIcons icons)
 
     public Bitmap? this[string programId] => _known.GetValueOrDefault(programId);
 
-    public void Prepare(IEnumerable<ProgramUsage> programs)
+    public void Prepare(IEnumerable<string> programIds)
     {
-        foreach (var program in programs)
+        foreach (var id in programIds)
         {
-            if (!_known.ContainsKey(program.Id))
+            if (!_known.ContainsKey(id))
             {
-                _known[program.Id] = icons.Load(program.Id) is { } pixels ? ToBitmap(pixels) : null;
+                _known[id] = icons.Load(id) is { } pixels ? ToBitmap(pixels) : null;
             }
         }
     }

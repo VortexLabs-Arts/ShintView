@@ -159,14 +159,14 @@ public interface IStartupPrograms
 {
     Task<IReadOnlyList<StartupEntry>> FindAsync();
 
-    Task<bool> ChangeAsync(StartupEntry entry, bool isEnabled);
+    Task ChangeAsync(StartupEntry entry, bool isEnabled);
 
     void OpenWindowsSettings();
 }
 
 public interface IProgramCards
 {
-    ProgramCard Read(string programId);
+    Task<ProgramCard> ReadAsync(string programId);
 }
 
 public interface IRecycleBin

@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using ShintView.App.Theme;
 using ShintView.Core.Assistant;
 using ShintView.Core.Measures;
+using ShintView.Core.Programs;
 using ShintView.Core.Services;
 
 namespace ShintView.App.ViewModels;
@@ -61,7 +62,8 @@ public sealed partial class ProgramsViewModel : PageViewModel
         _pictures = pictures;
         _ask = ask;
         _services = services;
-        Startup = services is null ? null : new StartupViewModel(services.Startup, pictures, ask, remember);
+        Startup = services is null ? null : new StartupViewModel(
+            services.Startup, pictures, ask, remember, entry => _ = OpenSheetAsync(entry.ProgramId, entry.Name, entry.Publisher));
     }
 
     public StartupViewModel? Startup { get; }
@@ -113,19 +115,11 @@ public sealed partial class ProgramsViewModel : PageViewModel
         Sheet?.Refresh(programs);
     }
 
-    public void OpenSheet(string programId)
-    {
-        if (_services is not null && _programs.FirstOrDefault(program => program.Id == programId) is { } program)
-        {
-            Sheet = new ProgramSheetViewModel(
-                program,
-                _services.Cards.Read(programId),
-                _pictures[programId],
-                _services.Browser,
-                () => Sheet = null,
-                CloseFromSheetCommand);
-        }
-    }
+    public Task OpenSheetAsync(string programId) => Running(programId) is { } program
+        ? OpenSheetAsync(programId, program.Name, publisher: null)
+        : Task.CompletedTask;
+
+    public Task RefreshStartupAsync() => Startup?.LoadAsync() ?? Task.CompletedTask;
 
     public Task<bool> CloseAsync(ProgramUsage program, CancellationToken cancellation) =>
         CloseAsync(program.Id, program.Name, cancellation);
@@ -156,6 +150,28 @@ public sealed partial class ProgramsViewModel : PageViewModel
         {
             _ = Startup?.LoadAsync();
         }
+    }
+
+    private ProgramUsage? Running(string? programId) =>
+        _programs.FirstOrDefault(program => string.Equals(program.Id, programId, StringComparison.OrdinalIgnoreCase));
+
+    private async Task OpenSheetAsync(string? programId, string name, string? publisher)
+    {
+        if (_services is null)
+        {
+            return;
+        }
+
+        var card = programId is null ? new ProgramCard(publisher, null) : await _services.Cards.ReadAsync(programId);
+        Sheet = new ProgramSheetViewModel(
+            programId,
+            name,
+            Running(programId),
+            card,
+            programId is null ? null : _pictures[programId],
+            _services.Browser,
+            () => Sheet = null,
+            CloseFromSheetCommand);
     }
 
     private void Refresh()

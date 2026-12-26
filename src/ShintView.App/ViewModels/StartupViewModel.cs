@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -8,11 +9,9 @@ using ShintView.Core.Services;
 
 namespace ShintView.App.ViewModels;
 
-public sealed record StartupRow(StartupEntry Entry, Bitmap? Picture, string State, string Action, string ActionLabel)
+public sealed record StartupRow(StartupEntry Entry, Bitmap? Picture, string Origin, string State, string Action, string ActionLabel, string SettingsLabel, string SheetLabel)
 {
     public string Initial => Entry.Name[..1];
-
-    public string Publisher => Entry.Publisher ?? Texts.Current["sheet.publisher.unknown"];
 
     public bool CanChange => !Entry.IsManagedByWindows;
 
@@ -23,27 +22,86 @@ public sealed partial class StartupViewModel(
     IStartupPrograms programs,
     ProgramPictures pictures,
     Func<DialogViewModel, Task<bool>> ask,
-    Action<AcceptedAction> remember) : PageViewModel
+    Action<AcceptedAction> remember,
+    Action<StartupEntry> openSheet) : PageViewModel
 {
     private IReadOnlyList<StartupEntry> _entries = [];
+    private int _reading;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TabText))]
     public partial IReadOnlyList<StartupRow> Rows { get; private set; } = [];
+
+    public string TabText => IsLoading || IsFailed
+        ? Text["programs.tab.startup"]
+        : Text.Format("programs.tab.startup.count", ("count", Format.Count(Rows.Count)));
 
     public async Task<IReadOnlyList<StartupEntry>> LoadAsync()
     {
+        var reading = ++_reading;
         try
         {
-            _entries = await programs.FindAsync();
-            Refresh();
-            State = _entries.Count > 0 ? PageState.Ready : PageState.Empty;
+            var entries = await ReadAsync();
+            if (reading != _reading)
+            {
+                return entries;
+            }
+
+            State = entries.Count > 0 ? PageState.Ready : PageState.Empty;
+            if (!entries.SequenceEqual(_entries))
+            {
+                _entries = entries;
+                Refresh();
+            }
         }
-        catch (IOException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
+            Trace.TraceError("The startup programs were not read: {0}", error);
+            _entries = [];
             State = PageState.Failed;
         }
 
+        OnPropertyChanged(nameof(TabText));
         return _entries;
+    }
+
+    private async Task<IReadOnlyList<StartupEntry>> ReadAsync()
+    {
+        var entries = await programs.FindAsync().ConfigureAwait(false);
+        pictures.Prepare(entries.Select(entry => entry.ProgramId).OfType<string>());
+        return entries;
+    }
+
+    public async Task ChangeAsync(StartupEntry entry, Func<DialogViewModel, Task<bool>> confirm)
+    {
+        var isWanted = !entry.IsEnabled;
+        if (!isWanted && !await confirm(new DialogViewModel(
+            Text.Format("startup.stop.title", ("program", entry.Name)),
+            Text.Format("startup.stop.text", ("program", entry.Name)),
+            Text["startup.stop"],
+            Text["dialog.cancel"]) { Warning = CautionOf(entry.Caution) }))
+        {
+            return;
+        }
+
+        try
+        {
+            await programs.ChangeAsync(entry, isWanted);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            Trace.TraceWarning("Windows did not change the startup of {0}: {1}", entry.Name, error.Message);
+        }
+
+        var seen = (await LoadAsync()).FirstOrDefault(other => other.Id == entry.Id);
+        if (seen?.IsEnabled == isWanted)
+        {
+            remember(new AcceptedAction(DateTime.Now, isWanted ? AcceptedKind.StartupOn : AcceptedKind.StartupOff, entry.Name));
+            return;
+        }
+
+        await ask(new DialogViewModel(
+            Text["startup.refused.title"], Text["startup.refused.text"], Text["dialog.understood"]));
     }
 
     protected override void OnLanguageChanged()
@@ -63,42 +121,30 @@ public sealed partial class StartupViewModel(
         _ => null,
     };
 
+    private static string OriginOf(StartupEntry entry)
+    {
+        var publisher = entry.Publisher ?? Text["sheet.publisher.unknown"];
+        return entry.IsManagedByWindows ? Text.Format("startup.everyone", ("publisher", publisher)) : publisher;
+    }
+
     private void Refresh() => Rows =
     [
-        .. _entries.Select(entry => new StartupRow(
+        .. _entries.OrderByDescending(entry => entry.IsEnabled).ThenBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase).Select(entry => new StartupRow(
             entry,
             entry.ProgramId is { } id ? pictures[id] : null,
+            OriginOf(entry),
             StateOf(entry),
             Text[entry.IsEnabled ? "startup.stop" : "startup.start"],
-            Text.Format(entry.IsEnabled ? "startup.stop.named" : "startup.start.named", ("program", entry.Name)))),
+            Text.Format(entry.IsEnabled ? "startup.stop.named" : "startup.start.named", ("program", entry.Name)),
+            Text.Format("startup.settings.named", ("program", entry.Name)),
+            Text.Format("startup.sheet", ("program", entry.Name)))),
     ];
 
     [RelayCommand]
-    private async Task ChangeAsync(StartupRow row)
-    {
-        var entry = row.Entry;
-        if (entry.IsEnabled && !await ask(new DialogViewModel(
-            Text.Format("startup.stop.title", ("program", entry.Name)),
-            Text.Format("startup.stop.text", ("program", entry.Name)),
-            Text["startup.stop"],
-            Text["dialog.cancel"]) { Warning = CautionOf(entry.Caution) }))
-        {
-            return;
-        }
+    private Task ChangeAsync(StartupRow row) => ChangeAsync(row.Entry, ask);
 
-        if (await programs.ChangeAsync(entry, !entry.IsEnabled))
-        {
-            remember(new AcceptedAction(
-                DateTime.Now, entry.IsEnabled ? AcceptedKind.StartupOff : AcceptedKind.StartupOn, entry.Name));
-        }
-        else
-        {
-            await ask(new DialogViewModel(
-                Text["startup.refused.title"], Text["startup.refused.text"], Text["dialog.understood"]));
-        }
-
-        await LoadAsync();
-    }
+    [RelayCommand]
+    private void OpenSheet(StartupRow row) => openSheet(row.Entry);
 
     [RelayCommand]
     private void OpenWindowsSettings() => programs.OpenWindowsSettings();

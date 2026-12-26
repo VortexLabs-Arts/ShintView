@@ -716,7 +716,7 @@ public sealed class CaptureTests
         scene.GoTo(scene.Shell.Programs);
         foreach (var (program, name) in new[] { ("chrome", "1-fiche"), ("astrohelper", "2-fiche-inconnue"), ("defender", "3-fiche-protegee") })
         {
-            scene.Shell.Programs.OpenSheet(program);
+            _ = scene.Shell.Programs.OpenSheetAsync(program);
             Save(scene, $"15-petites-fonctions-{name}", theme, language);
             scene.Shell.Programs.Sheet!.CloseCommand.Execute(null);
         }
@@ -775,7 +775,7 @@ public sealed class CaptureTests
         scene.Shell.Programs.TabIndex = 1;
         Save(scene, "08-petite-fenetre-10-au-demarrage", theme, language);
         scene.Shell.Programs.TabIndex = 0;
-        scene.Shell.Programs.OpenSheet("chrome");
+        _ = scene.Shell.Programs.OpenSheetAsync("chrome");
         Save(scene, "08-petite-fenetre-11-fiche", theme, language);
     }
 

@@ -575,7 +575,7 @@ public sealed partial class AssistantViewModel : PageViewModel
             IsFromAssistant = answer.Typed is not null,
             Facts =
             [
-                new(Text["sheet.publisher"], _services.Cards.Read(program.Id).Publisher ?? Text["sheet.publisher.unknown"]),
+                new(Text["sheet.publisher"], ProgramSheetViewModel.PublisherOf(await _services.Cards.ReadAsync(program.Id))),
                 new(Text["column.memory"], Format.Size(program.MemoryBytes)),
             ],
         }))

@@ -58,7 +58,7 @@
           <TextBlock DockPanel.Dock="Right" Classes="small soft" IsVisible="{Binding ShowsPrograms}" Text="{t:Tr programs.sheet.open}" />
           <ListBox Classes="tabs" AutomationProperties.Name="{t:Tr programs.tab.label}" SelectedIndex="{Binding TabIndex}">
             <ListBoxItem Content="{t:Tr programs.tab.open}" />
-            <ListBoxItem Content="{t:Tr programs.tab.startup}" />
+            <ListBoxItem Content="{Binding Startup.TabText, FallbackValue=''}" />
           </ListBox>
         </DockPanel>
       </Border>

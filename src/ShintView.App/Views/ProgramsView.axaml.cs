@@ -35,7 +35,7 @@ public sealed partial class ProgramsView : UserControl
             && visual.FindAncestorOfType<Button>(includeSelf: true) is null
             && visual.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is ProgramSlot { Content.IsGroup: true } slot)
         {
-            (DataContext as ProgramsViewModel)?.OpenSheet(slot.Content.Id);
+            _ = (DataContext as ProgramsViewModel)?.OpenSheetAsync(slot.Content.Id);
         }
     }
 

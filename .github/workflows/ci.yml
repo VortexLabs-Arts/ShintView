@@ -65,6 +65,7 @@ jobs:
           - { id: disque, filter: "FullyQualifiedName~DiskTests|FullyQualifiedName~RecycleTests|FullyQualifiedName~InstalledTests" }
           - { id: disque-systeme, filter: "FullyQualifiedName~SystemDriveTests" }
           - { id: widget, filter: "FullyQualifiedName~.WidgetTests" }
+          - { id: demarrage, filter: "FullyQualifiedName~StartupTests|FullyQualifiedName~CardTests" }
           - { id: atelier, filter: "FullyQualifiedName~CreatedWidgetTests|FullyQualifiedName~ComponentsTests" }
     runs-on: windows-latest
     timeout-minutes: 30
@@ -76,7 +77,7 @@ jobs:
       - run: dotnet restore --locked-mode
       - run: dotnet build --no-restore
       - name: ShintView et Scanner comme dans l'installateur
-        if: matrix.part.id != 'mesures' && matrix.part.id != 'installateur'
+        if: matrix.part.id != 'mesures' && matrix.part.id != 'installateur' && matrix.part.id != 'demarrage'
         run: |
           tools/build.ps1
           "SHINTVIEW_APP=${{ github.workspace }}/artifacts/ShintView/ShintView.exe" >> $env:GITHUB_ENV

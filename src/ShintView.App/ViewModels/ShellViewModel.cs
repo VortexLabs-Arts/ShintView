@@ -141,6 +141,10 @@ public sealed partial class ShellViewModel : ObservableObject
             _ = Disk.RefreshDrivesAsync();
             _ = Disk.RefreshBinAsync();
         }
+        else if (value.Page == Programs)
+        {
+            _ = Programs.RefreshStartupAsync();
+        }
         else if (value.Page == Components)
         {
             _ = Components.LoadAsync();
@@ -174,7 +178,7 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         if (programId is not null)
         {
-            Programs.OpenSheet(programId);
+            _ = Programs.OpenSheetAsync(programId);
         }
     }
 
