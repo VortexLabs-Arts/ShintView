@@ -18,7 +18,7 @@ jobs:
       matrix:
         part:
           - { id: widget, name: Widget pendant 30 minutes, filter: "DisplayName~ready-made" }
-          - { id: atelier, name: "Widget de l'atelier pendant 30 minutes", filter: "DisplayName~created" }
+          - { id: atelier, name: "Widget de l'atelier pendant 30 minutes", filter: "DisplayName~created widget" }
           - { id: ouverture, name: "Ouverture, un million de fichiers", filter: "FullyQualifiedName~TheWindowOpens|FullyQualifiedName~AMillionFilesAreRead" }
     runs-on: windows-latest
     timeout-minutes: 75
