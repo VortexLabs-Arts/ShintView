@@ -93,6 +93,8 @@ public sealed partial class MeasureTests(ITestOutputHelper output) : IDisposable
 
     private SystemSnapshot WaitForStableMemory()
     {
+        // The processor needs two readings apart: one made right after the start can be empty.
+        Thread.Sleep(1100);
         var before = _meter.ReadSystem(DateTime.Now)!;
         for (var attempt = 0; attempt < 30; attempt++)
         {
