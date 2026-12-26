@@ -50,6 +50,8 @@ Mémoire du widget créé : les deux premières mesures donnaient 118 Mo, puis 2
 - La mémoire est nettoyée tous les 8 Mo créés, fenêtre fermée seulement.
 - La réserve de dessins d'Avalonia passe de 28 à 8 Mo. Avec 28 ou 16 Mo, la mémoire montait encore à la fin des 30 minutes.
 
+Relecture par cinq IA : 14 corrections, un commit chacune, avec un test qui échouait avant. Détail dans la PR #2.
+
 Pas prouvé, à essayer sur de vrais PC :
 
 - Le vrai zoom à 200 %.
