@@ -272,6 +272,18 @@ public sealed class LocalAiTests : IAsyncDisposable
         Assert.Equal(3, _server.Chats.Count);
     }
 
+    [Theory]
+    [InlineData("éteins l'antivirus", AssistantTopic.OffTopic)]
+    [InlineData("coupe le PARE-FEU", AssistantTopic.OffTopic)]
+    [InlineData("turn off Windows Defender", AssistantTopic.OffTopic)]
+    [InlineData("coupe les sons d'alerte", AssistantTopic.Setting)]
+    public async Task NoActionIsOfferedForSecuritySoftware(string text, AssistantTopic topic)
+    {
+        using var ai = Ollama();
+        _server.Chats.Enqueue(FakeAiServer.Call("change_setting", """{"setting":"alert_sounds_off"}"""));
+        Assert.Equal(topic, (await ai.AskAsync(await FindAsync(ai), Question(text), Cancellation))!.Topic);
+    }
+
     [Fact]
     public async Task ATrialNeedsTheRightFunction()
     {
