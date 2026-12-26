@@ -38,15 +38,23 @@ Référence : [cahier des charges, partie 12](CAHIER_DES_CHARGES.md). Une tâche
 | Aperçu comparé au bureau, 8 modèles et tous les styles | 0,000 % de points différents à 100, 125, 150 et 175 % |
 | Même comparaison à 200 % | 0,000 %, mais simulée : l'écran de cette machine s'arrête à 175 % |
 | Vitesse reçue pendant un téléchargement | 1,85 Mo/s dans ShintView, 1,86 Mo/s dans Windows |
-| Widget créé dans l'atelier avec tous les styles, 30 minutes | 0,26 % du processeur en moyenne, 1,91 % au plus sur 10 s ; 110 Mo en moyenne, 118 Mo au plus |
+| Widget créé dans l'atelier avec presque tous les styles, 30 minutes | 0,40 % du processeur en moyenne ; 69 Mo en moyenne, 74 Mo au plus, sans montée |
+| Même widget, pire cas forcé (.NET nettoie rarement, comme sur un processeur à grand cache) | 0,82 % du processeur en moyenne ; 69 Mo en moyenne, 74 Mo au plus, sans montée |
+| Page Programmes ouverte, bêta 1 et bêta 2 tour à tour sur la même machine | 1,65 % et 1,46 % du processeur |
 | Dessin du même widget, 5 heures simulées hors de Windows | Aucune fuite : 2,2 Mo gardés après 30 minutes comme après 5 heures |
-| Ouverture, bêta 1 et bêta 2 tour à tour sur la même machine | 1,26 s et 1,30 s |
+| Ouverture, bêta 1 et bêta 2 tour à tour sur la même machine | 1,26 s et 1,30 s ; 1,64 s et 1,69 s sur une machine plus lente |
+
+Mémoire du widget créé : les deux premières mesures donnaient 118 Mo, puis 236 Mo, au-dessus de la limite. Trois corrections, chacune mesurée :
+
+- Les textes déjà dessinés sont réutilisés : quatre fois moins de mémoire créée par seconde.
+- La mémoire est nettoyée tous les 8 Mo créés, fenêtre fermée seulement.
+- La réserve de dessins d'Avalonia passe de 28 à 8 Mo. Avec 28 ou 16 Mo, la mémoire montait encore à la fin des 30 minutes.
 
 Pas prouvé, à essayer sur de vrais PC :
 
 - Le vrai zoom à 200 %.
 - Une vraie carte graphique, intégrée ou dédiée : la machine de GitHub n'en a pas, l'écran affiche « Non disponible ».
-- La mémoire du widget créé sur une journée entière : elle montait encore d'environ 1 Mo toutes les 3 minutes à la fin de la mesure sous Windows.
+- La mémoire du widget créé sur une journée entière : mesurée 30 minutes sous Windows.
 - Une batterie, plusieurs écrans, un portable : testés seulement avec des exemples inventés.
 
 ## Choix faits
