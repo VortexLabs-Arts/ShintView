@@ -115,6 +115,34 @@ public sealed class ComponentsTests
         Assert.Null(scene.Analysis.Load());
     }
 
+    [AvaloniaTheory]
+    [InlineData("0001-01-01T00:00:00+00:00", "3.00:00:00")]
+    [InlineData("0001-01-01T00:00:00+00:00", "00:00:00")]
+    [InlineData("9999-12-31T23:59:59.9999999+00:00", "3.00:00:00")]
+    [InlineData("9999-12-31T23:59:59.9999999+00:00", "-3.00:00:00")]
+    [InlineData("2026-03-14T15:42:00+01:00", "2000000.00:00:00")]
+    [InlineData("2026-03-14T15:42:00+01:00", "10675199.02:48:05.4775807")]
+    [InlineData("2026-03-14T15:42:00+01:00", "-3.00:00:00")]
+    [InlineData("2026-03-14T15:42:00+01:00", "-10675199.02:48:05.4775808")]
+    public void AnAnalysisWithAnImpossibleTimeIsIgnored(string time, string since)
+    {
+        var place = Path.Combine(Directory.CreateTempSubdirectory("shintview-").FullName, "components.json");
+        File.WriteAllText(
+            place,
+            $$$"""{"Format":1,"Analysis":{"Time":"{{{time}}}","Parts":[{"$type":"Restart","Since":"{{{since}}}"},{"$type":"Update","WaitsForRestart":true}]}}""");
+        using var scene = new Scene(analysis: new AnalysisFile(place));
+        scene.Shell.Home.Extras!.CopyDiagnosis.Execute(null);
+        Scene.Settle();
+        Assert.Contains("State of my PC", scene.Shell.Dialog!.Excerpt, StringComparison.Ordinal);
+        Assert.DoesNotContain("Analysis of", scene.Shell.Dialog.Excerpt, StringComparison.Ordinal);
+
+        scene.GoTo(scene.Shell.Components);
+        Assert.True(scene.Shell.Components.IsEmpty);
+        Assert.Contains("Analyze my components", Shown(scene));
+        scene.AnalyzeComponents();
+        Assert.Contains("Analyze again", Shown(scene));
+    }
+
     [AvaloniaFact]
     public void TheLastAnalysisIsShownAfterARestartThenErased()
     {

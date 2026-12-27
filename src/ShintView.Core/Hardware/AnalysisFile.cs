@@ -17,6 +17,7 @@ public sealed class AnalysisFile(string path)
             return file.Length <= LongestFile
                 && JsonSerializer.Deserialize(file, AnalysisJson.Default.SavedAnalysis) is { Format: CurrentFormat, Analysis: var analysis }
                 && IsComplete(analysis)
+                && HasPossibleTimes(analysis)
                     ? analysis
                     : null;
         }
@@ -69,6 +70,15 @@ public sealed class AnalysisFile(string path)
         DevicesPart devices => devices.Faulty.All(device => device is not null),
         _ => true,
     });
+
+    private static bool HasPossibleTimes(ComponentsAnalysis analysis)
+    {
+        var margin = TimeSpan.FromDays(1);
+        var longest = analysis.Time - DateTimeOffset.MinValue - margin;
+        return longest >= TimeSpan.Zero
+            && DateTimeOffset.MaxValue - analysis.Time >= margin
+            && analysis.Parts.OfType<RestartPart>().All(restart => restart.Since >= TimeSpan.Zero && restart.Since <= longest);
+    }
 }
 
 internal sealed record SavedAnalysis(int Format, ComponentsAnalysis Analysis);
