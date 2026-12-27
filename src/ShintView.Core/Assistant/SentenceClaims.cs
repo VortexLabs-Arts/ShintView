@@ -183,7 +183,7 @@ internal sealed partial class SentenceClaims(string sentence, AiFacts facts)
     private static partial Regex Comparison();
 
     [GeneratedRegex(
-        @"(?<!\bune )\bfois\b|\btimes\b|\b(?:chacune?s?|each|both|autant|pareil\p{L}*|as much|same|toute (?:la|ta|votre)|tout (?:le|ton|votre)|l['’]ensemble|all (?:of )?(?:the|your)|entire|whole|almost all|nearly all)\b",
+        @"\bfois (?:plus|moins|la|le|celle|celui)\b|\btimes (?:more|less|as|the|that|\p{L}+er)\b|\b(?:chacune?s?|each|both|autant|pareil\p{L}*|as much|same|toute (?:la|ta|votre)|tout (?:le|ton|votre)|l['’]ensemble|all (?:of )?(?:the|your)|entire|whole|almost all|nearly all)\b",
         RegexOptions.IgnoreCase)]
     private static partial Regex Unverifiable();
 

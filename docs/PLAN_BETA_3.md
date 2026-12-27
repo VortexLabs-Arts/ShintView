@@ -63,6 +63,21 @@ Demande : [cahier des charges, partie 14](CAHIER_DES_CHARGES.md). Chaque test a 
 | 8 | Un téléchargement bloqué dans LM Studio attendait sans fin | Message après 2 minutes, « Continuer à attendre » ou « Arrêter de suivre » | `AiChoiceTests` |
 | 9 | Avec Ollama, la barre passait de 100 % à 2 % | Calcul avec la taille totale ; jamais de recul ; 100 % à la fin seulement | `LocalAiTests` |
 
+### Relecture par un sous-agent neuf, le 27 décembre 2026
+
+| Défaut trouvé, puis corrigé | Preuve |
+|---|---|
+| Un petit programme rangé dans le dossier d'Avast menait à la désinstallation d'Avast | `SecurityTests.AHelperDoesNotLeadToItsAntivirus` |
+| Neuf programmes de sécurité moins connus n'étaient pas reconnus | `SecurityTests.ALessKnownSecurityProgramIsRefusedToo` |
+| Un VPN inconnu était désactivé au démarrage sans avertissement | `SecurityTests.AnUnknownVpnIsAnnouncedAtStartupToo` |
+| « Discord consomme davantage que Chrome » restait affiché alors que c'était faux | `GuardTests` : nommer un programme demande maintenant sa propre valeur, ou l'ordre des résultats |
+| « Quel processus prend le plus de RAM ? » désignait une partie de Windows | `SubjectTests.OrdinaryWordsDoNotNameAPartOfWindows` |
+| « Notepad++ » était confondu avec le Bloc-notes | `SubjectTests.TwoCloseNamesAreNotMixedUp` |
+| L'IA choisissait un autre programme que celui écrit | `SubjectTests.AnotherProgramThanTheOneWrittenIsNotChosenAlone` : l'utilisateur choisit |
+| La fin d'une ancienne question empêchait d'arrêter la nouvelle | `SubjectTests.AnEarlierQuestionDoesNotDisturbTheCurrentOne` |
+
+En cas de doute, la phrase de l'IA est retirée et les résultats restent. Avec Ministral, cela arrive pour plus de la moitié des phrases : il se trompe souvent de chiffre, ou ajoute un détail absent des résultats.
+
 LM Studio ne permet pas à un autre programme d'annuler son téléchargement : [sa documentation](https://lmstudio.ai/docs/developer/rest) n'offre que le départ et le suivi. ShintView le dit et renvoie vers LM Studio.
 
 Les 20 questions de `questions-programmes.json` s'ajoutent aux 100 premières, qui n'ont pas changé. Les deux résultats sont donnés à part.

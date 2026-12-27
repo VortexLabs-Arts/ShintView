@@ -204,6 +204,7 @@ public sealed class GuardTests
     [InlineData("Chrome prend 8 fois plus de RAM que Discord.", false)]
     [InlineData("Chrome prend 3 fois plus de RAM que Discord.", false)]
     [InlineData("Votre PC est ralenti.", false)]
+    [InlineData("Chrome est ouvert plusieurs fois.", true)]
     [InlineData("Chrome prend plus de RAM que Discord.", true)]
     [InlineData("Chrome et Discord sont ouverts.", true)]
     [InlineData("Discord prend 392 Mo et Steam 120 Mo.", true)]
