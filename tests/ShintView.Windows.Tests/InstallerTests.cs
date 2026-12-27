@@ -141,9 +141,14 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
         var folder = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(installer)!, "..", "ShintView"));
         using var file = JsonDocument.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(installer)!, "shint.json")));
         var version = file.RootElement.GetProperty("version").GetString()!;
-        string[] programs = [installer!, Path.Combine(folder, "ShintView.exe"), Path.Combine(folder, "ShintView.Scanner.exe")];
-        var found = programs.Select(program => (Program: program, Says: FileVersionInfo.GetVersionInfo(program))).ToArray();
-        foreach (var (program, says) in found)
+        (string Program, string Description)[] programs =
+        [
+            (installer!, "ShintView"),
+            (Path.Combine(folder, "ShintView.exe"), "ShintView"),
+            (Path.Combine(folder, "ShintView.Scanner.exe"), "ShintView, disk reading"),
+        ];
+        var found = programs.Select(one => (one.Program, one.Description, Says: FileVersionInfo.GetVersionInfo(one.Program))).ToArray();
+        foreach (var (program, _, says) in found)
         {
             output.WriteLine($"{Path.GetFileName(program)}: {says.ProductName} | {says.CompanyName} | {says.ProductVersion} | {says.FileVersion} | {says.FileDescription} | "
                 + $"{IconsOf(program)} icons | {Run("pwsh", "-NoProfile", "-Command", $"(Get-AuthenticodeSignature '{program}').Status").Trim()}");
@@ -154,7 +159,7 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
             Assert.Equal("ShintView", one.Says.ProductName);
             Assert.Equal("VortexLabs-Arts", one.Says.CompanyName);
             Assert.StartsWith(version, one.Says.ProductVersion, StringComparison.Ordinal);
-            Assert.StartsWith("ShintView", one.Says.FileDescription, StringComparison.Ordinal);
+            Assert.Equal(one.Description, one.Says.FileDescription);
             Assert.True(IconsOf(one.Program) > 0);
         });
     }

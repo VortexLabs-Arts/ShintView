@@ -85,8 +85,8 @@ jobs:
       - name: Installateur de cette version et de la suivante
         if: matrix.part.id == 'installateur'
         run: |
-          tools/pack.ps1
           tools/pack.ps1 -Version 9.9.9 -Output artifacts/next
+          tools/pack.ps1
           "SHINTVIEW_INSTALLER=${{ github.workspace }}/artifacts/release/ShintView-Setup.exe" >> $env:GITHUB_ENV
           "SHINTVIEW_NEXT=${{ github.workspace }}/artifacts/next" >> $env:GITHUB_ENV
       - name: Écran de taille courante

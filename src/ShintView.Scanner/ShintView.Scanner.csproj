@@ -4,7 +4,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ApplicationIcon>../ShintView.App/ShintView.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Description>ShintView, disk reading</Description>
+    <AssemblyTitle>ShintView, disk reading</AssemblyTitle>
     <PublishAot>true</PublishAot>
     <!-- The only packages are the compiler and the runtime of the SDK, whose versions change with it. -->
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>

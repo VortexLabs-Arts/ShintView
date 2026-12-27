@@ -4,7 +4,7 @@
     <AssemblyName>ShintView</AssemblyName>
     <ApplicationIcon>ShintView.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Description>ShintView</Description>
+    <AssemblyTitle>ShintView</AssemblyTitle>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />

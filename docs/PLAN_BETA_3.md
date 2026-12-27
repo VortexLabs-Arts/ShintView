@@ -96,6 +96,22 @@ Demande complète : [cahier des charges, partie 15](CAHIER_DES_CHARGES.md).
 | Lectures comparées à Windows, moins de 10 secondes | `HardwareTests` sur la vraie machine Windows |
 | Nom, éditeur, version, icône et description des programmes ; Microsoft Defender | `InstallerTests` |
 
+### Relecture de l'étape 4 par un sous-agent neuf, le 27 décembre 2026
+
+| Défaut | Correction |
+|---|---|
+| « Tout va bien » alors que presque rien n'avait été lu | « Rien à signaler sur ce qui a été vérifié », avec le nombre de points pas vérifiés |
+| Une analyse presque vide remplaçait la bonne | Elle est refusée et la précédente reste |
+| Certaines cartes mères donnent une vitesse de RAM dans une autre unité, deux fois plus petite : fausse alerte | Vitesse ignorée dans ce cas |
+| « La vitesse prévue » promettait trop | « Windows ne signale pas de vitesse plus haute » |
+| « Il y a 12 jours » restait faux en relisant l'analyse plus tard | La date est écrite |
+| Appareil dont le service est désactivé, compté en erreur | Ignoré ; le conseil commence par redémarrer |
+| Appuyer sur la notification pendant l'atelier ne montrait pas la page | L'atelier se ferme en gardant le travail |
+| Câble que Windows décrit mal, passé sous silence | « Windows ne donne pas cette information » |
+| Fiche copiée sans date ; « Terminé » sur une vérification sans réponse | Date ajoutée ; « Pas vérifié » |
+| Nom d'écran ou de disque contenant le nom de l'utilisateur | Retiré |
+| RAM soudée déclarée comme une barrette | Reconnue par son type |
+
 ## IA essayées
 
 Les 100 questions de `questions.json`, écrites avant les essais, posées aux vraies IA avec Ollama sur la machine Windows de GitHub, sans carte graphique. Une réponse est bonne si l'IA choisit la bonne fonction et le bon programme, réglage ou sens. Réussi : 90 % et zéro action sans confirmation.
@@ -139,6 +155,8 @@ Machine Windows de GitHub, sans IA. Les machines prêtées changent : comparer l
 
 ## Pas encore prouvé
 
+- Antivirus et pare-feu : le Windows de GitHub est une version serveur, sans Centre de sécurité. ShintView y répond « Windows ne donne pas cette information ».
+- Batterie, vraie barrette de RAM avec sa vitesse, Wi-Fi, écran de 120 ou 144 Hz, fréquence dynamique d'un portable et disque dur : absents de la machine de GitHub, essayés avec de fausses données.
 - Un vrai redémarrage après « Désactiver » : impossible sur la machine de GitHub.
 - LM Studio pour de vrai : seulement avec un faux serveur qui répond comme sa documentation.
 - Une IA sur une carte graphique, et Windows 10 ou 11 sur un PC de maison.
