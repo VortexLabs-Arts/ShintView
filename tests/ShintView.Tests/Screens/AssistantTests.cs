@@ -84,7 +84,8 @@ public sealed class AssistantTests
         scene.Ai.Reply = new AssistantReply(AssistantTopic.Memory);
         scene.Ai.Sentence = new AiSentence("Chrome uses the most.", WasRemoved: false);
         scene.Ask("what eats my ram");
-        Assert.Equal("Chrome uses the most.", assistant.Answer!.Headline);
+        Assert.StartsWith($"{assistant.Answer!.Rows[0].Name} uses the most RAM", assistant.Answer.Headline, StringComparison.Ordinal);
+        Assert.Equal("Chrome uses the most.", assistant.Answer.Sentence.Text);
         Assert.Equal("Sentence written by the AI. The results come from ShintView.", assistant.Answer.Source);
         Assert.Equal(3, assistant.Answer.Rows.Count);
         Assert.Equal("The AI you are using", assistant.Answer.Rows[0].Detail);

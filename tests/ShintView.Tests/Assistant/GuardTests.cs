@@ -149,8 +149,90 @@ public sealed class GuardTests
     [InlineData("Chrome est le programme qui prend le plus de mémoire.", true)]
     public void ASentenceKeepsOnlyKnownNumbers(string sentence, bool isKept)
     {
-        var facts = new AiFacts("Chrome prend 6,2 Go sur 16 Go", "1 204 512 fichiers", ["Chrome", "Steam", "Word"]);
+        var facts = new AiFacts("Chrome prend 6,2 Go sur 16 Go", "1 204 512 fichiers", ["Chrome", "Steam", "Word"])
+        {
+            Names = ["Chrome", "Steam", "Word"], Leader = "Chrome",
+        };
         Assert.Equal(new AiSentence(isKept ? sentence : null, !isKept), SentenceGuard.Check(sentence, "combien ?", facts));
+    }
+
+    [Theory]
+    [InlineData("Google Chrome prend 6,2 Go de RAM sur 16 Go.", true)]
+    [InlineData("Chrome utilise le plus de mémoire, avec 6,2 Go.", true)]
+    [InlineData("Avec 6,2 Go, Chrome est le plus gourmand.", true)]
+    [InlineData("C'est Chrome, suivi de Discord et de Steam.", true)]
+    [InlineData("Chrome (6,2 Go), Discord (392 Mo) et Steam (120 Mo).", true)]
+    [InlineData("Voici les programmes qui prennent le plus de mémoire.", true)]
+    [InlineData("Ces 3 programmes utilisent ensemble 6,7 Go de RAM.", true)]
+    [InlineData("Le programme le plus gourmand prend 6,2 Go.", true)]
+    [InlineData("Discord prend 6,2 Go.", false)]
+    [InlineData("Chrome prend 392 Mo et Discord 6,2 Go.", false)]
+    [InlineData("Chrome prend 16 Go.", false)]
+    [InlineData("Chrome prend 6,7 Go.", false)]
+    [InlineData("Chrome prend 8 Go.", false)]
+    [InlineData("Chrome prend 8 gigas.", false)]
+    [InlineData("Chrome prend 8 Gio.", false)]
+    [InlineData("Chrome prend huit gigas.", false)]
+    [InlineData("Chrome prend la moitié de la RAM.", false)]
+    [InlineData("Chrome tourne depuis 3 heures.", false)]
+    [InlineData("Discord prend le plus de mémoire.", false)]
+    [InlineData("Discord est le plus gourmand, devant Chrome.", false)]
+    [InlineData("Votre PC rame à cause de Discord.", false)]
+    [InlineData("Votre PC rame à cause de Chrome.", false)]
+    [InlineData("Chrome n'est pas le plus gourmand.", false)]
+    [InlineData("Chrome prend le moins de mémoire.", false)]
+    [InlineData("Discord prend beaucoup de mémoire.", false)]
+    [InlineData("Discord est en première place.", false)]
+    [InlineData("Discord is the biggest user of RAM.", false)]
+    [InlineData("Firefox prend beaucoup de mémoire.", false)]
+    [InlineData("Le navigateur Firefox prend 6,2 Go.", false)]
+    [InlineData("Votre PC a surtout Spotify ouvert.", false)]
+    [InlineData("Chrome utilise le plus le processeur.", false)]
+    [InlineData("Vous avez 16 Go.", false)]
+    public void ASentenceSaysOnlyWhatTheResultsSay(string sentence, bool isKept)
+    {
+        var facts = new AiFacts(
+            "Google Chrome prend le plus de RAM : 6,2 Go sur 16 Go",
+            "Ces 3 programmes utilisent ensemble 6,7 Go de RAM.",
+            ["Google Chrome, 6,2 Go", "Discord, 392 Mo", "Steam, 120 Mo"])
+        {
+            Names = ["Google Chrome", "Discord", "Steam"], Leader = "Google Chrome",
+        };
+        Assert.Equal(
+            isKept,
+            !SentenceGuard.Check(sentence, "est-ce que discord ou firefox prend 8 Go, 8 gigas, 8 Gio, la moitié, depuis 3 heures ?", facts).WasRemoved);
+    }
+
+    [Theory]
+    [InlineData("Votre PC rame parce que Chrome remplit la mémoire.", true)]
+    [InlineData("La mémoire est presque pleine, à cause de Google Chrome.", true)]
+    [InlineData("Discord ralentit votre PC.", false)]
+    [InlineData("C'est la faute de Discord.", false)]
+    [InlineData("Your PC is slow because of Discord.", false)]
+    [InlineData("Votre PC est lent à cause de Chrome et de Discord.", false)]
+    [InlineData("Le processeur est surchargé.", false)]
+    public void ACauseMustBeTheOneOfTheDiagnosis(string sentence, bool isKept)
+    {
+        var facts = new AiFacts(
+            "Votre PC est lent : la mémoire est presque pleine", "Google Chrome en prend 6,2 Go. Fermez les onglets inutiles.", ["Google Chrome, 6,2 Go", "Discord, 392 Mo"])
+        {
+            Names = ["Google Chrome", "Discord"], Leader = "Google Chrome", Culprit = "Google Chrome", ExplainsCause = true,
+        };
+        Assert.Equal(isKept, !SentenceGuard.Check(sentence, "pourquoi ça rame ?", facts).WasRemoved);
+    }
+
+    [Theory]
+    [InlineData("Vos jeux prennent le plus de place : 143 Go.", true)]
+    [InlineData("Les jeux occupent 143 Go et les vidéos 80 Go.", true)]
+    [InlineData("Vos vidéos prennent le plus de place.", false)]
+    [InlineData("Vos vidéos prennent 143 Go.", false)]
+    public void KindsOfFilesFollowTheSameRules(string sentence, bool isKept)
+    {
+        var facts = new AiFacts("Vos jeux prennent le plus de place : 143 Go", "Sur Windows (C:), par type de fichiers.", ["Jeux, 143 Go", "Vidéos, 80 Go"])
+        {
+            Names = ["Jeux", "Vidéos"], Leader = "Jeux",
+        };
+        Assert.Equal(isKept, !SentenceGuard.Check(sentence, "qu'est-ce qui remplit mon disque ?", facts).WasRemoved);
     }
 
     [Fact]

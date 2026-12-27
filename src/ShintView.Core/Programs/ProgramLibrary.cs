@@ -34,6 +34,8 @@ public sealed class ProgramLibrary
         ? null
         : _byFile[file].FirstOrDefault(program => program.Publishers.Any(name => StartsWithWord(publisher, name)));
 
+    public bool HasFile(string file) => _byFile.Contains(file);
+
     public StartupCaution CautionOf(string file, string? publisher) => Find(file, publisher)?.Caution ?? StartupCaution.None;
 
     private static bool StartsWithWord(string text, string word) =>

@@ -91,9 +91,12 @@
           <StackPanel Margin="20,16" AutomationProperties.LiveSetting="Polite" Spacing="4">
             <TextBlock Classes="title" Text="{Binding Headline}" TextWrapping="Wrap" />
             <TextBlock Classes="body soft" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
-            <DockPanel Margin="0,4,0,0" HorizontalSpacing="8" IsVisible="{Binding HasSource}">
-              <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Spark}" Foreground="{DynamicResource InkSoft}" />
-              <TextBlock Classes="small soft" Text="{Binding Source}" TextWrapping="Wrap" />
+            <DockPanel Margin="0,8,0,0" HorizontalSpacing="8" IsVisible="{Binding HasSource}">
+              <c:LineIcon Width="16" Height="16" Margin="0,2,0,0" VerticalAlignment="Top" Data="{StaticResource Icon.Spark}" Foreground="{DynamicResource InkSoft}" />
+              <StackPanel Spacing="4">
+                <TextBlock Classes="soft" Text="{Binding Sentence.Text}" TextWrapping="Wrap" IsVisible="{Binding HasSentence}" />
+                <TextBlock Classes="small soft" Text="{Binding Source}" TextWrapping="Wrap" />
+              </StackPanel>
             </DockPanel>
           </StackPanel>
           <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}">

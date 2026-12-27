@@ -52,6 +52,31 @@ public sealed class CardTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void AClosedProgramIsRecognisedFromItsFolder()
+    {
+        var card = ProgramCards.Find(Path.GetDirectoryName(Edge), "Someone");
+        Assert.Contains("navigateur", card.About?.French, StringComparison.Ordinal);
+        Assert.Equal(("Microsoft Corporation", Path.GetDirectoryName(Edge)), (card.Publisher, card.Location));
+
+        var folder = Directory.CreateTempSubdirectory("shintview-closed");
+        try
+        {
+            File.Copy(Places.TestProgram, Path.Combine(folder.FullName, "discord.exe"));
+            var fake = ProgramCards.Find(folder.FullName, "Discord Inc.");
+            Assert.Null(fake.About);
+            Assert.Equal(("Discord Inc.", folder.FullName, false), (fake.Publisher, fake.Location, fake.IsPublisherSure));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+
+        Assert.Null(ProgramCards.Find(Environment.SystemDirectory, "Microsoft Corporation").About);
+        Assert.Null(ProgramCards.Find(null, null).About);
+        Assert.Null(ProgramCards.Find(@"C:\no such folder", null).About);
+    }
+
+    [Fact]
     public void ThePartsOfWindowsAreExplained()
     {
         foreach (var name in new[] { "System", "Registry", "Memory Compression" })

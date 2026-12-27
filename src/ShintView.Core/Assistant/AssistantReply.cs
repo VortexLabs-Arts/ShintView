@@ -49,6 +49,10 @@ public sealed record AiSubject(string Name)
 
     public string? ApplicationId { get; init; }
 
+    public string? Publisher { get => field ?? Startup?.Publisher; init; }
+
+    public string? Folder { get; init; }
+
     public long Memory { get; init; }
 }
 

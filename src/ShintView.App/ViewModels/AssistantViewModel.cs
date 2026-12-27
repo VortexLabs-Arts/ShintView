@@ -290,7 +290,7 @@ public sealed partial class AssistantViewModel : PageViewModel
                 action.Command.Execute(null);
             }
         }
-        else if (reply.Topic is not (AssistantTopic.OffTopic or AssistantTopic.Security or AssistantTopic.Scan))
+        else if (!answer.AsksToChoose && reply.Topic is not (AssistantTopic.OffTopic or AssistantTopic.Security or AssistantTopic.Scan))
         {
             await SayAsync(answer, reply);
         }
@@ -316,7 +316,8 @@ public sealed partial class AssistantViewModel : PageViewModel
                 return false;
             }
 
-            var question = new AiQuestion(answer.Question, Text.Language, await FindSubjectsAsync());
+            answer.Subjects = await FindSubjectsAsync();
+            var question = new AiQuestion(answer.Question, Text.Language, answer.Subjects);
             answer.Reply = await _services.Ai.AskAsync(model, question, thinking.Token);
             isAnswered = answer.Reply is not null;
         }
@@ -351,7 +352,8 @@ public sealed partial class AssistantViewModel : PageViewModel
         }
 
         if (_disk.Tree is null && reply.Topic is AssistantTopic.Space or AssistantTopic.Files or AssistantTopic.OldFiles or AssistantTopic.Duplicates
-            or AssistantTopic.Growth or AssistantTopic.Recycle or AssistantTopic.Uninstall or AssistantTopic.Scan)
+            or AssistantTopic.Growth or AssistantTopic.Recycle or AssistantTopic.Uninstall or AssistantTopic.Scan
+            || (_disk.Tree is null && reply is { Topic: AssistantTopic.Explain, Subject: null }))
         {
             answer.State = AnswerState.NeedsScan;
             OnPropertyChanged(nameof(ScanAdvice));
@@ -362,10 +364,26 @@ public sealed partial class AssistantViewModel : PageViewModel
         answer.MainAction = null;
         answer.Detail = null;
         answer.Rows = [];
+        answer.Leader = null;
+        answer.Culprit = null;
+        answer.ExplainsCause = false;
+        answer.AsksToChoose = false;
+        var candidates = CandidatesFor(answer, reply);
+        if (candidates is [var only] && only != reply.Subject)
+        {
+            answer.Reply = reply = reply with { Subject = only };
+        }
+
         switch (reply.Topic)
         {
             case var _ when reply is { NeedsSubject: true, Subject: null }:
                 answer.Headline = Text["answer.refused"];
+                break;
+            case var _ when candidates.Length > 1:
+                await FillChoicesAsync(answer, candidates);
+                break;
+            case AssistantTopic.CloseProgram when Running(reply.Subject!.ProgramId) is { Lock: not ProgramLock.None }:
+                FillClosing(answer, reply.Subject!);
                 break;
             case var _ when reply is { ActsOnThePc: true, Subject: { } subject } && SecuritySoftware.Includes(subject, await ReadCardAsync(subject)):
             case AssistantTopic.Security:
@@ -398,6 +416,8 @@ public sealed partial class AssistantViewModel : PageViewModel
                 break;
             case AssistantTopic.Setting:
                 FillSetting(answer, reply.Setting ?? default);
+                break;
+            case AssistantTopic.Memory or AssistantTopic.Processor or AssistantTopic.Space when await TryFillOneProgramAsync(answer, reply):
                 break;
             case AssistantTopic.Slowness:
                 FillSlowness(answer);
@@ -432,16 +452,7 @@ public sealed partial class AssistantViewModel : PageViewModel
                 break;
         }
 
-        ShowSentence(answer);
         answer.State = AnswerState.Ready;
-    }
-
-    private static void ShowSentence(AnswerViewModel answer)
-    {
-        answer.Headline = answer.Sentence.Text ?? answer.Headline;
-        answer.Source = answer.Sentence.Text is not null ? Text["answer.source.ai"]
-            : answer.Sentence.WasRemoved ? Text["answer.source.removed"]
-            : null;
     }
 
     private async Task SayAsync(AnswerViewModel answer, AssistantReply reply)
@@ -456,7 +467,13 @@ public sealed partial class AssistantViewModel : PageViewModel
         answer.State = AnswerState.Thinking;
         try
         {
-            var facts = new AiFacts(answer.Headline, answer.Detail, [.. answer.Rows.Select(row => PlainName.Of(row.ForAi ?? $"{row}", LongestRowForAi))]);
+            var facts = new AiFacts(answer.Headline, answer.Detail, [.. answer.Rows.Select(row => PlainName.Of(row.ForAi ?? $"{row}", LongestRowForAi))])
+            {
+                Names = [.. answer.Rows.Select(row => row.Name)],
+                Leader = answer.Leader,
+                Culprit = answer.Culprit,
+                ExplainsCause = answer.ExplainsCause,
+            };
             answer.Sentence = await _services.Ai.SayAsync(model, reply, facts, thinking.Token);
         }
         catch (OperationCanceledException)
@@ -464,7 +481,6 @@ public sealed partial class AssistantViewModel : PageViewModel
         }
         finally
         {
-            ShowSentence(answer);
             answer.State = AnswerState.Ready;
             _lastUse = DateTime.UtcNow;
             if (_thinking == thinking)
@@ -472,7 +488,6 @@ public sealed partial class AssistantViewModel : PageViewModel
                 _thinking = null;
             }
         }
-
     }
 
     private void FillSlowness(AnswerViewModel answer)
@@ -486,6 +501,7 @@ public sealed partial class AssistantViewModel : PageViewModel
         var diagnosis = DiagnosisText.From(pc.Verdict.Main, pc.Snapshot);
         answer.Headline = diagnosis.Title;
         answer.Detail = $"{diagnosis.Cause} {diagnosis.Advice}";
+        answer.ExplainsCause = pc.Verdict.Main.Cause is not null;
         if (pc.Verdict.Main.Cause == Measure.Disk)
         {
             answer.Action = new AnswerAction(Text["home.action.disk"], new RelayCommand(() => _doors.Disk(DiskFilter.Everything)));
@@ -493,6 +509,8 @@ public sealed partial class AssistantViewModel : PageViewModel
         }
 
         answer.Rows = RowsOf(pc, pc.Verdict.Main.Cause ?? Measure.Memory);
+        answer.Leader = answer.Rows is [var first, ..] ? first.Name : null;
+        answer.Culprit = pc.Verdict.Main.Program?.Name;
         answer.Action = new AnswerAction(Text["home.action.programs"], new RelayCommand(_doors.Programs));
     }
 
@@ -505,6 +523,7 @@ public sealed partial class AssistantViewModel : PageViewModel
         }
 
         var isMemory = measure == Measure.Memory;
+        answer.Leader = isMemory || first.ProcessorPercent >= QuietProcessor ? first.Name : null;
         answer.Headline = isMemory
             ? Text.Format(
                 "answer.memory",
@@ -529,23 +548,19 @@ public sealed partial class AssistantViewModel : PageViewModel
 
     private bool HasAi(IEnumerable<ProgramUsage> programs) => IsConnected && programs.Any(program => AiPrograms.Includes(program.Id));
 
-    private AnswerRow[] RowsOf(PcReading pc, Measure measure)
+    private AnswerRow[] RowsOf(PcReading pc, Measure measure) =>
+        [.. ProgramRanking.Greediest(pc.Programs, measure, ShownPrograms).Select(program => RowOf(program, measure))];
+
+    private AnswerRow RowOf(ProgramUsage program, Measure measure) => new(
+        program.Name,
+        IsConnected && AiPrograms.Includes(program.Id) ? Text["answer.your.ai"] : null,
+        measure == Measure.Processor ? Format.SmallPercent(program.ProcessorPercent) : Format.Size(program.MemoryBytes))
     {
-        var greediest = ProgramRanking.Greediest(pc.Programs, measure, ShownPrograms);
-        return
-        [
-            .. greediest.Select(program => new AnswerRow(
-                program.Name,
-                IsConnected && AiPrograms.Includes(program.Id) ? Text["answer.your.ai"] : null,
-                measure == Measure.Processor ? Format.SmallPercent(program.ProcessorPercent) : Format.Size(program.MemoryBytes))
-            {
-                Initial = program.Name[..1],
-                Picture = _pictures[program.Id],
-                Open = OpenSheetCommand,
-                Target = program.Id,
-            }),
-        ];
-    }
+        Initial = program.Name[..1],
+        Picture = _pictures[program.Id],
+        Open = OpenSheetCommand,
+        Target = program.Id,
+    };
 
     private void FillSpace(AnswerViewModel answer)
     {
@@ -562,6 +577,7 @@ public sealed partial class AssistantViewModel : PageViewModel
             .. categories.Take(ShownItems).Select(found => new AnswerRow(
                 InitialCapital(Text[DiskViewModel.CategoryKey(found.Category)]), null, Format.Size(found.Size)) { Percent = 100.0 * found.Size / whole }),
         ];
+        answer.Leader = answer.Rows[0].Name;
         answer.Action = new AnswerAction(Text["answer.space.action"], new RelayCommand(() => _doors.Disk(DiskFilter.Everything)));
     }
 
@@ -585,6 +601,7 @@ public sealed partial class AssistantViewModel : PageViewModel
         var found = await _disk.LookAsync(filter);
         var items = found.Items;
         answer.Rows = [.. items.Take(ShownItems).Select(item => DescribeFile(item, filter))];
+        answer.Leader = filter != DiskFilter.Duplicates && answer.Rows is [var first, ..] ? first.Name : null;
         var total = Format.Size(filter == DiskFilter.Duplicates
             ? items.Where(item => item.Copy is { Number: > 1 }).Sum(item => item.Size)
             : items.Sum(item => item.Growth ?? item.Size));
@@ -702,13 +719,7 @@ public sealed partial class AssistantViewModel : PageViewModel
         answer.State = AnswerState.Scanning;
         if (await _disk.PrepareAsync())
         {
-            if (answer.Reply is { Topic: AssistantTopic.Uninstall, Subject.ApplicationId: null })
-            {
-                answer.Reply = null;
-                await ShowAsync(answer);
-                return;
-            }
-
+            await FindAgainAsync(answer);
             await FillAsync(answer);
             await FinishAsync(answer);
         }

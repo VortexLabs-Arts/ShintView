@@ -9,8 +9,8 @@ public static class PlainWords
     public static string Of(string text) => string.Join(' ', Split(text));
 
     public static string[] Split(string text) =>
-        new string([.. text.Normalize(NormalizationForm.FormD)
-            .Where(letter => CharUnicodeInfo.GetUnicodeCategory(letter) is not (UnicodeCategory.NonSpacingMark or UnicodeCategory.Format))
+        new string([.. PlainName.Of(text, int.MaxValue).Normalize(NormalizationForm.FormD)
+            .Where(letter => CharUnicodeInfo.GetUnicodeCategory(letter) != UnicodeCategory.NonSpacingMark)
             .Select(letter => char.IsLetterOrDigit(letter) ? char.ToLowerInvariant(letter) : ' ')])
             .Split(' ', StringSplitOptions.RemoveEmptyEntries);
 

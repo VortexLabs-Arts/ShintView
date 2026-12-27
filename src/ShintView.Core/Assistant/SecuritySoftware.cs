@@ -25,8 +25,13 @@ public static class SecuritySoftware
 
     public static bool Includes(AiSubject subject, ProgramCard card)
     {
+        if (card.Caution == StartupCaution.Security || card.About is not null)
+        {
+            return card.Caution == StartupCaution.Security;
+        }
+
         var file = subject.ProgramId is { } id ? id[(id.LastIndexOf('\\') + 1)..] : "";
-        var publisher = card.Publisher ?? subject.Startup?.Publisher;
+        var publisher = card.Publisher ?? subject.Publisher;
         if (ProgramLibrary.Shared.Find(file, publisher) is { } known)
         {
             return known.Caution == StartupCaution.Security;

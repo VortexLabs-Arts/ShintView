@@ -14,51 +14,7 @@ public sealed partial class AssistantViewModel
 {
     private const int ManyItems = 100;
     private const long ManyBytes = 10L << 30;
-    private const int ShortestInstallFolder = 3;
     private static readonly TimeSpan ConfirmationTime = TimeSpan.FromSeconds(60);
-
-    private async Task<IReadOnlyList<AiSubject>> FindSubjectsAsync()
-    {
-        var subjects = new Dictionary<string, AiSubject>(StringComparer.CurrentCultureIgnoreCase);
-        foreach (var program in _doors.Pc()?.Programs ?? [])
-        {
-            subjects.TryAdd(program.Name, new AiSubject(program.Name) { ProgramId = program.Id, Memory = program.MemoryBytes });
-        }
-
-        foreach (var entry in _programs.Startup is { } startup ? await startup.LoadAsync() : [])
-        {
-            var same = subjects.Values.FirstOrDefault(subject => subject.Startup is null && entry.ProgramId is { } id
-                && string.Equals(subject.ProgramId, id, StringComparison.OrdinalIgnoreCase));
-            var name = same?.Name ?? entry.Name;
-            subjects[name] = (subjects.GetValueOrDefault(name) ?? new AiSubject(name) { ProgramId = entry.ProgramId }) with { Startup = entry };
-        }
-
-        var applications = (await _disk.LookAsync(DiskFilter.Applications)).Items;
-        foreach (var application in applications)
-        {
-            var name = PlainName.Of(application.Name);
-            if (subjects.GetValueOrDefault(name) is { ApplicationId: null } same)
-            {
-                subjects[name] = same with { ApplicationId = application.ApplicationId };
-            }
-            else
-            {
-                subjects[$"{name}|{application.ApplicationId}"] = new AiSubject(name) { ApplicationId = application.ApplicationId };
-            }
-        }
-
-        foreach (var (key, subject) in subjects.Where(pair => pair.Value.ApplicationId is null).ToArray())
-        {
-            subjects[key] = subject with { ApplicationId = ApplicationOf(subject.ProgramId, applications) };
-        }
-
-        return [.. subjects.Values];
-    }
-
-    private static string? ApplicationOf(string? program, IReadOnlyList<FoundItem> applications) => program is null ? null : applications
-        .Where(application => application.Location.Split('\\', StringSplitOptions.RemoveEmptyEntries).Length >= ShortestInstallFolder
-            && FolderPath.IsSameOrInside(program, application.Location))
-        .MaxBy(application => application.Location.Length)?.ApplicationId;
 
     private void FillPast(AnswerViewModel answer)
     {
@@ -70,31 +26,6 @@ public sealed partial class AssistantViewModel
             var count => Text.Format("answer.past", ("count", Format.Count(count))),
         };
         answer.Rows = [.. past.Slowdowns.Select(row => new AnswerRow(row.Title, row.Programs, ""))];
-    }
-
-    private async Task<ProgramCard> ReadCardAsync(AiSubject subject) =>
-        subject.ProgramId is { } id ? await _services.Cards.ReadAsync(id) : new ProgramCard(subject.Startup?.Publisher, null);
-
-    private static string? WarningOf(AiSubject subject, ProgramCard card) =>
-        SecuritySoftware.IsVpn(subject, card) ? Text["startup.caution.vpn"] : null;
-
-    private async Task FillCardAsync(AnswerViewModel answer, AiSubject subject)
-    {
-        var card = await ReadCardAsync(subject);
-        answer.Headline = card.About?.In(Text.Language) ?? Text["sheet.unknown"];
-        answer.Detail = card.About is null ? card.Description : null;
-        answer.Rows =
-        [
-            new AnswerRow(subject.Name, ProgramSheetViewModel.PublisherOf(card), subject.Memory > 0 ? Format.Size(subject.Memory) : "")
-            {
-                Initial = subject.Name[..1],
-                Picture = subject.ProgramId is { } picture ? _pictures[picture] : null,
-            },
-        ];
-        if (subject is { ProgramId: { } program, Memory: > 0 })
-        {
-            answer.Action = new AnswerAction(Text["answer.sheet"], new RelayCommand(() => _doors.Sheet(program)));
-        }
     }
 
     private void FillSearch(AnswerViewModel answer, AssistantReply reply)
@@ -319,7 +250,7 @@ public sealed partial class AssistantViewModel
         answer.IsDone = true;
         answer.Headline = headline;
         answer.Detail = null;
-        answer.Source = null;
+        answer.Sentence = AiSentence.None;
         answer.MainAction = null;
         answer.Rows = [];
         answer.State = AnswerState.Ready;

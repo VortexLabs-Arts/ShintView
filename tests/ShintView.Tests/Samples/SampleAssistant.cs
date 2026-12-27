@@ -55,6 +55,8 @@ public sealed class SampleAi : ILocalAi
 
     public AssistantReply? Reply { get; set; }
 
+    public Func<AiQuestion, AssistantReply>? Decide { get; set; }
+
     public AiSentence? Sentence { get; set; }
 
     public TaskCompletionSource? PendingSentence { get; set; }
@@ -105,7 +107,7 @@ public sealed class SampleAi : ILocalAi
         Asked.Add(question.Text);
         Subjects = question.Subjects;
         await WaitAsync(PendingReply, cancellation);
-        return AnswersNothing ? null : Reply ?? Guess(question);
+        return AnswersNothing ? null : Decide?.Invoke(question) ?? Reply ?? Guess(question);
     }
 
     public async Task<AiSentence> SayAsync(LocalModel model, AssistantReply reply, AiFacts facts, CancellationToken cancellation)
@@ -275,6 +277,10 @@ public sealed class SampleCards : IProgramCards
 
     public Task<ProgramCard> ReadAsync(string programId) => Task.FromResult(Known.GetValueOrDefault(programId)
         ?? new ProgramCard(null, @"C:\Users\Camille\AppData\Local\AstroHelper") { Description = "AstroHelper background task" });
+
+    public Task<ProgramCard> FindAsync(string? folder, string? publisher) => Task.FromResult(folder?.EndsWith("Blender", StringComparison.Ordinal) == true
+        ? Card("Blender Foundation", folder, "A 3D creation program.", "Un programme de création en 3D.", "https://www.blender.org/")
+        : new ProgramCard(publisher, folder) { IsPublisherSure = false });
 
     private static ProgramCard Card(string publisher, string location, string english, string french, string? site) =>
         new(publisher, location) { About = new LocalText(english, french), Site = site is null ? null : new Uri(site) };

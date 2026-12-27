@@ -6,6 +6,17 @@ namespace ShintView.Core.Assistant;
 
 public sealed record AiFacts(string Headline, string? Detail, IReadOnlyList<string> Rows)
 {
+    // In the order of the results.
+    public IReadOnlyList<string> Names { get; init; } = [];
+
+    // The program or the kind of file that the results put first, if they do.
+    public string? Leader { get; init; }
+
+    // The program that the diagnosis holds responsible, if there is one.
+    public string? Culprit { get; init; }
+
+    public bool ExplainsCause { get; init; }
+
     public override string ToString() => string.Join('\n', Rows.Prepend(Detail).Prepend(Headline).Where(line => line is not null));
 }
 
@@ -13,6 +24,8 @@ public sealed record AiSentence(string? Text, bool WasRemoved)
 {
     public static AiSentence None { get; } = new(null, WasRemoved: false);
 }
+
+internal sealed record Measured(decimal Number, string Unit, bool IsTotal);
 
 public static partial class SentenceGuard
 {
@@ -35,7 +48,7 @@ public static partial class SentenceGuard
         ["billions"] = 1_000_000_000,
     };
 
-    public static AiSentence Check(string? written, string question, AiFacts facts)
+    public static AiSentence Check(string? written, string question, AiFacts facts, IReadOnlyList<AiSubject>? others = null)
     {
         var text = Spaces().Replace(Marks().Replace(written ?? "", ""), " ").Trim().Trim('"');
         if (text.Length == 0)
@@ -44,18 +57,26 @@ public static partial class SentenceGuard
         }
 
         var sentence = PlainName.Of(text, int.MaxValue);
-        var source = $"{facts}\n{question}";
-        var known = NumbersIn(source).Append(facts.Rows.Count).ToHashSet();
-        var measures = MeasuresIn(source).ToHashSet();
+        var known = NumbersIn($"{facts}").Concat(NumbersIn(Fraction().Replace(question, " "))).Append(facts.Rows.Count).ToHashSet();
         var isSafe = sentence.Length <= LongestSentence
             && !Outside().IsMatch(sentence)
             && !Claim().IsMatch(sentence)
             && !sentence.Any(IsOddNumber)
             && NumbersIn(sentence).All(known.Contains)
-            && MeasuresIn(sentence).All(measures.Contains)
-            && Dotted().Matches(sentence).All(name => source.Contains(name.Value, StringComparison.OrdinalIgnoreCase));
+            && Dotted().Matches(sentence).All(name => $"{facts}\n{question}".Contains(name.Value, StringComparison.OrdinalIgnoreCase))
+            && new SentenceClaims(sentence, facts).AreTrue(others ?? []);
         return isSafe ? new AiSentence(sentence, WasRemoved: false) : new AiSentence(null, WasRemoved: true);
     }
+
+    // The value, its unit, and whether it is only a total: "6.2 GB of 16 GB".
+    internal static IEnumerable<(int Place, Measured Value)> MeasuresIn(string text) =>
+        from Match match in Measure().Matches(text)
+        let number = match.Groups["number"].Value
+        where char.IsAsciiDigit(number[0]) || Words.ContainsKey(number)
+        select (match.Index, new Measured(
+            Words.TryGetValue(number, out var word) ? word : Read(number),
+            UnitOf(match.Groups["unit"].Value),
+            BeforeTotal().IsMatch(text[..match.Index])));
 
     private static bool IsOddNumber(char letter) =>
         char.GetUnicodeCategory(letter) is UnicodeCategory.OtherNumber or UnicodeCategory.LetterNumber || (char.IsDigit(letter) && !char.IsAsciiDigit(letter));
@@ -76,10 +97,13 @@ public static partial class SentenceGuard
         }
     }
 
-    private static IEnumerable<(decimal Number, char Unit)> MeasuresIn(string text) =>
-        Measure().Matches(text).Select(match => (Read(match.Groups["number"].Value), UnitOf(match.Groups["unit"].Value)));
-
-    private static char UnitOf(string unit) => char.ToUpperInvariant(unit[0]) is 'P' or '%' ? '%' : char.ToUpperInvariant(unit[0]);
+    private static string UnitOf(string unit)
+    {
+        var letters = PlainWords.Of(unit);
+        return letters.Length == 0 || letters.StartsWith("pour", StringComparison.Ordinal) || letters.StartsWith("percent", StringComparison.Ordinal) ? unit is "€" or "$" or "°" ? unit : "%"
+            : Bytes().IsMatch(letters) ? letters[..1]
+            : letters.Length > 3 ? letters.TrimEnd('s') : letters;
+    }
 
     private static decimal Read(string number) =>
         decimal.TryParse(Group().Replace(number, "").Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var read)
@@ -91,9 +115,24 @@ public static partial class SentenceGuard
     private static partial Regex Number();
 
     [GeneratedRegex(
-        @"(?<number>\d{1,3}(?:[\s\u00A0\u202F]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?)[\s\u00A0\u202F]*(?<unit>%|(?:[kmgt][ob]|(?:kilo|m[ée]ga|giga|t[ée]ra)(?:octets?|bytes?)|pour[ -]cent|percent)\b)",
-        RegexOptions.IgnoreCase)]
+        """
+        (?<number>\d{1,3}(?:[\s\u00A0\u202F]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?|(?<!\p{L})\p{L}+)[\s\u00A0\u202F]*
+        (?<unit>[%€$°]|(?:pour[\ -]cent|percent
+          |[kmgt]i?[ob]|(?:kilo|m[ée]ga|giga|t[ée]ra)(?:octet|byte)?s?|gigs?|megs?
+          |secondes?|seconds?|minutes?|min|heures?|hours?|h|jours?|days?|semaines?|weeks?|mois|months?|ans?|ann[ée]es?|years?
+          |[kmg]?hz|fps|watts?|w|euros?|dollars?)\b)
+        """,
+        RegexOptions.IgnoreCase | RegexOptions.IgnorePatternWhitespace)]
     private static partial Regex Measure();
+
+    [GeneratedRegex("^(?:[kmgt]i?[ob]|(?:kilo|mega|giga|tera)(?:octet|byte)?s?|gigs?|megs?)$")]
+    private static partial Regex Bytes();
+
+    [GeneratedRegex(@"\b(?:sur|of)\s+(?:(?:un|a)\s+total\s+(?:de|of)\s+|les\s+|the\s+|vos\s+|your\s+)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex BeforeTotal();
+
+    [GeneratedRegex(@"\d+[.,]\d+|\b(?:moiti[ée]|tiers|quarts?|doubles?|triples?|half|thirds?|quarters?|twice)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Fraction();
 
     [GeneratedRegex(@"[\s\u00A0\u202F]")]
     private static partial Regex Group();

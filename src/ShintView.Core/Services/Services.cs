@@ -173,6 +173,8 @@ public interface IStartupPrograms
 public interface IProgramCards
 {
     Task<ProgramCard> ReadAsync(string programId);
+
+    Task<ProgramCard> FindAsync(string? folder, string? publisher);
 }
 
 public interface IRecycleBin

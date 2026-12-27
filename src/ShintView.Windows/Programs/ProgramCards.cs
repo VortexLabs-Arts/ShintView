@@ -9,6 +9,8 @@ namespace ShintView.Windows.Programs;
 public sealed class ProgramCards : IProgramCards
 {
     private const string Microsoft = "Microsoft Corporation";
+    private const int DeepestProgram = 2;
+    private const int MostFiles = 500;
 
     // Only an administrator can put a file here: the publisher written in the file can be believed.
     private static readonly string[] GuardedFolders =
@@ -22,6 +24,21 @@ public sealed class ProgramCards : IProgramCards
     private static readonly string[] OpenFoldersOfWindows = ["Temp", "Tasks", "Tracing", @"System32\spool\drivers\color", @"System32\Tasks"];
 
     public Task<ProgramCard> ReadAsync(string programId) => Task.Run(() => Read(programId));
+
+    public Task<ProgramCard> FindAsync(string? folder, string? publisher) => Task.Run(() => Find(folder, publisher));
+
+    // An install folder often holds several programs: without a single known one, nothing is guessed.
+    internal static ProgramCard Find(string? folder, string? publisher)
+    {
+        var known = FilesIn(folder).Select(Read).Where(card => card.About is not null).DistinctBy(card => card.About).ToArray();
+        return known is [var only]
+            ? only with { Location = folder }
+            : new ProgramCard(publisher, folder)
+            {
+                IsPublisherSure = false,
+                Caution = known.Any(card => card.Caution == StartupCaution.Security) ? StartupCaution.Security : StartupCaution.None,
+            };
+    }
 
     internal static ProgramCard Read(string programId)
     {
@@ -45,6 +62,23 @@ public sealed class ProgramCards : IProgramCards
         var windows = GuardedFolders[0];
         return GuardedFolders.Any(folder => folder.Length > 0 && FolderPath.IsSameOrInside(path, folder))
             && !OpenFoldersOfWindows.Any(folder => FolderPath.IsSameOrInside(path, Path.Combine(windows, folder)));
+    }
+
+    private static string[] FilesIn(string? folder)
+    {
+        try
+        {
+            return folder is null || !Path.IsPathFullyQualified(folder) ? [] :
+            [
+                .. Directory.EnumerateFiles(folder, "*.exe", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = DeepestProgram })
+                    .Take(MostFiles)
+                    .Where(file => ProgramLibrary.Shared.HasFile(Path.GetFileName(file))),
+            ];
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     private static KnownProgram? FindKnown(ProgramFile file, string? signer) =>

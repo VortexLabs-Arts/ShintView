@@ -110,6 +110,8 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
     private static readonly string[] Applications =
         ["Baldur's Gate 3", "Hogwarts Legacy", "Adobe Photoshop 2025", "Microsoft Office", "Blender 4.5"];
 
+    public List<FoundItem> MoreApplications { get; } = [];
+
     public List<DiskFilter> Searches { get; } = [];
 
     public async Task<FoundItems> FindAsync(
@@ -140,6 +142,7 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
                 Application("Adobe Photoshop 2025", FileCategory.Applications, 300, "Program Files", "Adobe"),
                 Application("Microsoft Office", FileCategory.Applications, 640, "Program Files", "Microsoft Office") with { IsEstimated = true },
                 Application("Blender 4.5", FileCategory.Applications, 45, "Program Files", "Blender") with { Size = 0 },
+                .. MoreApplications,
             ]),
             DiskFilter.Grown => new(
                 [Grown(9.1, "Users", "Camille", "AppData", "Local"), Grown(6.4, "Users", "Camille", "Videos", "Captures")],

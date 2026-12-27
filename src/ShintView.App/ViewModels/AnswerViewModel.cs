@@ -56,7 +56,17 @@ public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic
 
     public AssistantReply? Reply { get; set; } = topic is { } known ? new AssistantReply(known) : null;
 
-    public AiSentence Sentence { get; set; } = AiSentence.None;
+    public string? Leader { get; set; }
+
+    public string? Culprit { get; set; }
+
+    public bool ExplainsCause { get; set; }
+
+    public IReadOnlyList<AiSubject> Subjects { get; set; } = [];
+
+    public bool IsChosen { get; set; }
+
+    public bool AsksToChoose { get; set; }
 
     public bool HasScanned { get; set; }
 
@@ -76,8 +86,8 @@ public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic
     public partial string? Detail { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSource))]
-    public partial string? Source { get; set; }
+    [NotifyPropertyChangedFor(nameof(HasSentence), nameof(Source), nameof(HasSource))]
+    public partial AiSentence Sentence { get; set; } = AiSentence.None;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasRows))]
@@ -105,6 +115,10 @@ public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic
 
     public bool HasDetail => Detail is not null;
 
+    public bool HasSentence => Sentence.Text is not null;
+
+    public string? Source => HasSentence ? Texts.Current["answer.source.ai"] : Sentence.WasRemoved ? Texts.Current["answer.source.removed"] : null;
+
     public bool HasSource => Source is not null;
 
     public bool HasRows => Rows.Count > 0;
@@ -113,7 +127,11 @@ public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic
 
     public bool HasMainAction => MainAction is not null;
 
-    public void Translate() => OnPropertyChanged(nameof(Question));
+    public void Translate()
+    {
+        OnPropertyChanged(nameof(Question));
+        OnPropertyChanged(nameof(Source));
+    }
 
     public override string ToString() => Question;
 }
