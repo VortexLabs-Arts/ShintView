@@ -756,11 +756,12 @@ public sealed partial class DiskViewModel : PageViewModel
     [RelayCommand]
     private Task<bool> UninstallAsync(FoundRow row) => UninstallAsync(row.Item, _ask);
 
-    public async Task<bool> UninstallAsync(FoundItem application, Func<DialogViewModel, Task<bool>> confirm)
+    public async Task<bool> UninstallAsync(FoundItem application, Func<DialogViewModel, Task<bool>> confirm, string? warning = null)
     {
         var dialog = new DialogViewModel(
             Text.Format("uninstall.title", ("name", application.Name)), Text["uninstall.text"], Text["disk.uninstall"], Text["dialog.cancel"])
         {
+            Warning = warning,
             Facts =
             [
                 new(Text["sheet.publisher"], application.Publisher ?? Text["sheet.publisher.unknown"]),

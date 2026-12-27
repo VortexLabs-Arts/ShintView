@@ -131,9 +131,9 @@ public sealed class LocalAi : ILocalAi, IDisposable
             { Text.Length: > 0 } => new AssistantReply(AssistantTopic.OffTopic),
             _ => null,
         };
-        if (reply is { ActsOnThePc: true } && SecuritySoftware.IsNamedIn(question.Text))
+        if ((reply is { ActsOnThePc: true } or { Topic: AssistantTopic.OffTopic }) && SecuritySoftware.IsNamedIn(question.Text))
         {
-            reply = new AssistantReply(AssistantTopic.OffTopic);
+            reply = new AssistantReply(AssistantTopic.Security);
         }
 
         _last = turn with { Reply = reply };

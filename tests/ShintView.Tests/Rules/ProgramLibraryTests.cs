@@ -38,10 +38,21 @@ public sealed class ProgramLibraryTests
         Assert.Equal(isKnown, Library.Find(file, publisher) is not null);
 
     [Fact]
+    public void AVpnIsNotAnAntivirus()
+    {
+        Assert.All(Library.Programs.Where(program => program.Caution == StartupCaution.Vpn), program => Assert.Empty(program.Brands));
+        Assert.All(Library.Programs.Where(program => program.Brands.Count > 0), program => Assert.Equal(StartupCaution.Security, program.Caution));
+        Assert.All(
+            Library.Programs.Where(program => program.About.French.StartsWith("Un VPN", StringComparison.Ordinal) && !program.About.French.Contains("protection", StringComparison.Ordinal)),
+            program => Assert.Equal(StartupCaution.Vpn, program.Caution));
+    }
+
+    [Fact]
     public void UsefulStartupProgramsCarryAWarning()
     {
         Assert.Equal(StartupCaution.Sync, Library.CautionOf("onedrive.exe", "Microsoft Corporation"));
         Assert.Equal(StartupCaution.Security, Library.CautionOf("securityhealthsystray.exe", "Microsoft Corporation"));
+        Assert.Equal(StartupCaution.Vpn, Library.CautionOf("nordvpn.exe", "Nord Security s.r.o."));
         Assert.Equal(StartupCaution.Sound, Library.CautionOf("rtkauduservice64.exe", "Realtek Semiconductor"));
         Assert.Equal(StartupCaution.Device, Library.CautionOf("lghub.exe", "Logitech, Inc."));
         Assert.Equal(StartupCaution.None, Library.CautionOf("steam.exe", "Valve Corporation"));

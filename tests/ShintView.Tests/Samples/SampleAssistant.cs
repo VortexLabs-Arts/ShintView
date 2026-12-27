@@ -263,7 +263,8 @@ public sealed class SampleCards : IProgramCards
         ["ollama.exe"] = Card("Ollama", @"C:\Users\Camille\AppData\Local\Programs\Ollama", "Runs AIs on your PC. ShintView's assistant can use it.",
             "Fait marcher des IA sur votre PC. L'assistant de ShintView peut l'utiliser.", "https://ollama.com/"),
         ["defender"] = Card("Microsoft Corporation", @"C:\ProgramData\Microsoft\Windows Defender", "The Windows antivirus. It checks your files for viruses.",
-            "L'antivirus de Windows. Il vérifie que vos fichiers ne contiennent pas de virus.", null),
+            "L'antivirus de Windows. Il vérifie que vos fichiers ne contiennent pas de virus.", null)
+            with { Caution = StartupCaution.Security },
         ["dwm"] = Card("Microsoft Corporation", @"C:\Windows\System32", "The part of Windows that draws the windows on your screen.",
             "La partie de Windows qui dessine les fenêtres sur votre écran.", null),
         ["explorer"] = Card("Microsoft Corporation", @"C:\Windows", "The part of Windows that shows the desktop, the taskbar and your folders.",

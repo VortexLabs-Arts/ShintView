@@ -25,6 +25,7 @@ public enum AssistantTopic
     StartupOn,
     StartupOff,
     Setting,
+    Security,
     OffTopic,
 }
 

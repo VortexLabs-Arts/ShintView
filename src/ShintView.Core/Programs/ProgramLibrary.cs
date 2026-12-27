@@ -7,6 +7,8 @@ public sealed record KnownProgram(IReadOnlyList<string> Files, IReadOnlyList<str
     public Uri? Site { get; init; }
 
     public StartupCaution Caution { get; init; }
+
+    public IReadOnlyList<string> Brands { get; init; } = [];
 }
 
 public sealed class ProgramLibrary
@@ -52,6 +54,7 @@ public sealed class ProgramLibrary
     {
         Site = program.TryGetProperty("site", out var site) ? new Uri(site.GetString()!) : null,
         Caution = program.TryGetProperty("caution", out var caution) ? Enum.Parse<StartupCaution>(caution.GetString()!, ignoreCase: true) : StartupCaution.None,
+        Brands = program.TryGetProperty("brands", out _) ? TextsOf(program, "brands") : [],
     };
 
     private static string[] TextsOf(JsonElement program, string name) => [.. program.GetProperty(name).EnumerateArray().Select(text => text.GetString()!)];

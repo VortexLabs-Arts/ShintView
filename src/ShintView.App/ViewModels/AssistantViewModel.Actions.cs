@@ -72,9 +72,15 @@ public sealed partial class AssistantViewModel
         answer.Rows = [.. past.Slowdowns.Select(row => new AnswerRow(row.Title, row.Programs, ""))];
     }
 
+    private async Task<ProgramCard> ReadCardAsync(AiSubject subject) =>
+        subject.ProgramId is { } id ? await _services.Cards.ReadAsync(id) : new ProgramCard(subject.Startup?.Publisher, null);
+
+    private static string? WarningOf(AiSubject subject, ProgramCard card) =>
+        SecuritySoftware.IsVpn(subject, card) ? Text["startup.caution.vpn"] : null;
+
     private async Task FillCardAsync(AnswerViewModel answer, AiSubject subject)
     {
-        var card = subject.ProgramId is { } id ? await _services.Cards.ReadAsync(id) : new ProgramCard(subject.Startup?.Publisher, null);
+        var card = await ReadCardAsync(subject);
         answer.Headline = card.About?.In(Text.Language) ?? Text["sheet.unknown"];
         answer.Detail = card.About is null ? card.Description : null;
         answer.Rows =
@@ -192,7 +198,7 @@ public sealed partial class AssistantViewModel
         answer.Headline = Text.Format("answer.close", ("program", program.Name));
         answer.Detail = Text["answer.close.detail"];
         answer.MainAction = new AnswerAction(
-            Text.Format("programs.close.named", ("program", program.Name)), new AsyncRelayCommand(() => CloseAsync(answer, program)));
+            Text.Format("programs.close.named", ("program", program.Name)), new AsyncRelayCommand(() => CloseAsync(answer, subject, program)));
     }
 
     private async Task FillUninstallAsync(AnswerViewModel answer, AiSubject subject)
@@ -205,11 +211,12 @@ public sealed partial class AssistantViewModel
             return;
         }
 
+        var warning = WarningOf(subject, await ReadCardAsync(subject));
         answer.Headline = Text.Format("answer.uninstall", ("program", application.Name));
         answer.Detail = Text["uninstall.text"];
         answer.MainAction = new AnswerAction(Text.Format("answer.uninstall.action", ("program", application.Name)), new AsyncRelayCommand(async () =>
         {
-            if (await _disk.UninstallAsync(application, dialog => ConfirmAsync(answer, dialog)))
+            if (await _disk.UninstallAsync(application, dialog => ConfirmAsync(answer, dialog), warning))
             {
                 _journal.Add(new AcceptedAction(DateTime.Now, AcceptedKind.Uninstalled, application.Name));
                 Finish(answer, Text.Format("answer.uninstall.done", ("program", application.Name)));
@@ -328,7 +335,7 @@ public sealed partial class AssistantViewModel
         return _ask(dialog);
     }
 
-    private async Task CloseAsync(AnswerViewModel answer, ProgramUsage program)
+    private async Task CloseAsync(AnswerViewModel answer, AiSubject subject, ProgramUsage program)
     {
         var card = await _services.Cards.ReadAsync(program.Id);
         if (!await ConfirmAsync(answer, new DialogViewModel(
@@ -337,6 +344,7 @@ public sealed partial class AssistantViewModel
             Text.Format("programs.close.named", ("program", program.Name)),
             Text["dialog.cancel"])
         {
+            Warning = WarningOf(subject, card),
             Facts =
             [
                 new(Text["sheet.publisher"], ProgramSheetViewModel.PublisherOf(card)),

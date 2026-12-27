@@ -4,6 +4,7 @@ public enum StartupCaution
 {
     None,
     Security,
+    Vpn,
     Sound,
     Device,
     Sync,

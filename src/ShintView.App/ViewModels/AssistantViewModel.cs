@@ -290,7 +290,7 @@ public sealed partial class AssistantViewModel : PageViewModel
                 action.Command.Execute(null);
             }
         }
-        else if (reply.Topic is not (AssistantTopic.OffTopic or AssistantTopic.Scan))
+        else if (reply.Topic is not (AssistantTopic.OffTopic or AssistantTopic.Security or AssistantTopic.Scan))
         {
             await SayAsync(answer, reply);
         }
@@ -366,6 +366,11 @@ public sealed partial class AssistantViewModel : PageViewModel
         {
             case var _ when reply is { NeedsSubject: true, Subject: null }:
                 answer.Headline = Text["answer.refused"];
+                break;
+            case var _ when reply is { ActsOnThePc: true, Subject: { } subject } && SecuritySoftware.Includes(subject, await ReadCardAsync(subject)):
+            case AssistantTopic.Security:
+                answer.Headline = Text["answer.security"];
+                answer.Detail = Text["answer.security.detail"];
                 break;
             case AssistantTopic.PastSlowness:
                 FillPast(answer);

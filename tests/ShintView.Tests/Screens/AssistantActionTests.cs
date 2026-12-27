@@ -4,6 +4,7 @@ using ShintView.Core.Alerts;
 using ShintView.Core.Assistant;
 using ShintView.Core.Disk;
 using ShintView.Core.Measures;
+using ShintView.Core.Programs;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
 using ShintView.Tests.Samples;
@@ -79,7 +80,8 @@ public sealed class AssistantActionTests
     public void AStartupProgramOfWindowsOnlyLeadsToTheSettings()
     {
         using var scene = Prepare();
-        var entry = scene.Startup.Entries.Single(other => other.IsManagedByWindows);
+        var entry = new StartupEntry("everyone", "Printer helper", "Contoso", true) { IsManagedByWindows = true };
+        scene.Startup.Entries.Add(entry);
         Ask(scene, new AssistantReply(AssistantTopic.StartupOff) { Subject = new AiSubject(entry.Name) { Startup = entry } });
         Assert.Null(scene.Shell.Dialog);
         Assert.Equal(0, scene.Startup.SettingsOpened);

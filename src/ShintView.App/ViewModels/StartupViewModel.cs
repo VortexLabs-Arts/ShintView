@@ -134,6 +134,7 @@ public sealed partial class StartupViewModel(
     private static string? CautionOf(StartupCaution caution) => caution switch
     {
         StartupCaution.Security => Text["startup.caution.security"],
+        StartupCaution.Vpn => Text["startup.caution.vpn"],
         StartupCaution.Sound => Text["startup.caution.sound"],
         StartupCaution.Device => Text["startup.caution.device"],
         StartupCaution.Sync => Text["startup.caution.sync"],

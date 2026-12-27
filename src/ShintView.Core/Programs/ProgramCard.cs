@@ -16,4 +16,6 @@ public sealed record ProgramCard(string? Publisher, string? Location)
     public string? Description { get; init; }
 
     public Uri? Site { get; init; }
+
+    public StartupCaution Caution { get; init; }
 }

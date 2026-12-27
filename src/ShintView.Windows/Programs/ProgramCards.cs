@@ -55,5 +55,6 @@ public sealed class ProgramCards : IProgramCards
     {
         About = known?.About,
         Site = known?.Site,
+        Caution = known?.Caution ?? StartupCaution.None,
     };
 }
