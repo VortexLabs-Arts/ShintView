@@ -42,6 +42,8 @@ public sealed class ProtectedScan(string scanner, string? fingerprint)
         }
         catch (Exception) when (cancellation.IsCancellationRequested)
         {
+            pipe.Dispose();
+            PInvoke.WaitForSingleObject(process, (uint)Patience.TotalMilliseconds);
             throw new OperationCanceledException(cancellation);
         }
         catch (InvalidDataException error)

@@ -39,7 +39,7 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
         () =>
         {
             var tree = readsProtected ? protectedScan.Run(drive, progress, cancellation) : FolderScan.Run(drive, progress, cancellation);
-            Remember(tree, $"{drive.Root[0]}-{SerialOf(drive.Root):X8}-{(readsProtected ? "all" : "normal")}.scan");
+            Remember(tree, $"{drive.Root[0]}-{SerialOf(drive.Root):X8}-{(readsProtected ? "all" : "normal")}.scan", cancellation);
             return tree;
         },
         cancellation);
@@ -123,16 +123,17 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
             past.Time)
         : new([]);
 
-    private void Remember(DiskTree tree, string name)
+    private void Remember(DiskTree tree, string name, CancellationToken cancellation)
     {
         var path = Path.Combine(memoryFolder, name);
         var past = ScanMemory.Load(path);
+        cancellation.ThrowIfCancellationRequested();
         _past[tree.Name(DiskTree.Root)] = past;
         if (ScanMemory.IsWorthReplacing(past, Now))
         {
             try
             {
-                ScanMemory.Save(path, tree, Now);
+                ScanMemory.Save(path, tree, Now, cancellation);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {

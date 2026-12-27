@@ -138,6 +138,40 @@ public sealed class DiskTests(ITestOutputHelper output) : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task AnAnalysisStoppedAtTheVeryEndIsNotRemembered(int look)
+    {
+        using var drive = new TestDrive();
+        drive.Write(@"Work\small.bin", Megabyte, 1);
+        using var stop = new CancellationTokenSource();
+        _clock.WhenRead = () =>
+        {
+            if (--look == 0)
+            {
+                stop.Cancel();
+            }
+        };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Disk.ScanAsync(drive.Drive, readsProtected: false, new Progress<ScanProgress>(), stop.Token));
+        Assert.Equal(0, look);
+        Assert.Empty(Directory.GetFiles(_memory));
+    }
+
+    [Fact]
+    public void AStoppedScannerIsReallyGone()
+    {
+        var drive = WindowsDisk.Drives.Single(drive => drive.Root == @"C:\");
+        var scan = new ProtectedScan(Places.Scanner, FingerprintOf(Places.Scanner));
+        for (var time = 0; time < 3; time++)
+        {
+            using var stop = new CancellationTokenSource();
+            Assert.ThrowsAny<OperationCanceledException>(() => scan.Run(drive, new Direct(_ => stop.Cancel()), stop.Token));
+            Assert.Empty(Process.GetProcessesByName("ShintView.Scanner"));
+        }
+    }
+
     [Fact]
     public void TheRealWindowShowsTheRealDrive()
     {
@@ -266,7 +300,13 @@ public sealed class DiskTests(ITestOutputHelper output) : IDisposable
     {
         public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
 
-        public override DateTimeOffset GetUtcNow() => Now;
+        public Action? WhenRead { get; set; }
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            WhenRead?.Invoke();
+            return Now;
+        }
     }
 
     [Fact]

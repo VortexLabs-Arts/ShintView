@@ -45,11 +45,35 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
 
     public List<bool> Scans { get; } = [];
 
+    public int ScansNow { get; private set; }
+
+    public int MostScansAtOnce { get; private set; }
+
+    public TaskCompletionSource? PendingEnd { get; set; }
+
     public async Task<DiskTree> ScanAsync(
         DiskDrive drive, bool readsProtected, IProgress<ScanProgress> progress, CancellationToken cancellation)
     {
         Scans.Add(readsProtected);
         ScannedRoots.Add(drive.Root);
+        MostScansAtOnce = Math.Max(MostScansAtOnce, ++ScansNow);
+        try
+        {
+            return await ReadAsync(readsProtected, progress, cancellation);
+        }
+        finally
+        {
+            if (PendingEnd is { } end)
+            {
+                await end.Task;
+            }
+
+            ScansNow--;
+        }
+    }
+
+    private async Task<DiskTree> ReadAsync(bool readsProtected, IProgress<ScanProgress> progress, CancellationToken cancellation)
+    {
         if (readsProtected && !CanReadProtected)
         {
             throw new IOException();

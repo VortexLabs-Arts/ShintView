@@ -27,6 +27,22 @@ public sealed record DiskSelection(string Name, string Size, string Facts, strin
 
 internal sealed record DiskResult(DiskDrive Drive, DiskTree Tree, bool HasReadProtected, long Unread);
 
+internal sealed class RunningScan : IDisposable
+{
+    private readonly CancellationTokenSource _stop = new();
+    private readonly TaskCompletionSource<bool> _end = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public CancellationToken Token => _stop.Token;
+
+    public Task<bool> End => _end.Task;
+
+    public void Cancel() => _stop.Cancel();
+
+    public void Finish(bool isRead) => _end.SetResult(isRead);
+
+    public void Dispose() => _stop.Dispose();
+}
+
 public sealed partial class DiskViewModel : PageViewModel
 {
     private const int ManyScans = 10;
@@ -43,7 +59,8 @@ public sealed partial class DiskViewModel : PageViewModel
     private readonly TimeProvider _clock;
     private ScanProgress _progress = new(0, 0);
     private FoundItems _found = new([]);
-    private CancellationTokenSource? _scan;
+    private RunningScan? _scan;
+    private int _stops;
     private CancellationTokenSource? _search;
     private double _searchPercent;
     private bool _isTranslating;
@@ -312,13 +329,15 @@ public sealed partial class DiskViewModel : PageViewModel
 
     public async Task<bool> PrepareAsync()
     {
-        SelectedDrive = PreparedDrive;
-        if (AnalyzeCommand.CanExecute(null))
+        if (_scan is { } running)
         {
-            await AnalyzeCommand.ExecuteAsync(null);
+            return await running.End && Tree is not null;
         }
 
-        return Tree is not null;
+        SelectedDrive = PreparedDrive;
+        return AnalyzeCommand.CanExecute(null)
+            ? await ScanAsync(SelectedDrive?.Drive.Root, readsProtected: false, _ask) && Tree is not null
+            : Tree is not null;
     }
 
     public Task<FoundItems> LookAsync(DiskFilter filter) => Tree is { } tree
@@ -503,7 +522,7 @@ public sealed partial class DiskViewModel : PageViewModel
     private bool CanReadEverything() => !IsMoving;
 
     [RelayCommand(CanExecute = nameof(CanAnalyze))]
-    private Task AnalyzeAsync() => ScanAsync(SelectedDrive?.Drive.Root, readsProtected: false);
+    private Task<bool> AnalyzeAsync() => ScanAsync(SelectedDrive?.Drive.Root, readsProtected: false, _ask);
 
     [RelayCommand(CanExecute = nameof(CanReadEverything))]
     private Task<bool> ReadProtectedAsync() => ReadProtectedAsync(_ask);
@@ -518,11 +537,84 @@ public sealed partial class DiskViewModel : PageViewModel
         }
 
         SelectedDrive = PreparedDrive;
-        await ScanAsync(SelectedDrive?.Drive.Root, readsProtected: true);
-        return HasReadProtected;
+        return await ScanAsync(SelectedDrive?.Drive.Root, readsProtected: true, confirm);
     }
 
-    private async Task ScanAsync(string? root, bool readsProtected)
+    private async Task<bool> ScanAsync(string? root, bool readsProtected, Func<DialogViewModel, Task<bool>> confirm)
+    {
+        while (_scan is { } running)
+        {
+            if (!await confirm(new DialogViewModel(
+                Text["disk.running.title"], Text["disk.running.text"], Text["disk.running.confirm"], Text["disk.running.keep"])))
+            {
+                return false;
+            }
+
+            var stops = _stops;
+            if (_scan == running)
+            {
+                running.Cancel();
+            }
+
+            await running.End;
+            if (stops != _stops)
+            {
+                return false;
+            }
+        }
+
+        var isRead = await ReadAsync(root, readsProtected);
+        if (isRead is null)
+        {
+            await ShowFailureAsync(readsProtected);
+            return false;
+        }
+
+        ShowResult();
+        if (isRead.Value && Filter != DiskFilter.Everything)
+        {
+            await FindAsync();
+        }
+
+        return isRead.Value;
+    }
+
+    // True once read, false when stopped, null when the disk could not be read.
+    private async Task<bool?> ReadAsync(string? root, bool readsProtected)
+    {
+        bool? isRead = false;
+        using var scan = new RunningScan();
+        _scan = scan;
+        CountScan();
+        Report(scan, new ScanProgress(0, 0));
+        State = PageState.Loading;
+        try
+        {
+            await RefreshDrivesAsync();
+            var drive = Drives.FirstOrDefault(choice => choice.Drive.Root == root)?.Drive ?? throw new IOException($"{root} is gone.");
+            var tree = await _actions.ScanAsync(drive, readsProtected, new Progress<ScanProgress>(progress => Report(scan, progress)), scan.Token);
+            scan.Token.ThrowIfCancellationRequested();
+            _results[drive.Root] = new DiskResult(
+                drive, tree, readsProtected, Unread: drive.IsNtfs ? drive.Used - tree.Size(DiskTree.Root) : 0);
+            isRead = true;
+        }
+        catch (Exception error) when (error is OperationCanceledException || (error is IOException && scan.Token.IsCancellationRequested))
+        {
+        }
+        catch (IOException)
+        {
+            isRead = null;
+        }
+        finally
+        {
+            _scan = null;
+            scan.Finish(isRead == true);
+        }
+
+        return isRead;
+    }
+
+    private void CountScan()
     {
         var now = _clock.GetUtcNow().UtcDateTime;
         _recentScans.Enqueue(now);
@@ -532,49 +624,24 @@ public sealed partial class DiskViewModel : PageViewModel
         }
 
         SuggestsLastResult = _recentScans.Count >= ManyScans && Tree is not null;
+    }
 
-        using var scan = new CancellationTokenSource();
-        _scan = scan;
-        Report(new ScanProgress(0, 0));
-        State = PageState.Loading;
-        try
+    private async Task ShowFailureAsync(bool readsProtected)
+    {
+        State = readsProtected && Tree is not null ? PageState.Ready : PageState.Failed;
+        if (IsReady)
         {
-            await RefreshDrivesAsync();
-            var drive = Drives.FirstOrDefault(choice => choice.Drive.Root == root)?.Drive ?? throw new IOException($"{root} is gone.");
-            var tree = await _actions.ScanAsync(drive, readsProtected, new Progress<ScanProgress>(Report), scan.Token);
-            scan.Token.ThrowIfCancellationRequested();
-            _results[drive.Root] = new DiskResult(
-                drive, tree, readsProtected, Unread: drive.IsNtfs ? drive.Used - tree.Size(DiskTree.Root) : 0);
-            _scan = null;
-            ShowResult();
-            if (Filter != DiskFilter.Everything)
-            {
-                await FindAsync();
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            _scan = null;
-            ShowResult();
-        }
-        catch (IOException) when (readsProtected && Tree is not null)
-        {
-            State = PageState.Ready;
             await _ask(new DialogViewModel(
                 Text["disk.protected.failed.title"], Text["disk.protected.failed.text"], Text["dialog.understood"]));
-        }
-        catch (IOException)
-        {
-            State = PageState.Failed;
-        }
-        finally
-        {
-            _scan = null;
         }
     }
 
     [RelayCommand]
-    private void Stop() => _scan?.Cancel();
+    private void Stop()
+    {
+        _stops++;
+        _scan?.Cancel();
+    }
 
     public void Release()
     {
@@ -849,8 +916,13 @@ public sealed partial class DiskViewModel : PageViewModel
         OnPropertyChanged(nameof(SearchText));
     }
 
-    private void Report(ScanProgress progress)
+    private void Report(RunningScan scan, ScanProgress progress)
     {
+        if (_scan != scan)
+        {
+            return;
+        }
+
         _progress = progress;
         OnPropertyChanged(nameof(ProgressPercent));
         OnPropertyChanged(nameof(ProgressText));

@@ -134,7 +134,8 @@ public sealed partial class AssistantViewModel
         if (!answer.HasScanned)
         {
             answer.State = AnswerState.Scanning;
-            answer.HasScanned = await _disk.PrepareAsync();
+            await _disk.PrepareAsync();
+            answer.HasScanned = true;
         }
 
         FillSpace(answer);

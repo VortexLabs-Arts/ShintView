@@ -115,7 +115,7 @@ public sealed class DiskTests
         try
         {
             var before = Build(1000, 500, 0);
-            ScanMemory.Save(path, before, SamplePc.Now);
+            ScanMemory.Save(path, before, SamplePc.Now, CancellationToken.None);
             Assert.DoesNotContain("Users", File.ReadAllText(path), StringComparison.Ordinal);
             var past = ScanMemory.Load(path)!;
             Assert.Equal(SamplePc.Now.ToUniversalTime(), past.Time);
