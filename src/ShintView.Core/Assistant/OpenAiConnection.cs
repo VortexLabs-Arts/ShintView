@@ -65,7 +65,7 @@ internal class OpenAiConnection(LocalServer server, IAiPlaces places) : AiConnec
 
     public override Task ReleaseAsync(LocalModel model, CancellationToken cancellation) => Task.CompletedTask;
 
-    public override Task<AiInstall> InstallAsync(string id, IProgress<double> progress, CancellationToken cancellation) =>
+    public override Task<AiInstall> InstallAsync(string id, long size, IProgress<double> progress, CancellationToken cancellation) =>
         Task.FromResult(AiInstall.Cut);
 
     // Only llama.cpp says which file it reads. Without that file on this PC, nothing proves that the answers are made here.
@@ -123,7 +123,7 @@ internal sealed class LmStudioConnection(LocalServer server, IAiPlaces places) :
         }
     }
 
-    public override async Task<AiInstall> InstallAsync(string id, IProgress<double> progress, CancellationToken cancellation)
+    public override async Task<AiInstall> InstallAsync(string id, long size, IProgress<double> progress, CancellationToken cancellation)
     {
         var answer = await Server.ReadAsync("/api/v1/models/download", new JsonObject { ["model"] = id }, SearchTime, cancellation).ConfigureAwait(false);
         var job = answer.Text("job_id");

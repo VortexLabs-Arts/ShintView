@@ -176,6 +176,57 @@ public sealed class AiChoiceTests
     }
 
     [AvaloniaFact]
+    public void ADownloadOfLmStudioCanAlwaysBeLeft()
+    {
+        using var scene = Choose(OnlyLmStudio, out var choice);
+        var suggestion = Download(scene, choice);
+        Assert.Equal("Stop following", suggestion.StopText);
+        suggestion.CancelCommand.Execute(null);
+        Scene.Settle();
+        Assert.False(suggestion.IsInstalling);
+        Assert.Contains("LM Studio may continue it", suggestion.Problem, StringComparison.Ordinal);
+        Assert.Contains("To cancel it, open LM Studio", suggestion.Problem, StringComparison.Ordinal);
+        Assert.True(suggestion.CanInstall);
+    }
+
+    [AvaloniaFact]
+    public void ABlockedDownloadIsSaidAfterTwoMinutes()
+    {
+        var clock = new SampleTimer();
+        using var scene = Choose(OnlyLmStudio, out var choice, clock: clock);
+        var suggestion = Download(scene, choice);
+        Wait(119);
+        Assert.False(suggestion.IsStalled);
+        scene.Ai.Progress!.Report(12);
+        Scene.Settle();
+        Wait(119);
+        Assert.False(suggestion.IsStalled);
+        scene.Ai.Progress.Report(12);
+        Scene.Settle();
+        Wait(1);
+        Assert.True(suggestion.IsStalled);
+        Assert.True(suggestion.IsInstalling);
+
+        suggestion.KeepWaitingCommand.Execute(null);
+        Assert.False(suggestion.IsStalled);
+        Wait(120);
+        Assert.True(suggestion.IsStalled);
+        scene.Ai.Progress.Report(13);
+        Scene.Settle();
+        Assert.False(suggestion.IsStalled);
+        suggestion.CancelCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal(SuggestionState.NoLongerFollowed, suggestion.State);
+
+        void Wait(int seconds)
+        {
+            clock.Now += TimeSpan.FromSeconds(seconds);
+            clock.Fire();
+            Scene.Settle();
+        }
+    }
+
+    [AvaloniaFact]
     public void NothingIsDownloadedWithoutEnoughSpace()
     {
         using var scene = Choose(SampleAi.OnlySoftware, out var choice);
@@ -232,9 +283,24 @@ public sealed class AiChoiceTests
 
     private static string OpinionOf(AiChoiceViewModel choice, LocalModel model) => choice.Cards.Single(card => card.Model == model).Opinion;
 
-    private static Scene Choose(AiSearch search, out AiChoiceViewModel choice, SampleState? state = null)
+    private static AiSearch OnlyLmStudio { get; } = SampleAi.Nothing with
     {
-        var scene = new Scene(state: state ?? SamplePc.Calm);
+        Software = [new(AiSoftware.Ollama, SoftwareState.Missing), new(AiSoftware.LmStudio, SoftwareState.Running)],
+    };
+
+    private static SuggestionViewModel Download(Scene scene, AiChoiceViewModel choice)
+    {
+        scene.Ai.PendingInstall = new TaskCompletionSource<AiInstall>();
+        choice.Suggestion!.InstallCommand.Execute(null);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        Assert.True(choice.Suggestion.IsInstalling);
+        return choice.Suggestion;
+    }
+
+    private static Scene Choose(AiSearch search, out AiChoiceViewModel choice, SampleState? state = null, TimeProvider? clock = null)
+    {
+        var scene = new Scene(state: state ?? SamplePc.Calm, clock: clock);
         scene.OpenAssistant(search).ChooseAiCommand.Execute(null);
         Scene.Settle();
         choice = scene.Assistant.Choice;

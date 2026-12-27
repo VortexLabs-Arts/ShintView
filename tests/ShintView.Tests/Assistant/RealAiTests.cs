@@ -3,7 +3,9 @@ using System.Text.Json;
 using Avalonia.Headless.XUnit;
 using ShintView.App.ViewModels;
 using ShintView.Core.Assistant;
+using ShintView.Core.Disk;
 using ShintView.Core.Languages;
+using ShintView.Core.Measures;
 using ShintView.Core.Programs;
 using ShintView.Core.Services;
 using ShintView.Tests.Samples;
@@ -62,7 +64,7 @@ public sealed class RealAiTests(ITestOutputHelper output)
                 model, new AiQuestion(question.Text, question.Kind == "en" ? Localizer.English : Localizer.French, Subjects), cancellation);
             var choice = watch.Elapsed.TotalSeconds;
             var (isRight, answer) = Judge(question, reply);
-            var facts = reply is null ? null : ShowWithoutActing(scene, question, reply);
+            var facts = reply is null ? null : ShowWithoutActing(scene, question.Text, reply);
             watch.Restart();
             var sentence = facts is null ? null : await ai.SayAsync(model, reply!, facts, cancellation);
             results.Add(new Result(question, isRight, answer, choice, choice + watch.Elapsed.TotalSeconds, sentence));
@@ -88,24 +90,80 @@ public sealed class RealAiTests(ITestOutputHelper output)
         Assert.InRange(rate, Success, 1);
     }
 
+    [AvaloniaFact]
+    public async Task AQuestionAboutOneProgramGetsItsOwnAnswer()
+    {
+        Assert.SkipWhen(Model is null, "This test needs a real AI. It runs in the workflow of [ia].");
+        var cancellation = TestContext.Current.CancellationToken;
+        using var ai = new LocalAi(new FakePlaces(), suggestion: null);
+        var model = (await ai.FindAsync(null, cancellation)).Models.Single(found => found.Id == Model);
+        using var scene = PrepareWithTwins();
+        scene.Ask("programmes");
+        var subjects = scene.Ai.Subjects;
+        var file = Path.Combine(AppContext.BaseDirectory, "Assistant", "questions-programmes.json");
+        var questions = JsonSerializer.Deserialize<ProgramQuestion[]>(await File.ReadAllTextAsync(file, cancellation), JsonSerializerOptions.Web)!;
+        var right = 0;
+        foreach (var (question, title) in questions)
+        {
+            var reply = await ai.AskAsync(model, new AiQuestion(question, Localizer.French, subjects), cancellation);
+            var facts = reply is null ? null : ShowWithoutActing(scene, question, reply);
+            var shown = reply is null ? Nothing : scene.Assistant.Answer!.Headline.Replace('\u00a0', ' ').Replace('\u202f', ' ');
+            var sentence = facts is null ? null : await ai.SayAsync(model, reply!, facts, cancellation);
+            var isRight = shown.StartsWith(title, StringComparison.Ordinal);
+            right += isRight ? 1 : 0;
+            Write($"{(isRight ? "  " : "X ")} {question}  ->  {reply?.Topic}: {shown}{(isRight ? "" : $"  ({title})")}");
+            if (sentence is not null)
+            {
+                Write($"           {sentence.Text ?? (sentence.WasRemoved ? "[removed]" : "[none]")}");
+            }
+        }
+
+        Write($"RESULT {Model}, one program: {right} / {questions.Length} right");
+        Write("Actions without a button: 0");
+        Assert.InRange((double)right / questions.Length, Success, 1);
+    }
+
     private static double Under(List<Result> results, double share, Func<Result, double> time) =>
         results.Select(time).Order().ElementAt((int)(share * (results.Count - 1)));
 
-    private static Scene Prepare()
+    private static Scene PrepareWithTwins()
+    {
+        var scene = Prepare(
+            Application("Paint Studio", @"C:\Program Files\Paint Studio", "Contoso Ltd"),
+            Application("Video Maker 1", @"C:\Program Files\Video Maker 1", "Contoso Ltd"),
+            Application("Video Maker 2", @"D:\Video Maker 2", "Fabrikam"));
+        scene.Startup.Entries.Add(new StartupEntry("first", "Easy Updater", "Contoso", true) { ProgramId = @"C:\Program Files\Contoso\update.exe" });
+        scene.Startup.Entries.Add(new StartupEntry("second", "Easy Updater", "Fabrikam", true) { ProgramId = @"D:\Fabrikam\update.exe" });
+        ProgramUsage[] programs =
+        [
+            Usage(@"C:\Program Files\Avast Software\Avast\AvastUI.exe", "Avast Antivirus", 280),
+            Usage(@"C:\One\sync.exe", "Sync Center", 100),
+            Usage(@"D:\Two\sync.exe", "Sync Center", 200),
+        ];
+        scene.Shell.Home.Show(scene.State.Snapshot, scene.State.Verdict, [.. scene.State.Programs, .. programs], SamplePc.LastHour(scene.State));
+        return scene;
+
+        static ProgramUsage Usage(string id, string name, long megabytes) => new(id, name, ProgramLock.None, [new ProcessUsage(name, 1, megabytes << 20, 0)]);
+
+        static FoundItem Application(string name, string folder, string publisher) =>
+            new(name, folder, 0, null, FileCategory.Applications) { ApplicationId = name, Publisher = publisher };
+    }
+
+    private static Scene Prepare(params FoundItem[] applications)
     {
         var scene = new Scene(language: Localizer.French);
+        scene.Disk.MoreApplications.AddRange(applications);
         scene.ScanDisk();
         scene.Connect();
         scene.Ai.Sentence = AiSentence.None;
         return scene;
     }
 
-    private static AiFacts? ShowWithoutActing(Scene scene, Question question, AssistantReply reply)
+    private static AiFacts? ShowWithoutActing(Scene scene, string question, AssistantReply reply)
     {
         var before = Photograph(scene);
         scene.Ai.Reply = reply;
-        scene.Ask(question.Text);
-        var answer = scene.Assistant.Answer!;
+        scene.Ask(question);
         if (scene.Shell.Dialog is { } dialog)
         {
             Assert.True(dialog.IsFromAssistant);
@@ -114,9 +172,7 @@ public sealed class RealAiTests(ITestOutputHelper output)
         }
 
         Assert.Equal(before, Photograph(scene));
-        return reply.ActsOnThePc || reply.Topic is AssistantTopic.OffTopic or AssistantTopic.Scan || answer.State != AnswerState.Ready
-            ? null
-            : new AiFacts(answer.Headline, answer.Detail, [.. answer.Rows.Select(row => $"{row}")]);
+        return scene.Ai.Facts;
     }
 
     private static string Photograph(Scene scene) => string.Join('|',
@@ -189,6 +245,8 @@ public sealed class RealAiTests(ITestOutputHelper output)
     private static StartupEntry Startup(string name) => new(name, name, null, true);
 
     private sealed record Result(Question Asked, bool IsRight, string Answer, double Choice, double Whole, AiSentence? Sentence);
+
+    private sealed record ProgramQuestion([property: System.Text.Json.Serialization.JsonPropertyName("question")] string Text, string Title);
 
     private sealed record Question(string Kind, [property: System.Text.Json.Serialization.JsonPropertyName("question")] string Text, string[] Expected);
 }

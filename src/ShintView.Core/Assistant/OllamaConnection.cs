@@ -65,7 +65,7 @@ internal sealed class OllamaConnection(LocalServer server) : AiConnection(server
     public override Task ReleaseAsync(LocalModel model, CancellationToken cancellation) =>
         Server.SendAsync("/api/generate", new JsonObject { ["model"] = model.Id, ["keep_alive"] = 0 }, SearchTime, cancellation);
 
-    public override async Task<AiInstall> InstallAsync(string id, IProgress<double> progress, CancellationToken cancellation)
+    public override async Task<AiInstall> InstallAsync(string id, long size, IProgress<double> progress, CancellationToken cancellation)
     {
         var parts = new Dictionary<string, (long Done, long Total)>();
         try
@@ -85,7 +85,7 @@ internal sealed class OllamaConnection(LocalServer server) : AiConnection(server
                 if (line.Text("digest") is { } part && line.Whole("total") is > 0 and var total)
                 {
                     parts[part] = (Math.Clamp(line.Whole("completed"), 0, total), total);
-                    progress.Report(100.0 * parts.Values.Sum(one => one.Done) / parts.Values.Sum(one => one.Total));
+                    progress.Report(100.0 * parts.Values.Sum(one => one.Done) / Math.Max(size, parts.Values.Sum(one => one.Total)));
                 }
             }
         }

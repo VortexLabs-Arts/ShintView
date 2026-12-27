@@ -36,7 +36,7 @@ internal abstract partial class AiConnection(LocalServer server) : IDisposable
 
     public abstract Task ReleaseAsync(LocalModel model, CancellationToken cancellation);
 
-    public abstract Task<Services.AiInstall> InstallAsync(string id, IProgress<double> progress, CancellationToken cancellation);
+    public abstract Task<Services.AiInstall> InstallAsync(string id, long size, IProgress<double> progress, CancellationToken cancellation);
 
     public void Dispose() => Server.Dispose();
 

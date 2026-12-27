@@ -340,6 +340,25 @@ public sealed class LocalAiTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task TheProgressOfADownloadNeverGoesBack()
+    {
+        _server.Answers["/api/pull"] = string.Join('\n',
+            """{"status":"pulling manifest"}""",
+            """{"status":"downloading","digest":"small","total":20,"completed":20}""",
+            """{"status":"downloading","digest":"big","total":980,"completed":0}""",
+            """{"status":"downloading","digest":"big","total":980,"completed":480}""",
+            """{"status":"downloading","digest":"big","total":980,"completed":300}""",
+            """{"status":"downloading","digest":"big","total":980,"completed":980}""",
+            """{"status":"verifying sha256 digest"}""",
+            """{"status":"success"}""");
+        var suggestion = new SuggestedAi(new LocalModel("small:3b", "Small", AiSoftware.Ollama, 1000, 1), new Uri("https://ollama.com"));
+        using var ai = new LocalAi(_places, suggestion, _server.Address, Nobody);
+        var reached = new Reached();
+        Assert.Equal(AiInstall.Done, await ai.InstallAsync(AiSoftware.Ollama, reached, Cancellation));
+        Assert.Equal([2, 50, 99, 100], reached.All);
+    }
+
+    [Fact]
     public async Task AStoppedDownloadStopsAtOnce()
     {
         _server.Silent.Add("/api/pull");
@@ -438,8 +457,10 @@ public sealed class LocalAiTests : IAsyncDisposable
 
     private sealed class Reached : IProgress<double>
     {
-        public double Percent { get; private set; }
+        public double Percent => All.LastOrDefault();
 
-        public void Report(double value) => Percent = value;
+        public List<double> All { get; } = [];
+
+        public void Report(double value) => All.Add(value);
     }
 }

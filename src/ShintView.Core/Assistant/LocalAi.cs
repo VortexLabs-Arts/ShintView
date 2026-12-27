@@ -172,7 +172,7 @@ public sealed class LocalAi : ILocalAi, IDisposable
         }
 
         AiConnection connection = software == AiSoftware.Ollama ? _ollama : _lmStudio;
-        var end = await connection.InstallAsync(id, progress, cancellation).ConfigureAwait(false);
+        var end = await connection.InstallAsync(id, Suggestion.Model.Size, new Rising(progress), cancellation).ConfigureAwait(false);
         if (end == AiInstall.Done)
         {
             progress.Report(100);
@@ -204,6 +204,22 @@ public sealed class LocalAi : ILocalAi, IDisposable
         return await connection.ChatAsync(model, messages, _functions, patience, cancellation).ConfigureAwait(false) is { } message
             ? new Turn(question, messages, message, null)
             : null;
+    }
+
+    // The size of every part is not known at the start: the bar must never go back, nor be full before the end.
+    private sealed class Rising(IProgress<double> progress) : IProgress<double>
+    {
+        private const double AlmostDone = 99;
+        private double _highest;
+
+        public void Report(double value)
+        {
+            if (Math.Min(value, AlmostDone) is var reached && reached > _highest)
+            {
+                _highest = reached;
+                progress.Report(reached);
+            }
+        }
     }
 
     private sealed record Turn(AiQuestion Question, JsonArray Messages, AiMessage Message, AssistantReply? Reply);

@@ -19,6 +19,6 @@
     <ProjectReference Include="../../src/ShintView.App/ShintView.App.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="Assistant/questions.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assistant/questions*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

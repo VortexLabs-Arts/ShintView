@@ -105,6 +105,7 @@ public sealed class SampleAi : ILocalAi
     public async Task<AssistantReply?> AskAsync(LocalModel model, AiQuestion question, CancellationToken cancellation)
     {
         Asked.Add(question.Text);
+        Facts = null;
         Subjects = question.Subjects;
         await WaitAsync(PendingReply, cancellation);
         return AnswersNothing ? null : Decide?.Invoke(question) ?? Reply ?? Guess(question);

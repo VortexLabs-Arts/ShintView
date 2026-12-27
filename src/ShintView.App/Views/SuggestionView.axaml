@@ -53,8 +53,11 @@
       <StackPanel IsVisible="{Binding IsInstalling}" Spacing="8">
         <c:MeterBar Percent="{Binding Percent}" />
         <TextBlock Classes="soft" AutomationProperties.LiveSetting="Polite" Text="{Binding ProgressText}" />
-        <Button Command="{Binding CancelCommand}" Content="{t:Tr suggest.cancel}" IsVisible="{Binding CanCancel}" />
-        <TextBlock Classes="small soft" Text="{t:Tr suggest.nocancel}" IsVisible="{Binding !CanCancel}" />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Command="{Binding KeepWaitingCommand}" Content="{t:Tr suggest.wait}" IsVisible="{Binding IsStalled}" />
+          <Button Command="{Binding CancelCommand}" Content="{Binding StopText}" />
+        </WrapPanel>
+        <TextBlock Classes="small soft" Text="{t:Tr suggest.nocancel}" TextWrapping="Wrap" IsVisible="{Binding !CanCancel}" />
       </StackPanel>
 
       <DockPanel HorizontalSpacing="8" IsVisible="{Binding IsAlreadyHere}">
