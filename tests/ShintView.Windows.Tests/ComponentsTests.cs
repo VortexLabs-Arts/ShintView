@@ -68,7 +68,7 @@ public sealed class ComponentsTests(ITestOutputHelper output)
         Thread.Sleep(500);
         analyze.Patterns.Invoke.Pattern.Invoke();
         RunningApp.WaitFor("the end of the analysis", () => File.Exists(Kept) ? "kept" : null);
-        app.PressNotification("The analysis is finished", "7 analyse finie");
+        output.WriteLine(app.PressNotification("The analysis is finished", "7 analyse finie"));
         app.Find("Analyze again", ControlType.Button);
 
         for (var turn = 1; turn < AnalysisLimit.MostPerPeriod; turn++)
@@ -84,7 +84,7 @@ public sealed class ComponentsTests(ITestOutputHelper output)
         Assert.False(app.Find("Analyze again", ControlType.Button).IsEnabled);
         RunningApp.Capture("8 pause");
         app.Click("Home", ControlType.ListItem);
-        app.PressNotification("Your components have not changed. Here is your last analysis.", "8 pause dite par Windows");
+        output.WriteLine(app.PressNotification("Your components have not changed. Here is your last analysis.", "8 pause dite par Windows"));
         app.Find("Analyze again", ControlType.Button);
         app.Find("Your components have not changed. Here is your last analysis.");
         Assert.Equal(last, File.GetLastWriteTimeUtc(Kept));

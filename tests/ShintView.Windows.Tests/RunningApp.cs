@@ -14,6 +14,8 @@ public sealed partial class RunningApp : IDisposable
 {
     private const uint TrayMessage = 0x0400 + 1;
     private const nint ContextMenu = 0x007B;
+    private const nint NotificationPressed = 0x0400 + 5;
+    private const int QuietTime = 6;
 
     private readonly UIA3Automation _automation = new();
 
@@ -108,14 +110,31 @@ public sealed partial class RunningApp : IDisposable
         .FindAllDescendants(condition => condition.ByName(name))
         .FirstOrDefault(element => !element.IsOffscreen && (type is null || element.ControlType == type)));
 
-    /// <summary>Presses a notification in the list of Windows, once Windows is allowed to show it.</summary>
-    public void PressNotification(string text, string capture)
+    /// <summary>
+    /// Presses a notification in the list of Windows. During the first hour of a new account, Windows asks programs to
+    /// stay quiet: nothing is shown, and ShintView receives what Windows sends for a press. It answers only if it had sent one.
+    /// </summary>
+    public string PressNotification(string text, string capture)
     {
+        Assert.Equal(0, SHQueryUserNotificationState(out var state));
+        Capture($"{capture}, a l'instant");
         OpenNotifications();
-        var shown = WaitFor($"the notification {text}", () => OnDesktop(text));
-        Capture(capture);
-        shown.Click();
+        if (state == QuietTime)
+        {
+            Capture(capture);
+            Assert.Null(OnDesktop(text));
+            Keyboard.Type(VirtualKeyShort.ESCAPE);
+            PostMessage(TrayWindow, TrayMessage, 0, NotificationPressed);
+        }
+        else
+        {
+            var shown = WaitFor($"the notification {text}", () => OnDesktop(text));
+            Capture(capture);
+            shown.Click();
+        }
+
         Thread.Sleep(1000);
+        return $"{text}: {(state == QuietTime ? "kept quiet by Windows, press simulated" : $"shown and pressed, state {state}")}";
     }
 
     /// <summary>The machine of GitHub starts with "Do not disturb", which hides every notification.</summary>
@@ -217,4 +236,7 @@ public sealed partial class RunningApp : IDisposable
     [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool PostMessage(nint window, uint message, nint first, nint second);
+
+    [LibraryImport("shell32.dll")]
+    private static partial int SHQueryUserNotificationState(out int state);
 }
