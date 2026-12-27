@@ -72,7 +72,7 @@ public sealed partial class StartupViewModel(
         return entries;
     }
 
-    public async Task<bool> ChangeAsync(StartupEntry entry, Func<DialogViewModel, Task<bool>> confirm, bool confirmsEverything)
+    public async Task<bool> ChangeAsync(StartupEntry entry, Func<DialogViewModel, Task<bool>> confirm, bool confirmsEverything, string? warning = null)
     {
         var isWanted = !entry.IsEnabled;
         if (isWanted && confirmsEverything && !await confirm(new DialogViewModel(
@@ -88,7 +88,7 @@ public sealed partial class StartupViewModel(
             Text.Format("startup.stop.title", ("program", entry.Name)),
             Text.Format("startup.stop.text", ("program", entry.Name)),
             Text["startup.stop"],
-            Text["dialog.cancel"]) { Facts = FactsOf(entry), Warning = CautionOf(entry.Caution) }))
+            Text["dialog.cancel"]) { Facts = FactsOf(entry), Warning = CautionOf(entry.Caution) ?? warning }))
         {
             return false;
         }

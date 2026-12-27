@@ -278,14 +278,14 @@ public sealed partial class AssistantViewModel : PageViewModel
 
     private async Task FinishAsync(AnswerViewModel answer)
     {
-        if (answer is not { State: AnswerState.Ready, Reply: { } reply })
+        if (Answer != answer || answer is not { State: AnswerState.Ready, Reply: { } reply })
         {
             return;
         }
 
         if (reply.ActsOnThePc)
         {
-            if (IsShown && ShowsAnswer && Answer == answer && answer.MainAction is { LeavesShintView: false } action)
+            if (IsShown && ShowsAnswer && answer.MainAction is { LeavesShintView: false } action)
             {
                 action.Command.Execute(null);
             }
@@ -385,7 +385,7 @@ public sealed partial class AssistantViewModel : PageViewModel
             case AssistantTopic.CloseProgram when Running(reply.Subject!.ProgramId) is { Lock: not ProgramLock.None }:
                 FillClosing(answer, reply.Subject!);
                 break;
-            case var _ when reply is { ActsOnThePc: true, Subject: { } subject } && SecuritySoftware.Includes(subject, await ReadCardAsync(subject)):
+            case var _ when reply is { ActsOnThePc: true, Subject: { } subject } && await IsSecurityAsync(subject):
             case AssistantTopic.Security:
                 answer.Headline = Text["answer.security"];
                 answer.Detail = Text["answer.security.detail"];

@@ -22,7 +22,9 @@ public static class ProgramNames
         basic express premium internet network web online cloud the and for with from this that are you can not now right mine our your have has
         what which how much many does use uses used using take takes taking eat eats
         quel quelle quels quelles combien prend prends prennent utilise utilisent consomme consomment bouffe mange pour avec dans sur est sont une
-        des les mon mes ton son ses qui que quoi pas plus moins tout tous toute trop beaucoup fait faire cette
+        des les mon mes ton son ses qui que quoi pas plus moins tout tous toute trop beaucoup fait faire cette font
+        process processes processus task tasks tache taches driver drivers device devices local console audio search hote host user mode session
+        fenetre fenetres pilote pilotes appareil appareils
         """);
 
     // These words name a program only when it is found on this PC.
@@ -32,6 +34,8 @@ public static class ProgramNames
         cursor python notion history link visual studio live tray core view visio paint maps clock calculator camera sound recorder signal code arc
         agent chat calc word claude figma photoshop
         """);
+
+    private const string PartsOfWindows = @":\Windows\";
 
     private static readonly string[] Exceptions =
         ["other than", "except", "besides", "apart from", "without", "a part", "sauf", "hormis", "en dehors", "autre que", "autres que", "sans compter"];
@@ -70,7 +74,7 @@ public static class ProgramNames
         var asked = TellingWordsOf(question);
         var named = subjects
             .Select(subject => (Subject: subject, Words: asked.Where(word => WordsOf(subject.Name).Any(other => IsShortFor(word, other))).ToHashSet()))
-            .Where(found => found.Words.Count > 0)
+            .Where(found => found.Words.Count > 0 && !IsCutShort(question, found.Subject.Name) && IsNamedEnough(found.Subject, found.Words))
             .ToArray();
         if (named.Length == 0 || HasException(words))
         {
@@ -91,11 +95,23 @@ public static class ProgramNames
     public static (string Name, string File)? KnownIn(string question)
     {
         var words = PlainWords.Of(question);
-        (string Name, string File)[] found = [.. Library.Where(program => PlainWords.Contains(words, program.Name)).DistinctBy(program => program.Name)];
+        (string Name, string File)[] found = [.. Library
+            .Where(program => PlainWords.Contains(words, program.Name) && !IsCutShort(question, Path.GetFileNameWithoutExtension(program.File)))
+            .DistinctBy(program => program.Name)];
         return !HasException(words) && found.Where(program => !found.Any(other => other != program && PlainWords.Contains(other.Name, program.Name))).ToArray() is [var (name, file)]
-            ? (name.Length <= LongestInitials ? name.ToUpperInvariant() : $"{char.ToUpperInvariant(name[0])}{name[1..]}", file)
+            ? (Shown(IsCutShort(question, name) ? Path.GetFileNameWithoutExtension(file) : name), file)
             : null;
     }
+
+    private static string Shown(string name) => name.Length <= LongestInitials ? name.ToUpperInvariant() : $"{char.ToUpperInvariant(name[0])}{name[1..]}";
+
+    // "Notepad++" is not "Notepad".
+    private static bool IsCutShort(string question, string name) =>
+        question.Contains($"{name}++", StringComparison.OrdinalIgnoreCase) || question.Contains($"{name}#", StringComparison.OrdinalIgnoreCase);
+
+    // Windows runs dozens of parts with ordinary names: one word in common is not enough.
+    private static bool IsNamedEnough(AiSubject subject, HashSet<string> asked) =>
+        subject.ProgramId?.IndexOf(PartsOfWindows, StringComparison.OrdinalIgnoreCase) != 1 || TellingWordsOf(subject.Name).All(asked.Contains);
 
     private static HashSet<string> SetOf(string words) => [.. words.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)];
 

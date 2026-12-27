@@ -185,10 +185,11 @@ public sealed partial class AssistantViewModel
             return;
         }
 
+        var warning = WarningOf(subject, await ReadCardAsync(subject));
         answer.MainAction = new AnswerAction(
             Text.Format(isWanted ? "startup.start.named" : "startup.stop.named", ("program", entry.Name)), new AsyncRelayCommand(async () =>
             {
-                if (await startup.ChangeAsync(entry, dialog => ConfirmAsync(answer, dialog), confirmsEverything: true))
+                if (await startup.ChangeAsync(entry, dialog => ConfirmAsync(answer, dialog), confirmsEverything: true, warning))
                 {
                     Finish(answer, Text.Format(isWanted ? "answer.startup.is.on" : "answer.startup.is.off", ("program", entry.Name)));
                 }

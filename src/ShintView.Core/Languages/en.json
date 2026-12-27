@@ -755,6 +755,7 @@
   "answer.refused": "ShintView could not find this item. Nothing was done.",
   "answer.several": "Several programs match",
   "answer.several.detail": "Choose the right one. Nothing is done before you confirm.",
+  "answer.several.cut": "Here are the first {shown} of {count}. If yours is missing, write its full name.",
   "answer.memory.one": "{program} uses {used} of RAM, out of {total}",
   "answer.processor.one": "{program} uses {percent} of the processor",
   "answer.space.one": "{program} takes up {size} on the disk",

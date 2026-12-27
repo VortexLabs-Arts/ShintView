@@ -755,6 +755,7 @@
   "answer.refused": "ShintView n'a pas retrouvé cet élément. Rien n'a été fait.",
   "answer.several": "Plusieurs programmes correspondent",
   "answer.several.detail": "Choisissez le bon. Rien n'est fait avant votre accord.",
+  "answer.several.cut": "Voici les {shown} premiers sur {count}. Si le vôtre manque, écrivez son nom complet.",
   "answer.memory.one": "{program} prend {used} de RAM, sur {total}",
   "answer.processor.one": "{program} utilise {percent} du processeur",
   "answer.space.one": "{program} prend {size} sur le disque",

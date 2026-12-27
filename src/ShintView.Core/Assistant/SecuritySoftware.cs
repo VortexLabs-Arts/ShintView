@@ -8,14 +8,16 @@ public static class SecuritySoftware
     private const string Vpn = "vpn";
 
     private static readonly string[] Kinds =
-        ["antivirus", "anti virus", "antimalware", "anti malware", "pare feu", "parefeu", "firewall", "bitlocker", "internet security", "total security"];
+        ["antivirus", "anti virus", "antimalware", "anti malware", "antispyware", "anti spyware", "pare feu", "parefeu", "firewall", "bitlocker", "internet security", "total security", "totalsecurity", "virusscan"];
 
     private static readonly ILookup<string, KnownProgram> Files = ProgramLibrary.Shared.Programs
         .Where(program => program.Caution == StartupCaution.Security)
         .SelectMany(program => program.Files.Select(file => (File: file, Program: program)))
         .ToLookup(pair => pair.File, pair => pair.Program, StringComparer.OrdinalIgnoreCase);
 
-    private static readonly string[] Brands = [.. ProgramLibrary.Shared.Programs.SelectMany(program => program.Brands).Select(PlainWords.Of).Distinct()];
+    private static readonly string[] OtherBrands = ["tinywall", "simplewall", "spybot", "adaware", "bullguard", "hitmanpro", "trellix"];
+
+    private static readonly string[] Brands = [.. OtherBrands, .. ProgramLibrary.Shared.Programs.SelectMany(program => program.Brands).Select(PlainWords.Of).Distinct()];
 
     public static bool IsNamedIn(string question)
     {

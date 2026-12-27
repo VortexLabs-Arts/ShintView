@@ -33,6 +33,72 @@ public sealed class SubjectTests
         Assert.Null(scene.Shell.Dialog);
     }
 
+    [AvaloniaTheory]
+    [InlineData("which programs font my memory slow")]
+    [InlineData("what process uses the most memory?")]
+    [InlineData("quel processus prend le plus de RAM ?")]
+    [InlineData("my local memory is full")]
+    public void OrdinaryWordsDoNotNameAPartOfWindows(string question)
+    {
+        using var scene = Prepare();
+        Open(
+            scene,
+            Program(@"C:\Windows\System32\fontdrvhost.exe", "Usermode Font Driver Host", 5),
+            Program(@"C:\Windows\System32\lsass.exe", "Local Security Authority Process", 20),
+            Program(@"C:\Windows\System32\svchost.exe", "Processus hôte pour les services Windows", 90),
+            Program(@"C:\Windows\System32\conhost.exe", "Console Window Host", 6));
+        Ask(scene, question, _ => new AssistantReply(AssistantTopic.Memory));
+        Assert.Equal("Google Chrome uses the most RAM: 6.2 GB of 16 GB", Plain(scene.Assistant.Answer!.Headline));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("how much ram does Notepad++ use?", "Notepad++ is not open")]
+    [InlineData("how much ram does Notepad use?", "Notepad uses 24 MB of RAM, out of 16 GB")]
+    public void TwoCloseNamesAreNotMixedUp(string question, string headline)
+    {
+        using var scene = Prepare();
+        Ask(scene, question, _ => new AssistantReply(AssistantTopic.Memory));
+        Assert.Equal(headline, Plain(scene.Assistant.Answer!.Headline));
+    }
+
+    [AvaloniaFact]
+    public void AnotherProgramThanTheOneWrittenIsNotChosenAlone()
+    {
+        using var scene = Prepare();
+        Ask(scene, "close Discord", question => new AssistantReply(AssistantTopic.CloseProgram) { Subject = question.Subjects.First(subject => subject.Name == "Steam") });
+        Assert.Null(scene.Shell.Dialog);
+        Assert.Equal(["Discord", "Steam"], scene.Assistant.Answer!.Rows.Select(row => row.Name));
+    }
+
+    [AvaloniaFact]
+    public void ALongListOfChoicesSaysThatItIsCut()
+    {
+        using var scene = Prepare();
+        Open(scene, [.. Enumerable.Range(1, 12).Select(number => Program($@"C:\Tools\{number}\tool.exe", "Tool", number))]);
+        Ask(scene, "close Tool", question => new AssistantReply(AssistantTopic.CloseProgram) { Subject = question.Subjects.First(subject => subject.Name == "Tool") });
+        Assert.Equal(8, scene.Assistant.Answer!.Rows.Count);
+        Assert.Contains("the first 8 of 12", scene.Assistant.Answer.Detail, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public void AnEarlierQuestionDoesNotDisturbTheCurrentOne()
+    {
+        using var scene = new Scene();
+        scene.Connect();
+        scene.Disk.PendingScan = new TaskCompletionSource<DiskTree>();
+        Ask(scene, "what takes up space?", _ => new AssistantReply(AssistantTopic.Space));
+        scene.Assistant.ScanCommand.Execute(null);
+        Scene.Settle();
+        scene.Assistant.ShowQuestionsCommand.Execute(null);
+        scene.Ai.PendingReply = new TaskCompletionSource();
+        Ask(scene, "why is it slow?", _ => new AssistantReply(AssistantTopic.Slowness));
+        scene.Disk.PendingScan.SetResult(SampleDisk.Build());
+        Scene.Settle();
+        scene.Assistant.StopThinkingCommand.Execute(null);
+        Scene.Settle();
+        Assert.NotEqual(AnswerState.Thinking, scene.Assistant.Answer?.State);
+    }
+
     [AvaloniaFact]
     public void AClosedProgramIsExplainedByItsCard()
     {
@@ -136,8 +202,7 @@ public sealed class SubjectTests
     public void TwoOpenProgramsWithTheSameNameAreBothKept()
     {
         using var scene = Prepare();
-        ProgramUsage[] twins = [Program(@"C:\One\tool.exe", "Tool", 100), Program(@"C:\Two\tool.exe", "Tool", 200)];
-        scene.Shell.Home.Show(scene.State.Snapshot, scene.State.Verdict, [.. scene.State.Programs, .. twins], SamplePc.LastHour(scene.State));
+        Open(scene, Program(@"C:\One\tool.exe", "Tool", 100), Program(@"C:\Two\tool.exe", "Tool", 200));
         Ask(scene, "close Tool", question => new AssistantReply(AssistantTopic.CloseProgram) { Subject = question.Subjects.First(subject => subject.Name == "Tool") });
         Assert.Null(scene.Shell.Dialog);
         Assert.Equal(2, scene.Assistant.Answer!.Rows.Count);
@@ -175,6 +240,9 @@ public sealed class SubjectTests
         scene.Connect();
         return scene;
     }
+
+    private static void Open(Scene scene, params ProgramUsage[] programs) =>
+        scene.Shell.Home.Show(scene.State.Snapshot, scene.State.Verdict, [.. scene.State.Programs, .. programs], SamplePc.LastHour(scene.State));
 
     private static void Explain(Scene scene, string name) => Ask(scene, "what is it?", question =>
         new AssistantReply(AssistantTopic.Explain) { Subject = question.Subjects.Single(subject => subject.Name == name) });

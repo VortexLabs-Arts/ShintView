@@ -57,7 +57,7 @@ public static partial class SentenceGuard
         }
 
         var sentence = PlainName.Of(text, int.MaxValue);
-        var known = NumbersIn($"{facts}").Concat(NumbersIn(Fraction().Replace(question, " "))).Append(facts.Rows.Count).ToHashSet();
+        var known = NumbersIn($"{facts}").Append(facts.Rows.Count).ToHashSet();
         var isSafe = sentence.Length <= LongestSentence
             && !Outside().IsMatch(sentence)
             && !Claim().IsMatch(sentence)
@@ -77,6 +77,13 @@ public static partial class SentenceGuard
             Words.TryGetValue(number, out var word) ? word : Read(number),
             UnitOf(match.Groups["unit"].Value),
             BeforeTotal().IsMatch(text[..match.Index])));
+
+    // "7 programs" is the pair (program, 7).
+    internal static IEnumerable<(string Thing, decimal Number)> CountsIn(string text) =>
+        from Match match in Count().Matches(text)
+        let number = match.Groups["number"].Value
+        where char.IsAsciiDigit(number[0]) || Words.ContainsKey(number)
+        select (PlainWords.Of(match.Groups["thing"].Value).TrimEnd('s'), Words.TryGetValue(number, out var word) ? word : Read(number));
 
     private static bool IsOddNumber(char letter) =>
         char.GetUnicodeCategory(letter) is UnicodeCategory.OtherNumber or UnicodeCategory.LetterNumber || (char.IsDigit(letter) && !char.IsAsciiDigit(letter));
@@ -114,6 +121,9 @@ public static partial class SentenceGuard
     [GeneratedRegex(@"\d{1,3}(?:[\s\u00A0\u202F]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?")]
     private static partial Regex Number();
 
+    [GeneratedRegex(@"(?<number>\d{1,3}(?:[\s\u00A0\u202F]\d{3})+|\d+(?:[.,]\d+)?|(?<!\p{L})\p{L}+)[\s\u00A0\u202F]+(?=(?<thing>\p{L}{3,}))")]
+    private static partial Regex Count();
+
     [GeneratedRegex(
         """
         (?<number>\d{1,3}(?:[\s\u00A0\u202F]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?|(?<!\p{L})\p{L}+)[\s\u00A0\u202F]*
@@ -130,9 +140,6 @@ public static partial class SentenceGuard
 
     [GeneratedRegex(@"\b(?:sur|of)\s+(?:(?:un|a)\s+total\s+(?:de|of)\s+|les\s+|the\s+|vos\s+|your\s+)?$", RegexOptions.IgnoreCase)]
     private static partial Regex BeforeTotal();
-
-    [GeneratedRegex(@"\d+[.,]\d+|\b(?:moiti[ée]|tiers|quarts?|doubles?|triples?|half|thirds?|quarters?|twice)\b", RegexOptions.IgnoreCase)]
-    private static partial Regex Fraction();
 
     [GeneratedRegex(@"[\s\u00A0\u202F]")]
     private static partial Regex Group();

@@ -189,6 +189,27 @@ public sealed class GuardTests
     [InlineData("Votre PC a surtout Spotify ouvert.", false)]
     [InlineData("Chrome utilise le plus le processeur.", false)]
     [InlineData("Vous avez 16 Go.", false)]
+    [InlineData("Discord uses more RAM than Chrome.", false)]
+    [InlineData("Discord consomme davantage que Chrome.", false)]
+    [InlineData("Discord prend 392 Mo, plus que Chrome.", false)]
+    [InlineData("Chrome prend 6,2 Go, moins que Discord (392 Mo).", false)]
+    [InlineData("C'est Discord.", false)]
+    [InlineData("C'est Google Chrome.", true)]
+    [InlineData("Discord utilise presque toute la RAM.", false)]
+    [InlineData("Chrome utilise presque toute la RAM.", false)]
+    [InlineData("Steam et Chrome prennent chacun 6,2 Go.", false)]
+    [InlineData("Chrome et Discord prennent autant de mémoire.", false)]
+    [InlineData("Il reste 6,7 Go de RAM libre.", false)]
+    [InlineData("There is 6.7 GB of RAM left.", false)]
+    [InlineData("Chrome prend 8 fois plus de RAM que Discord.", false)]
+    [InlineData("Chrome prend 3 fois plus de RAM que Discord.", false)]
+    [InlineData("Votre PC est ralenti.", false)]
+    [InlineData("Chrome prend plus de RAM que Discord.", true)]
+    [InlineData("Chrome et Discord sont ouverts.", true)]
+    [InlineData("Discord prend 392 Mo et Steam 120 Mo.", true)]
+    [InlineData("Google Chrome, Discord et Steam utilisent 6,7 Go de RAM.", true)]
+    [InlineData("Google Chrome, Discord and Steam use 6.7 GB of RAM together.", true)]
+    [InlineData("Chrome et Steam utilisent 6,7 Go de RAM.", false)]
     public void ASentenceSaysOnlyWhatTheResultsSay(string sentence, bool isKept)
     {
         var facts = new AiFacts(
@@ -211,6 +232,10 @@ public sealed class GuardTests
     [InlineData("Your PC is slow because of Discord.", false)]
     [InlineData("Votre PC est lent à cause de Chrome et de Discord.", false)]
     [InlineData("Le processeur est surchargé.", false)]
+    [InlineData("Le problème vient de Discord.", false)]
+    [InlineData("Le problème vient de Chrome.", true)]
+    [InlineData("Discord freine votre PC.", false)]
+    [InlineData("Votre PC n'est pas lent.", false)]
     public void ACauseMustBeTheOneOfTheDiagnosis(string sentence, bool isKept)
     {
         var facts = new AiFacts(
@@ -222,6 +247,41 @@ public sealed class GuardTests
     }
 
     [Theory]
+    [InlineData("Votre PC est ralenti.", false)]
+    [InlineData("C'est Discord.", false)]
+    [InlineData("Steam ralentit votre PC.", false)]
+    [InlineData("Votre PC n'est pas ralenti.", true)]
+    [InlineData("Tout va bien sur votre PC.", true)]
+    public void ACalmPcHasNoCulprit(string sentence, bool isKept)
+    {
+        var facts = new AiFacts("Votre PC va bien", "Rien ne le ralentit.", ["Google Chrome, 1,4 Go", "Discord, 392 Mo", "Steam, 120 Mo"])
+        {
+            Names = ["Google Chrome", "Discord", "Steam"], Leader = "Google Chrome",
+        };
+        Assert.Equal(isKept, !SentenceGuard.Check(sentence, "pourquoi ça rame ?", facts).WasRemoved);
+    }
+
+    [Theory]
+    [InlineData("Blender est ouvert.", false)]
+    [InlineData("Blender utilise la mémoire.", false)]
+    [InlineData("Blender n'est pas ouvert.", true)]
+    [InlineData("Non, Blender est fermé.", true)]
+    public void AClosedProgramIsNotSaidOpen(string sentence, bool isKept) =>
+        Assert.Equal(isKept, !SentenceGuard.Check(sentence, "blender est ouvert ?", new AiFacts("Blender 4.5 n'est pas ouvert", null, [])).WasRemoved);
+
+    [Theory]
+    [InlineData("3 programmes se lancent avec Windows.", false)]
+    [InlineData("7 programmes se lancent avec Windows.", true)]
+    [InlineData("Discord ne se lance pas avec Windows.", false)]
+    public void ACountComesFromTheResults(string sentence, bool isKept)
+    {
+        var facts = new AiFacts("7 programmes se lancent avec Windows", null, ["Discord", "Steam", "Spotify"]) { Names = ["Discord", "Steam", "Spotify"] };
+        Assert.Equal(isKept, !SentenceGuard.Check(sentence, "est-ce que 3 programmes se lancent ?", facts).WasRemoved);
+    }
+
+    [Theory]
+    [InlineData("Votre disque est surtout rempli par les jeux (143 Go).", true)]
+    [InlineData("Les vidéos remplissent votre disque.", false)]
     [InlineData("Vos jeux prennent le plus de place : 143 Go.", true)]
     [InlineData("Les jeux occupent 143 Go et les vidéos 80 Go.", true)]
     [InlineData("Vos vidéos prennent le plus de place.", false)]

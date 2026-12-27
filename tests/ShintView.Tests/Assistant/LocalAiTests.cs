@@ -348,6 +348,7 @@ public sealed class LocalAiTests : IAsyncDisposable
             """{"status":"downloading","digest":"big","total":980,"completed":0}""",
             """{"status":"downloading","digest":"big","total":980,"completed":480}""",
             """{"status":"downloading","digest":"big","total":980,"completed":300}""",
+            """{"status":"downloading","digest":"big","total":980,"completed":975}""",
             """{"status":"downloading","digest":"big","total":980,"completed":980}""",
             """{"status":"verifying sha256 digest"}""",
             """{"status":"success"}""");
@@ -355,7 +356,7 @@ public sealed class LocalAiTests : IAsyncDisposable
         using var ai = new LocalAi(_places, suggestion, _server.Address, Nobody);
         var reached = new Reached();
         Assert.Equal(AiInstall.Done, await ai.InstallAsync(AiSoftware.Ollama, reached, Cancellation));
-        Assert.Equal([2, 50, 99, 100], reached.All);
+        Assert.Equal([2, 50, 99.2, 99.4, 100], reached.All.Select(percent => Math.Round(percent, 3)));
     }
 
     [Fact]

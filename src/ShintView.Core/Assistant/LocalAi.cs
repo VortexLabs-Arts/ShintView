@@ -210,11 +210,12 @@ public sealed class LocalAi : ILocalAi, IDisposable
     private sealed class Rising(IProgress<double> progress) : IProgress<double>
     {
         private const double AlmostDone = 99;
+        private const double LastSteps = 0.4;
         private double _highest;
 
         public void Report(double value)
         {
-            if (Math.Min(value, AlmostDone) is var reached && reached > _highest)
+            if (Math.Min(value, AlmostDone + ((value - AlmostDone) * LastSteps)) is var reached && reached > _highest)
             {
                 _highest = reached;
                 progress.Report(reached);

@@ -96,7 +96,7 @@ public sealed partial class AssistantViewModel
     private AiSubject[] Suitable(IEnumerable<AiSubject> subjects, AssistantTopic topic) =>
         [.. subjects.Where(subject => CanBe(subject, topic)).DistinctBy(subject => ThingOf(subject, topic))];
 
-    // Names given in the question count only when they include the one chosen by the AI.
+    // When the AI chooses another program than the one written, the user decides.
     private AiSubject[] CandidatesFor(AnswerViewModel answer, AssistantReply reply)
     {
         if (answer.IsChosen || answer.Typed is not { } question || reply is not { NeedsSubject: true, Subject: { } subject })
@@ -105,9 +105,10 @@ public sealed partial class AssistantViewModel
         }
 
         var named = Suitable(ProgramNames.NamedIn(question, answer.Subjects), reply.Topic);
-        return named.Length > 1 && named.Any(other => ProgramNames.IsSameName(other, subject))
-            ? named
-            : Suitable(answer.Subjects.Where(other => ProgramNames.IsSameName(other, subject)), reply.Topic);
+        var chosen = Suitable(answer.Subjects.Where(other => ProgramNames.IsSameName(other, subject)), reply.Topic);
+        return named.Any(other => ProgramNames.IsSameName(other, subject)) ? named
+            : named is [var only] ? [only, .. chosen]
+            : chosen;
     }
 
     // The AI chose before the installed programs were known: the words of the question say more than its number.
@@ -125,7 +126,7 @@ public sealed partial class AssistantViewModel
         };
     }
 
-    private async Task FillChoicesAsync(AnswerViewModel answer, IReadOnlyList<AiSubject> candidates)
+    private async Task FillChoicesAsync(AnswerViewModel answer, AiSubject[] candidates)
     {
         var rows = new List<AnswerRow>();
         foreach (var candidate in candidates.Take(ShownChoices))
@@ -144,7 +145,9 @@ public sealed partial class AssistantViewModel
 
         answer.AsksToChoose = true;
         answer.Headline = Text["answer.several"];
-        answer.Detail = Text["answer.several.detail"];
+        answer.Detail = candidates.Length > ShownChoices
+            ? Text.Format("answer.several.cut", ("shown", Format.Count(ShownChoices)), ("count", Format.Count(candidates.Length)))
+            : Text["answer.several.detail"];
         answer.Rows = rows;
     }
 
@@ -169,6 +172,21 @@ public sealed partial class AssistantViewModel
         { ApplicationId: not null } => await _services.Cards.FindAsync(subject.Folder, subject.Publisher),
         _ => new ProgramCard(subject.Publisher, null),
     };
+
+    // A small program can live in the folder of an antivirus, and lead to its removal.
+    private async Task<bool> IsSecurityAsync(AiSubject subject)
+    {
+        if (SecuritySoftware.Includes(subject, await ReadCardAsync(subject)))
+        {
+            return true;
+        }
+
+        var applications = subject.ApplicationId is null ? [] : (await _disk.LookAsync(DiskFilter.Applications)).Items;
+        return applications.FirstOrDefault(other => other.ApplicationId == subject.ApplicationId) is { } application
+            && SecuritySoftware.Includes(
+                new AiSubject(application.Name) { Publisher = application.Publisher },
+                await _services.Cards.FindAsync(application.Location, application.Publisher));
+    }
 
     private static string? WarningOf(AiSubject subject, ProgramCard card) =>
         SecuritySoftware.IsVpn(subject, card) ? Text["startup.caution.vpn"] : null;

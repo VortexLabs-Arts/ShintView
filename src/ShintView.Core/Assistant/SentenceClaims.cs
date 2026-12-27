@@ -16,7 +16,12 @@ internal sealed partial class SentenceClaims(string sentence, AiFacts facts)
     private readonly Mention[] _mentions = [.. MentionsIn(sentence, facts.Names)];
 
     public bool AreTrue(IReadOnlyList<AiSubject> others) =>
-        AreMeasuresTrue() && IsRankTrue() && IsCauseTrue() && !NamesSomethingElse(others) && !SpeaksOfAnotherMeasure();
+        AreMeasuresTrue() && AreCountsTrue() && AreNamesSupported() && IsRankTrue() && IsCauseTrue() && IsAsNegativeAsTheResults() && !Unverifiable().IsMatch(sentence)
+        && (!Remaining().IsMatch(sentence) || Remaining().IsMatch($"{facts}")) && !NamesSomethingElse(others) && !SpeaksOfAnotherMeasure();
+
+    private string[] Cited => [.. _mentions.SelectMany(mention => mention.Names).Distinct()];
+
+    private bool IsInOrder(string[] cited) => cited.SequenceEqual(facts.Names.Where(cited.Contains));
 
     private bool AreMeasuresTrue()
     {
@@ -25,7 +30,32 @@ internal sealed partial class SentenceClaims(string sentence, AiFacts facts)
             .SelectMany(line => GiveMeasures(line, [.. MentionsIn(line, facts.Names)], null))
             .ToHashSet();
         var implied = facts.Names is [var only] ? only : Rank().IsMatch(sentence) ? facts.Leader : null;
-        return GiveMeasures(sentence, _mentions, implied).All(claim => results.Contains(claim) || (_mentions.Length == 0 && results.Contains((null, claim.Value))));
+        return GiveMeasures(sentence, _mentions, implied).All(claim => results.Contains(claim)
+            || ((_mentions.Length == 0 || NamesEveryResult()) && results.Contains((null, claim.Value))));
+    }
+
+    private bool AreCountsTrue()
+    {
+        var counted = SentenceGuard.CountsIn($"{facts}").ToLookup(count => count.Thing, count => count.Number);
+        return SentenceGuard.CountsIn(sentence).All(count => !counted.Contains(count.Thing) || counted[count.Thing].Contains(count.Number));
+    }
+
+    private bool NamesEveryResult() => facts.Names.Count > 1 && Cited.Length == facts.Names.Count;
+
+    // Naming a program is already a claim: it needs its own value, or to follow the first of the results.
+    private bool AreNamesSupported()
+    {
+        var cited = Cited;
+        var measured = GiveMeasures(sentence, _mentions, null).Select(claim => claim.Name).ToHashSet();
+        return cited.Length == 0 || facts.Names.Count == 1 || facts.Leader is not { } leader
+            || (!Comparison().IsMatch(sentence) && cited.All(measured.Contains))
+            || (cited[0] == leader && IsInOrder(cited) && (!Comparison().IsMatch(sentence) || (cited.Length > 1 && !Lowest().IsMatch(sentence))));
+    }
+
+    private bool IsAsNegativeAsTheResults()
+    {
+        var isNegative = Negation().IsMatch(sentence);
+        return Negation().IsMatch(facts.Headline) ? isNegative || Closed().IsMatch(sentence) : !isNegative || _mentions.Length == 0;
     }
 
     private bool IsRankTrue()
@@ -41,17 +71,18 @@ internal sealed partial class SentenceClaims(string sentence, AiFacts facts)
             return false;
         }
 
-        var cited = _mentions.SelectMany(mention => mention.Names).Distinct().ToArray();
-        return cited.Length == 0 || (cited[0] == leader && !Contrast().IsMatch(sentence) && cited.SequenceEqual(facts.Names.Where(cited.Contains)));
+        var cited = Cited;
+        return cited.Length == 0 || (cited[0] == leader && !Contrast().IsMatch(sentence) && IsInOrder(cited));
     }
 
     private bool IsCauseTrue()
     {
         var isCause = Cause().IsMatch(sentence);
+        var isDenied = Contrast().IsMatch(sentence);
         return (!isCause && !Slow().IsMatch(sentence))
             || (_mentions.Length > 0
-                ? !Contrast().IsMatch(sentence) && _mentions.All(mention => mention.Names is [var name] && name == facts.Culprit)
-                : !isCause || facts.ExplainsCause);
+                ? !isDenied && _mentions.All(mention => mention.Names is [var name] && name == facts.Culprit)
+                : facts.ExplainsCause ? !isDenied : isDenied && !isCause);
     }
 
     private bool NamesSomethingElse(IReadOnlyList<AiSubject> others) =>
@@ -127,7 +158,8 @@ internal sealed partial class SentenceClaims(string sentence, AiFacts facts)
     [GeneratedRegex(
         """
         \b(?:l[ea]s?\ plus|(?:le|la|les|du|des|vos|votre|son|ses)\ (?:\p{L}+\ )?plus|premi[eè]re?s?|en\ t[êe]te|num[ée]ro\ (?:un|1)|principa\p{L}+|surtout|suivie?s?|devant|domin\p{L}+|majorit\p{L}+
-          |l[ea]s?\ moins|most(?:ly)?|biggest|largest|heaviest|greediest|highest|hungriest|top|first|number\ one|main(?:ly)?|followed|ahead|least|smallest|\p{L}+iest)\b
+          |l[ea]s?\ moins|most(?:ly)?|biggest|largest|heaviest|greediest|highest|hungriest|top|first|number\ one|main(?:ly)?|followed|ahead|least|smallest|\p{L}+iest
+          |rempli\p{L}*|fill(?:s|ed|ing)?|c['’]est|it['’]s)\b
         """,
         RegexOptions.IgnoreCase | RegexOptions.IgnorePatternWhitespace)]
     private static partial Regex Rank();
@@ -141,11 +173,28 @@ internal sealed partial class SentenceClaims(string sentence, AiFacts facts)
     [GeneratedRegex(@"\b(?:pas|jamais|aucune?|mais|contrairement|plut[ôo]t|ni|not|never|no|but|unlike|rather|neither|nor|without)\b|n['’]t\b", RegexOptions.IgnoreCase)]
     private static partial Regex Contrast();
 
-    [GeneratedRegex(@"\b(?:causes?|causent|caus[ée]e?s?|responsables?|coupables?|fautes?|parce|because|due to|responsible|culprits?|fault|blame|reason|raison)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(?:causes?|causent|caus[ée]e?s?|responsables?|coupables?|fautes?|parce|because|vien(?:t|nent) de|comes? from|due to|responsible|culprits?|fault|blame|reason|raison)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Cause();
 
-    [GeneratedRegex(@"\b(?:ralenti\p{L}*|rame\p{L}*|lente?s?|bloqu\p{L}+|satur\p{L}+|rempli\p{L}*|surcharg\p{L}+|slow\p{L}*|lag\p{L}*|block\p{L}*|overload\p{L}*|fill(?:s|ing)?)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(?:ralenti\p{L}*|rame\p{L}*|lente?s?|bloqu\p{L}+|satur\p{L}+|frein\p{L}+|surcharg\p{L}+|slow\p{L}*|lag\p{L}*|block\p{L}*|overload\p{L}*)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Slow();
+
+    [GeneratedRegex(@"\b(?:plus|moins|more|less|\p{L}+er)\b[^.;]*\b(?:que|qu|than)\b|\bdavantage\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Comparison();
+
+    [GeneratedRegex(
+        @"(?<!\bune )\bfois\b|\btimes\b|\b(?:chacune?s?|each|both|autant|pareil\p{L}*|as much|same|toute la|tout le|l['’]ensemble|all (?:of )?(?:the|your)|entire|whole|almost all|nearly all)\b",
+        RegexOptions.IgnoreCase)]
+    private static partial Regex Unverifiable();
+
+    [GeneratedRegex(@"\b(?:rest(?:e|ent|ants?|antes?)|libres?|disponibles?|left|free|available|remain\p{L}*)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Remaining();
+
+    [GeneratedRegex(@"\b(?:pas|jamais|aucune?|ni|not|never|no|neither|nor|cannot)\b|n['’]t\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Negation();
+
+    [GeneratedRegex(@"\b(?:ferm[ée]e?s?|closed)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Closed();
 
     private sealed record Mention(int Place, string[] Names, string[] Words)
     {
