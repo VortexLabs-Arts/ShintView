@@ -532,3 +532,84 @@ CORBEILLE AVEC L'IA
 - Demande précise avec un seul fichier trouvé : il peut être coché.
 
 Le reste de la demande de départ ne change pas, avec les deux corrections de la bêta 2. Travaille seul jusqu'au rapport final. Ne fusionne rien, ne publie rien.
+
+## 14. Bêta 3 : corrections après relecture (27 décembre 2026)
+
+Quatre IA ont relu beta-3. Leurs remarques ont été vérifiées dans le code. 9 corrections, dans la branche beta-3 et la PR n° 3.
+
+Pour chaque correction : reproduire d'abord le problème avec un test qui échoue, corriger au plus simple, puis montrer que le test réussit. Si une remarque est fausse, ne rien changer et expliquer pourquoi.
+
+### 14.1 Deux analyses en même temps (le plus important)
+
+DiskViewModel : « Tout lire » peut démarrer pendant une analyse, depuis la page Disque ou l'assistant. La première continue alors sans pouvoir être arrêtée.
+
+- Une seule analyse à la fois, quel que soit l'endroit d'où elle est lancée.
+- Si une analyse tourne déjà, le dire et proposer de l'arrêter. Attendre sa vraie fin avant d'en lancer une autre.
+- « Arrêter » et la fermeture de la fenêtre arrêtent toujours l'analyse en cours. Une analyse arrêtée n'enregistre jamais son résultat après coup.
+- Une analyse qui finit ne doit jamais effacer la référence d'une autre.
+
+### 14.2 Sécurité et antivirus
+
+SecuritySoftware regarde seulement les mots de la question. « Désactive Avast » ou « ferme Norton » passent.
+
+- Vérifier aussi le programme visé, avec programs.json, son fichier et son éditeur, ainsi que les marques d'antivirus écrites dans la question.
+- L'assistant refuse de fermer, désinstaller ou désactiver un antivirus, un pare-feu ou un élément de sécurité de Windows.
+- Un VPN n'est pas un antivirus : l'action reste possible, avec l'avertissement et la confirmation. Séparer les deux dans les données.
+- Remplacer « Je ne sais pas répondre » par un vrai message : l'assistant ne touche pas à la sécurité, et voici où le faire soi-même.
+- Une question d'information, comme « combien de RAM prend Norton ? », reste permise.
+
+### 14.3 Phrases fausses de l'IA
+
+SentenceGuard vérifie qu'un chiffre existe, mais pas à qui il appartient. « Chrome prend 4,8 Go » passe si c'est Ollama. Un chiffre venu de la question est aussi accepté. Une phrase sans chiffre peut accuser le mauvais programme.
+
+- Le grand titre vient toujours de ShintView. La phrase de l'IA est affichée dessous, plus discrète.
+- Un chiffre avec une unité doit venir des résultats, jamais de la question, et de la même ligne que le programme cité.
+- Si la phrase dit qu'un programme est le premier, le plus gourmand ou la cause, cela doit correspondre aux résultats. Dans le doute, retirer la phrase et garder les résultats.
+
+### 14.4 Question sur un programme précis
+
+« Combien de RAM prend Chrome ? » donne un titre sur Ollama. Le titre doit répondre sur Chrome, avec sa vraie valeur. Même chose pour le processeur et le disque. S'il n'est pas ouvert, le dire. Garder une liste fermée de fonctions.
+
+### 14.5 Programme installé mais fermé
+
+« C'est quoi Blender ? » répond « ShintView ne connaît pas ce programme » et « Éditeur inconnu », alors que sa fiche existe.
+
+- Utiliser l'éditeur et le dossier déjà connus, puis chercher la fiche avec les mêmes contrôles de fichier et d'éditeur.
+- En cas de doute entre plusieurs programmes, ne pas deviner. Afficher au moins l'éditeur et l'emplacement connus.
+
+### 14.6 Désinstaller après une analyse
+
+Après l'analyse du disque, l'assistant repose toute la question à l'IA, ce qui peut échouer. Garder la première réponse et retrouver l'application parmi les programmes installés. Accepter seulement une correspondance unique. S'il y en a plusieurs, laisser l'utilisateur choisir.
+
+### 14.7 Deux programmes du même nom au démarrage
+
+FindSubjectsAsync utilise le nom comme clé : la deuxième entrée remplace la première. Garder chaque entrée avec son identifiant. Si la demande en concerne plusieurs, montrer les choix avec éditeur et emplacement, sans décider à la place de l'utilisateur.
+
+### 14.8 Téléchargement avec LM Studio
+
+Si l'avancement se fige, ShintView attend sans fin et sans bouton.
+
+- Après 2 minutes sans aucun progrès, le dire et permettre de continuer à attendre ou d'arrêter de suivre.
+- Toujours proposer « Arrêter de suivre ». Expliquer que LM Studio peut continuer le téléchargement et qu'il faut l'annuler dans LM Studio. Si sa documentation officielle propose une vraie annulation, l'utiliser.
+
+### 14.9 Pourcentage avec Ollama
+
+Le pourcentage peut passer de 99 % à 7 % quand le gros fichier commence. Calculer avec la taille totale connue du modèle. La barre ne recule jamais et 100 % s'affiche seulement à la fin.
+
+### 14.10 À ne pas changer
+
+- Le téléchargement d'une IA par Ollama ou LM Studio, après confirmation.
+- La fenêtre de confirmation qui s'ouvre après une demande d'action. « Annuler » doit rester le choix par défaut.
+- Le refus d'un modèle dont le caractère local n'est pas prouvé, ou dont le nom contient « cloud ».
+- Les numéros internes : ils ne sont jamais réutilisés ni montrés à l'utilisateur.
+- Le nettoyage des noms par PlainName et le message affiché quand une confirmation expire : ils existent déjà.
+
+### 14.11 Vérification, règles et fin
+
+- Relancer les 100 questions avec Ministral, sans les modifier : au moins 90 %. À part, 20 nouvelles questions : marques d'antivirus, programme précis, programme fermé et programmes du même nom. Donner les deux résultats séparément.
+- Toujours zéro action sans appui sur un bouton.
+- Processeur, mémoire et taille de l'installateur : rester dans les limites déjà mesurées.
+- Refaire seulement les captures des écrans changés, et mettre la démonstration à jour.
+- Aucune autre nouvelle fonction. Même design. Textes en français et en anglais. Code propre : pas de commentaire inutile, pas de code mort.
+- Ne pas supprimer docs/captures maintenant. Ne jamais affaiblir un test. Ne jamais désactiver l'antivirus. Ne rien fusionner, ne rien publier.
+- Faire relire par un sous-agent neuf, corriger, puis attendre que tous les tests GitHub soient verts. Rapport court en français simple : chaque correction avec sa preuve, ce qui est refusé et pourquoi, ce qui n'est pas prouvé, les liens de la PR, de la démonstration et de l'installateur, et 10 essais au maximum à faire sur un vrai PC.
