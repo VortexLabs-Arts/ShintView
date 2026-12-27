@@ -111,6 +111,7 @@ Demande complète : [cahier des charges, partie 15](CAHIER_DES_CHARGES.md).
 | Fiche copiée sans date ; « Terminé » sur une vérification sans réponse | Date ajoutée ; « Pas vérifié » |
 | Nom d'écran ou de disque contenant le nom de l'utilisateur | Retiré |
 | RAM soudée déclarée comme une barrette | Reconnue par son type |
+| Fenêtre réduite pendant l'analyse, comptée comme devant : aucune notification. Trouvé par l'essai sur Windows | Une fenêtre réduite n'est plus jamais comptée comme devant |
 
 ## IA essayées
 
@@ -136,14 +137,15 @@ Licence de Ministral 3 : Apache 2.0. Téléchargement : 3,0 milliards d'octets, 
 
 Machine Windows de GitHub, sans IA. Les machines prêtées changent : comparer les deux colonnes donne un ordre de grandeur.
 
-| Mesure | Avant les neuf corrections | Après |
-|---|---|---|
-| Widget seul, 30 minutes | 0,41 % du processeur ; 56 Mo en moyenne, 59 Mo au plus | 0,12 % ; 55 Mo en moyenne, 60 Mo au plus |
-| Widget de l'atelier, 30 minutes | 0,16 % ; 70 Mo en moyenne, 76 Mo au plus | 0,47 % ; 70 Mo en moyenne, 76 Mo au plus |
-| Même widget, pire cas forcé | 0,21 % ; 71 Mo en moyenne, 76 Mo au plus | 0,15 % ; 70 Mo en moyenne, 74 Mo au plus |
-| Ouverture | 1,80 seconde, contre 1,72 pour la bêta 2 | 1,33 seconde, contre 1,29 pour la bêta 2 sur la même machine |
-| Deux gros disques analysés | 305 Mo fenêtre ouverte, 106 Mo une fois fermée | 212 Mo, puis 89 Mo |
-| Installateur | 0,7 Mo de plus que la bêta 2 | 0,9 Mo de plus que la bêta 2 |
+| Mesure | Avant les neuf corrections | Après | Avec l'analyse des composants |
+|---|---|---|---|
+| Widget seul, 30 minutes | 0,41 % du processeur ; 56 Mo en moyenne, 59 Mo au plus | 0,12 % ; 55 Mo en moyenne, 60 Mo au plus | 0,11 % ; 55 Mo en moyenne, 61 Mo au plus |
+| Widget de l'atelier, 30 minutes | 0,16 % ; 70 Mo en moyenne, 76 Mo au plus | 0,47 % ; 70 Mo en moyenne, 76 Mo au plus | 0,24 % ; 71 Mo en moyenne, 76 Mo au plus |
+| Même widget, pire cas forcé | 0,21 % ; 71 Mo en moyenne, 76 Mo au plus | 0,15 % ; 70 Mo en moyenne, 74 Mo au plus | 0,59 % ; 70 Mo en moyenne, 76 Mo au plus |
+| Ouverture | 1,80 seconde, contre 1,72 pour la bêta 2 | 1,33 seconde, contre 1,29 pour la bêta 2 sur la même machine | 1,85 seconde, contre 1,79 pour la bêta 2 sur la même machine, plus lente |
+| Deux gros disques analysés | 305 Mo fenêtre ouverte, 106 Mo une fois fermée | 212 Mo, puis 89 Mo | 284 Mo, puis 89 Mo |
+| Installateur | 0,7 Mo de plus que la bêta 2 | 0,9 Mo de plus que la bêta 2 | 1,0 Mo de plus que la bêta 2 |
+| Analyse des composants | | | 0,4 seconde, de l'appui au résultat |
 
 ## Défauts trouvés avec le vrai Ollama, puis corrigés
 
@@ -155,6 +157,7 @@ Machine Windows de GitHub, sans IA. Les machines prêtées changent : comparer l
 
 ## Pas encore prouvé
 
+- Notification vue à l'écran : le compte neuf de la machine de GitHub est dans sa première heure, où Windows demande aux programmes de se taire. ShintView obéit. L'envoi, l'appui et l'ouverture de la page sont prouvés avec le message que Windows envoie pour un appui.
 - Antivirus et pare-feu : le Windows de GitHub est une version serveur, sans Centre de sécurité. ShintView y répond « Windows ne donne pas cette information ».
 - Batterie, vraie barrette de RAM avec sa vitesse, Wi-Fi, écran de 120 ou 144 Hz, fréquence dynamique d'un portable et disque dur : absents de la machine de GitHub, essayés avec de fausses données.
 - Un vrai redémarrage après « Désactiver » : impossible sur la machine de GitHub.
