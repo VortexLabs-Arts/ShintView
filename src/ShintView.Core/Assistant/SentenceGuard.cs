@@ -56,8 +56,8 @@ public static partial class SentenceGuard
             return AiSentence.None;
         }
 
-        var sentence = PlainName.Of(text, int.MaxValue);
         var known = NumbersIn($"{facts}").Append(facts.Rows.Count).ToHashSet();
+        var sentence = InternalNumber().Replace(PlainName.Of(text, int.MaxValue), found => known.Contains(Read(found.Groups["number"].Value)) ? found.Value : "");
         var isSafe = sentence.Length <= LongestSentence
             && !Outside().IsMatch(sentence)
             && !Claim().IsMatch(sentence)
@@ -143,6 +143,9 @@ public static partial class SentenceGuard
 
     [GeneratedRegex(@"[\s\u00A0\u202F]")]
     private static partial Regex Group();
+
+    [GeneratedRegex(@"\s*\((?:n[°o]\s*)?(?<number>\d{3,})\)")]
+    private static partial Regex InternalNumber();
 
     [GeneratedRegex(@"\p{L}+")]
     private static partial Regex Word();

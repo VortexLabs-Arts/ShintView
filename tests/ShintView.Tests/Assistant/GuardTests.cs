@@ -247,6 +247,22 @@ public sealed class GuardTests
     }
 
     [Theory]
+    [InlineData("Google Chrome (142) utilise le plus de RAM.", "Google Chrome utilise le plus de RAM.")]
+    [InlineData("**Google Chrome** (n° 142) utilise le plus de RAM.", "Google Chrome utilise le plus de RAM.")]
+    [InlineData("Google Chrome utilise 6,2 Go (sur 16 Go).", "Google Chrome utilise 6,2 Go (sur 16 Go).")]
+    [InlineData("Google Chrome 142 utilise le plus de RAM.", null)]
+    [InlineData("Discord (127) utilise le plus de RAM.", null)]
+    [InlineData("Google Chrome utilise presque toute ta RAM.", null)]
+    public void AnInternalNumberIsNeverShown(string sentence, string? shown)
+    {
+        var facts = new AiFacts("Google Chrome prend le plus de RAM : 6,2 Go sur 16 Go", null, ["Google Chrome, 6,2 Go", "Discord, 392 Mo"])
+        {
+            Names = ["Google Chrome", "Discord"], Leader = "Google Chrome",
+        };
+        Assert.Equal(shown, SentenceGuard.Check(sentence, "", facts).Text);
+    }
+
+    [Theory]
     [InlineData("Votre PC est ralenti.", false)]
     [InlineData("C'est Discord.", false)]
     [InlineData("Steam ralentit votre PC.", false)]
