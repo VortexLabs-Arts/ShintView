@@ -131,6 +131,8 @@ public sealed partial class RunningApp : IDisposable
         Capture("6 notifications permises");
         Keyboard.Type(VirtualKeyShort.ESCAPE);
         Thread.Sleep(500);
+        Window.SetForeground();
+        Thread.Sleep(500);
     }
 
     public AutomationElement? OnDesktop(string text) => _automation.GetDesktop().FindFirstDescendant(condition => condition.ByName(text));
