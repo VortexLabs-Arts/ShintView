@@ -115,7 +115,7 @@ public sealed class SampleAi : ILocalAi
     {
         Facts = facts;
         await WaitAsync(PendingSentence, cancellation);
-        return Sentence ?? (reply.Topic != AssistantTopic.Memory ? AiSentence.None : new AiSentence(
+        return Sentence ?? (reply.Topic != AssistantTopic.Memory || facts.Rows.Count < 2 ? AiSentence.None : new AiSentence(
             Texts.Current.Language == Localizer.French ? "Voici les programmes qui prennent le plus de mémoire." : "Here are the programs that use the most memory.",
             WasRemoved: false));
     }
@@ -173,7 +173,7 @@ public sealed class SampleAi : ILocalAi
             : words.FirstOrDefault(word => question.Contains(word.Word, StringComparison.OrdinalIgnoreCase)) is { Word: not null } found
                 ? found.Topic
                 : AssistantTopic.OffTopic;
-        return new AssistantReply(topic)
+        return new AssistantReply(SecuritySoftware.IsNamedIn(question) && topic is (AssistantTopic.OffTopic or AssistantTopic.CloseProgram) ? AssistantTopic.Security : topic)
         {
             Subject = asked.Subjects.FirstOrDefault(subject => subject.Name.Split(' ').Any(word => question.Contains(word, StringComparison.OrdinalIgnoreCase))),
             Files = topic != AssistantTopic.Recycle ? null : new FileSearch(
