@@ -18,6 +18,7 @@ public sealed class SubjectTests
     [InlineData(AssistantTopic.Memory, "combien de RAM prend discord ?", "Discord uses 392 MB of RAM, out of 16 GB")]
     [InlineData(AssistantTopic.Processor, "how much processor does steam use", "Steam uses 1% of the processor")]
     [InlineData(AssistantTopic.Space, "how much space does Hogwarts take", "Hogwarts Legacy takes up 58 GB on the disk")]
+    [InlineData(AssistantTopic.Growth, "how much space does Hogwarts take", "Hogwarts Legacy takes up 58 GB on the disk")]
     [InlineData(AssistantTopic.Space, "how much space does Blender take", "ShintView does not know how much space Blender 4.5 takes up")]
     [InlineData(AssistantTopic.Memory, "how much ram does Blender use", "Blender 4.5 is not open")]
     [InlineData(AssistantTopic.Memory, "how much ram does Photoshop use", "Adobe Photoshop 2025 is not open")]

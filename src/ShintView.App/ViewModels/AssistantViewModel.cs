@@ -368,6 +368,12 @@ public sealed partial class AssistantViewModel : PageViewModel
         answer.Culprit = null;
         answer.ExplainsCause = false;
         answer.AsksToChoose = false;
+        if (reply.Topic == AssistantTopic.Growth && answer.Typed is { } typed
+            && Suitable(ProgramNames.NamedIn(typed, answer.Subjects), AssistantTopic.Space).Length > 0)
+        {
+            answer.Reply = reply = reply with { Topic = AssistantTopic.Space };
+        }
+
         var candidates = CandidatesFor(answer, reply);
         if (candidates is [var only] && only != reply.Subject)
         {
