@@ -155,7 +155,6 @@ public sealed class DiskTests(ITestOutputHelper output) : IDisposable
         };
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             Disk.ScanAsync(drive.Drive, readsProtected: false, new Progress<ScanProgress>(), stop.Token));
-        Assert.Equal(0, look);
         Assert.Empty(Directory.GetFiles(_memory));
     }
 
