@@ -102,7 +102,7 @@ public sealed class DesktopHost : IDisposable
         _shell.Components.Told += new AnalysisNotice(
             _shell.Components,
             _preferences,
-            () => _window is { IsActive: true },
+            () => _window is { IsActive: true, WindowState: not WindowState.Minimized },
             (title, text) => _tray.Notify(title, text, isWarning: false, OpenComponents)).Tell;
         _widget = new WidgetHost(_preferences, widget);
         _widget.Clicked += OpenWindow;

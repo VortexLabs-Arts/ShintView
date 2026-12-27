@@ -70,6 +70,14 @@ public sealed class ComponentsTests(ITestOutputHelper output)
         analyze.Patterns.Invoke.Pattern.Invoke();
         RunningApp.WaitFor("the end of the analysis", () => File.Exists(Kept) ? "kept" : null);
         output.WriteLine(app.PressNotification("The analysis is finished", "7 analyse finie"));
+        var place = app.Window.Patterns.Window.Pattern;
+        if (place.WindowVisualState.Value == WindowVisualState.Minimized)
+        {
+            app.ChooseInTray("Open ShintView");
+            Thread.Sleep(1000);
+            Assert.Fail($"The press did not bring the window back. After the menu of the icon: {place.WindowVisualState.Value}");
+        }
+
         app.Find("Analyze again", ControlType.Button);
 
         for (var turn = 1; turn < AnalysisLimit.MostPerPeriod; turn++)
