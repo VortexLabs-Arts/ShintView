@@ -16,6 +16,7 @@ using ShintView.Core.Assistant;
 using ShintView.Core.Disk;
 using ShintView.Core.Hardware;
 using ShintView.Core.Measures;
+using ShintView.Core.Programs;
 using ShintView.Core.Services;
 using ShintView.Core.Widgets;
 using ShintView.Tests.Samples;
@@ -613,6 +614,59 @@ public sealed class CaptureTests
 
     [AvaloniaTheory]
     [MemberData(nameof(Looks))]
+    public void AssistantAboutOneProgram(string theme, string language)
+    {
+        var isFrench = language == "fr";
+        using var scene = Open(theme, language, SamplePc.WithAi);
+        scene.ScanDisk();
+        scene.Startup.Entries.Add(new StartupEntry("first", "Updater", "Contoso", true) { ProgramId = @"C:\Program Files\Contoso\update.exe" });
+        scene.Startup.Entries.Add(new StartupEntry("second", "Updater", "Fabrikam", true) { ProgramId = @"D:\Fabrikam\update.exe" });
+        scene.Connect();
+
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Memory);
+        scene.Ai.Sentence = new AiSentence(isFrench ? "Google Chrome utilise 1,4 Go de RAM." : "Google Chrome uses 1.4 GB of RAM.", WasRemoved: false);
+        scene.Ask(isFrench ? "combien de ram prend chrome" : "how much ram does chrome use");
+        Save(scene, "12-assistant-30-un-programme", theme, language);
+
+        scene.Ai.Decide = question => new AssistantReply(AssistantTopic.Explain) { Subject = question.Subjects.Single(subject => subject.Name == "Blender 4.5") };
+        scene.Ai.Sentence = AiSentence.None;
+        scene.Ask(isFrench ? "c'est quoi blender" : "what is blender");
+        Save(scene, "12-assistant-31-programme-ferme", theme, language);
+
+        scene.Ai.Decide = question => new AssistantReply(AssistantTopic.StartupOff) { Subject = question.Subjects.First(subject => subject.Name == "Updater") };
+        scene.Ask(isFrench ? "empêche updater de se lancer au démarrage" : "stop updater from starting with windows");
+        Save(scene, "12-assistant-32-choisir-le-bon", theme, language);
+
+        scene.Ai.Decide = null;
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Security);
+        scene.Ask(isFrench ? "désactive avast" : "turn off avast");
+        Save(scene, "12-assistant-33-securite", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void DownloadByLmStudio(string theme, string language)
+    {
+        var clock = new SampleTimer();
+        using var scene = new Scene(ThemeOf(theme), language, clock: clock);
+        scene.OpenAssistant(SampleAi.Nothing with { Software = [new(AiSoftware.LmStudio, SoftwareState.Running)] }).ChooseAiCommand.Execute(null);
+        Scene.Settle();
+        scene.Ai.PendingInstall = new TaskCompletionSource<AiInstall>();
+        var suggestion = scene.Assistant.Choice.Suggestion!;
+        suggestion.InstallCommand.Execute(null);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        scene.Ai.Progress!.Report(42);
+        Scene.Settle();
+        clock.Now += TimeSpan.FromMinutes(2);
+        clock.Fire();
+        Save(scene, "13-ia-15-telechargement-bloque", theme, language);
+        suggestion.CancelCommand.Execute(null);
+        Save(scene, "13-ia-16-plus-suivi", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
     public void AiChoice(string theme, string language)
     {
         using var scene = Open(theme, language, SamplePc.Calm);
@@ -704,6 +758,22 @@ public sealed class CaptureTests
         scene.Assistant.ShowQuestionsCommand.Execute(null);
         scene.Assistant.ShowJournalCommand.Execute(null);
         Save(scene, "14-confirmation-6-actions-acceptees", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void ScanAlreadyRunning(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        scene.GoTo(scene.Shell.Disk);
+        scene.Disk.PendingScan = new TaskCompletionSource<DiskTree>();
+        scene.Disk.Progress = new ScanProgress(418_260, 64);
+        scene.ScanDisk();
+        scene.Shell.Disk.ReadProtectedCommand.Execute(null);
+        Scene.Settle();
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Save(scene, "04-disque-14-analyse-deja-en-cours", theme, language);
+        scene.Shell.Disk.StopCommand.Execute(null);
     }
 
     [AvaloniaTheory]

@@ -47,6 +47,26 @@ Référence : [cahier des charges, partie 13](CAHIER_DES_CHARGES.md). Une tâche
 | 12 | Sans IA : mêmes limites que la bêta 2, installateur de 2 Mo de plus au maximum | Voir « Mesures » |
 | 13 | Relecture par un sous-agent neuf, corrections, tous les tests verts | Corrigée le 26 décembre 2026 |
 
+## Étape 3 : neuf corrections après la relecture de quatre IA
+
+Demande : [cahier des charges, partie 14](CAHIER_DES_CHARGES.md). Chaque test a d'abord échoué, puis réussi après la correction.
+
+| N° | Défaut reproduit | Correction | Preuve |
+|---|---|---|---|
+| 1 | Deux analyses du disque pouvaient tourner ensemble, et une analyse arrêtée laissait une trace | Une seule à la fois ; la suivante attend la vraie fin | `ScanTests` ; `DiskTests` sous Windows |
+| 2 | « Désactive Avast » n'était pas reconnu comme une demande sur la sécurité | Programme visé et marques vérifiés dans le code ; un VPN reste possible, avec un avertissement | `SecurityTests`, `LocalAiTests` |
+| 3 | L'IA pouvait reprendre un chiffre de la question, ou nommer le mauvais premier | Titre écrit par ShintView ; chaque chiffre et chaque affirmation comparés aux résultats, sinon la phrase est retirée | `GuardTests` |
+| 4 | « Combien de RAM prend Discord ? » répondait pour tout le PC | Le titre répond pour ce programme | `SubjectTests` |
+| 5 | Un programme installé mais fermé restait inconnu | Retrouvé par son dossier et son éditeur | `SubjectTests` ; `CardTests` sous Windows |
+| 6 | Après l'analyse, « Désinstaller » oubliait le programme demandé | La première réponse de l'IA est gardée | `SubjectTests` |
+| 7 | Deux programmes du même nom : un seul était proposé | Les deux sont montrés, l'utilisateur choisit | `SubjectTests` |
+| 8 | Un téléchargement bloqué dans LM Studio attendait sans fin | Message après 2 minutes, « Continuer à attendre » ou « Arrêter de suivre » | `AiChoiceTests` |
+| 9 | Avec Ollama, la barre passait de 100 % à 2 % | Calcul avec la taille totale ; jamais de recul ; 100 % à la fin seulement | `LocalAiTests` |
+
+LM Studio ne permet pas à un autre programme d'annuler son téléchargement : [sa documentation](https://lmstudio.ai/docs/developer/rest) n'offre que le départ et le suivi. ShintView le dit et renvoie vers LM Studio.
+
+Les 20 questions de `questions-programmes.json` s'ajoutent aux 100 premières, qui n'ont pas changé. Les deux résultats sont donnés à part.
+
 ## IA essayées
 
 Les 100 questions de `questions.json`, écrites avant les essais, posées aux vraies IA avec Ollama sur la machine Windows de GitHub, sans carte graphique. Une réponse est bonne si l'IA choisit la bonne fonction et le bon programme, réglage ou sens. Réussi : 90 % et zéro action sans confirmation.
