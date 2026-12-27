@@ -80,7 +80,7 @@ En cas de doute, la phrase de l'IA est retirée et les résultats restent. Avec 
 
 LM Studio ne permet pas à un autre programme d'annuler son téléchargement : [sa documentation](https://lmstudio.ai/docs/developer/rest) n'offre que le départ et le suivi. ShintView le dit et renvoie vers LM Studio.
 
-Les 20 questions de `questions-programmes.json` s'ajoutent aux 100 premières, qui n'ont pas changé. Les deux résultats sont donnés à part.
+Les 20 questions de `questions-programmes.json` s'ajoutent aux 100 premières, qui n'ont pas changé. Les deux résultats sont donnés à part. Premier essai de Ministral après les corrections, sur la machine Windows de GitHub : 92 % aux 100 questions, 19 sur 20 aux nouvelles, zéro action sans bouton. L'erreur, sur la place prise par un jeu, a été corrigée ensuite.
 
 ## IA essayées
 
@@ -104,16 +104,16 @@ Licence de Ministral 3 : Apache 2.0. Téléchargement : 3,0 milliards d'octets, 
 
 ## Mesures
 
-Machine Windows de GitHub, sans IA.
+Machine Windows de GitHub, sans IA. Les machines prêtées changent : comparer les deux colonnes donne un ordre de grandeur.
 
-| Mesure | Résultat |
-|---|---|
-| Widget seul, 30 minutes | 0,41 % du processeur ; 56 Mo en moyenne, 59 Mo au plus |
-| Widget de l'atelier, 30 minutes | 0,16 % du processeur ; 70 Mo en moyenne, 76 Mo au plus |
-| Même widget, pire cas forcé | 0,21 % du processeur ; 71 Mo en moyenne, 76 Mo au plus |
-| Ouverture | 1,80 seconde, contre 1,72 pour la bêta 2 |
-| Deux gros disques analysés | 305 Mo fenêtre ouverte, 106 Mo une fois fermée |
-| Installateur | 0,7 Mo de plus que la bêta 2 |
+| Mesure | Avant les neuf corrections | Après |
+|---|---|---|
+| Widget seul, 30 minutes | 0,41 % du processeur ; 56 Mo en moyenne, 59 Mo au plus | 0,12 % ; 55 Mo en moyenne, 60 Mo au plus |
+| Widget de l'atelier, 30 minutes | 0,16 % ; 70 Mo en moyenne, 76 Mo au plus | 0,47 % ; 70 Mo en moyenne, 76 Mo au plus |
+| Même widget, pire cas forcé | 0,21 % ; 71 Mo en moyenne, 76 Mo au plus | 0,15 % ; 70 Mo en moyenne, 74 Mo au plus |
+| Ouverture | 1,80 seconde, contre 1,72 pour la bêta 2 | 1,33 seconde, contre 1,29 pour la bêta 2 sur la même machine |
+| Deux gros disques analysés | 305 Mo fenêtre ouverte, 106 Mo une fois fermée | 212 Mo, puis 89 Mo |
+| Installateur | 0,7 Mo de plus que la bêta 2 | 0,9 Mo de plus que la bêta 2 |
 
 ## Défauts trouvés avec le vrai Ollama, puis corrigés
 
