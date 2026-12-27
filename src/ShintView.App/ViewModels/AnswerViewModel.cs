@@ -86,6 +86,10 @@ public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic
     public partial string? Detail { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNote))]
+    public partial string? Note { get; set; }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSentence), nameof(Source), nameof(HasSource))]
     public partial AiSentence Sentence { get; set; } = AiSentence.None;
 
@@ -114,6 +118,8 @@ public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic
     public bool IsFailed => State == AnswerState.Failed;
 
     public bool HasDetail => Detail is not null;
+
+    public bool HasNote => Note is not null;
 
     public bool HasSentence => Sentence.Text is not null;
 

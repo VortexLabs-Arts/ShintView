@@ -8,7 +8,7 @@ namespace ShintView.Tests.Rules;
 
 public sealed partial class LanguageTests
 {
-    private static readonly string[] Endings = [".any", ".short", ".note", ".title", ".cause", ".advice"];
+    private static readonly string[] Endings = [".any", ".short", ".note", ".title", ".cause", ".advice", ".name", ".good", ".watch", ".why", ".todo"];
 
     private static readonly Dictionary<string, string> English = Localizer.Load(Localizer.English);
     private static readonly Dictionary<string, string> French = Localizer.Load(Localizer.French);

@@ -1,0 +1,32 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using ShintView.Core.Services;
+
+namespace ShintView.Windows.Desktop;
+
+public sealed class WindowsPages : IWindowsPages
+{
+    public void Open(WindowsPage page)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(AddressOf(page)) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Win32Exception error)
+        {
+            Trace.TraceWarning("The page {0} of Windows cannot be opened: {1}", page, error.Message);
+        }
+    }
+
+    private static string AddressOf(WindowsPage page) => page switch
+    {
+        WindowsPage.Display => "ms-settings:display-advanced",
+        WindowsPage.Cable => "ms-settings:network-ethernet",
+        WindowsPage.Update => "ms-settings:windowsupdate",
+        WindowsPage.Drivers => "ms-settings:windowsupdate-optionalupdates",
+        WindowsPage.Power => "ms-settings:powersleep",
+        WindowsPage.Security => "ms-settings:windowsdefender",
+        WindowsPage.Drives => "ms-settings:disksandvolumes",
+        _ => throw new ArgumentOutOfRangeException(nameof(page)),
+    };
+}

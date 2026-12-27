@@ -1,16 +1,31 @@
+using System.Diagnostics;
 using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
+using FlaUI.Core.WindowsAPI;
+using ShintView.Core.Hardware;
+using ShintView.Core.Services;
 using ShintView.Core.Settings;
+using ShintView.Windows.Desktop;
 
 namespace ShintView.Windows.Tests;
 
 public sealed class ComponentsTests(ITestOutputHelper output)
 {
+    private static readonly string Kept = Path.Combine(Places.Settings, "components.json");
+
     [Fact]
-    public void TheCopiedSheetHoldsNothingPersonal()
+    public void TheAnalysisIsKeptErasedAndHoldsNothingPersonal()
     {
         using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, ShowsWidget = false });
         app.Click("Components", ControlType.ListItem);
-        RunningApp.WaitFor("the end of the reading", () => app.FindLast("Copy this list", ControlType.Button));
+        app.Find("Analyze my components", ControlType.Button);
+        RunningApp.Capture("5 composants avant l'analyse");
+        Assert.False(File.Exists(Kept));
+        app.Find("Analyze my components", ControlType.Button).Click();
+        var watch = Stopwatch.StartNew();
+        app.Find("Analyze again", ControlType.Button);
+        output.WriteLine($"Analyzed in {watch.Elapsed.TotalSeconds:0.0} s");
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 10);
         Thread.Sleep(500);
         RunningApp.Capture("5 composants de cette machine");
         PowerShell.Run("Set-Clipboard -Value 'nothing yet'");
@@ -26,7 +41,71 @@ public sealed class ComponentsTests(ITestOutputHelper output)
         Assert.InRange(secrets.Count, 8, 200);
         Assert.All(secrets, secret => Assert.False(
             sheet.Contains(secret.Value, StringComparison.OrdinalIgnoreCase), $"the sheet says the {secret.Key}"));
+        var file = File.ReadAllText(Kept);
+        output.WriteLine(file);
+        Assert.All(secrets, secret => Assert.False(
+            file.Contains(secret.Value, StringComparison.OrdinalIgnoreCase), $"the kept file says the {secret.Key}"));
         app.Quit();
+
+        using var restarted = new RunningApp(isFirstLaunch: false);
+        restarted.Click("Components", ControlType.ListItem);
+        restarted.Find("Analyze again", ControlType.Button);
+        RunningApp.Capture("5 composants apres redemarrage de ShintView");
+        Assert.Equal(file, File.ReadAllText(Kept));
+        restarted.Click("Erase this analysis", ControlType.Button);
+        restarted.Find("Analyze my components", ControlType.Button);
+        Assert.False(File.Exists(Kept));
+        restarted.Quit();
+    }
+
+    [Fact]
+    public void TheEndAndThePauseAreToldByWindows()
+    {
+        using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, ShowsWidget = false });
+        app.Click("Components", ControlType.ListItem);
+        app.Find("Analyze my components", ControlType.Button).Click();
+        app.Window.Patterns.Window.Pattern.SetWindowVisualState(WindowVisualState.Minimized);
+        RunningApp.WaitFor("the end of the analysis", () => File.Exists(Kept) ? "kept" : null);
+        ShowNotifications("7 analyse finie");
+        RunningApp.PressNotification();
+        app.Find("Analyze again", ControlType.Button);
+
+        for (var turn = 1; turn < AnalysisLimit.MostPerPeriod; turn++)
+        {
+            var before = File.GetLastWriteTimeUtc(Kept);
+            app.FindLast("Analyze again", ControlType.Button).Click();
+            RunningApp.WaitFor("another analysis", () => File.GetLastWriteTimeUtc(Kept) > before ? "kept" : null);
+        }
+
+        var last = File.GetLastWriteTimeUtc(Kept);
+        app.FindLast("Analyze again", ControlType.Button).Click();
+        app.Find("Your components have not changed. Here is your last analysis.");
+        Assert.False(app.Find("Analyze again", ControlType.Button).IsEnabled);
+        RunningApp.Capture("8 pause");
+        app.Click("Home", ControlType.ListItem);
+        ShowNotifications("8 pause dite par Windows");
+        RunningApp.PressNotification();
+        app.Find("Your components have not changed. Here is your last analysis.");
+        Assert.Equal(last, File.GetLastWriteTimeUtc(Kept));
+        app.Quit();
+    }
+
+    [Fact]
+    public void EachPageOfWindowsOpens()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true", "This test closes the settings of Windows.");
+        foreach (var page in Enum.GetValues<WindowsPage>())
+        {
+            new WindowsPages().Open(page);
+            RunningApp.WaitFor($"{page}", () => Process.GetProcessesByName("SystemSettings").FirstOrDefault());
+            Thread.Sleep(3000);
+            RunningApp.Capture($"9 page de Windows {page}");
+            foreach (var settings in Process.GetProcessesByName("SystemSettings"))
+            {
+                settings.Kill();
+                settings.WaitForExit();
+            }
+        }
     }
 
     [Fact]
@@ -47,6 +126,15 @@ public sealed class ComponentsTests(ITestOutputHelper output)
         Assert.All(Secrets(), secret => Assert.False(
             report.Contains(secret.Value, StringComparison.OrdinalIgnoreCase), $"the diagnosis says the {secret.Key}"));
         app.Quit();
+    }
+
+    private static void ShowNotifications(string capture)
+    {
+        Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_N);
+        Thread.Sleep(2500);
+        RunningApp.Capture(capture);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Thread.Sleep(500);
     }
 
     private Dictionary<string, string> Secrets()

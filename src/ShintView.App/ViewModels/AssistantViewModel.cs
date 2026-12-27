@@ -5,6 +5,7 @@ using ShintView.App.Theme;
 using ShintView.Core.Alerts;
 using ShintView.Core.Assistant;
 using ShintView.Core.Disk;
+using ShintView.Core.Hardware;
 using ShintView.Core.Measures;
 using ShintView.Core.Programs;
 using ShintView.Core.Services;
@@ -24,7 +25,7 @@ public sealed record PcReading(SystemSnapshot Snapshot, Verdict Verdict, IReadOn
 public sealed record PastReading(int Count, IReadOnlyList<SlowdownRow> Slowdowns, string Nothing);
 
 public sealed record AssistantDoors(
-    Func<PcReading?> Pc, Func<PastReading> Past, Action<DiskFilter> Disk, Action Programs, Action Startup, Action<string> Sheet);
+    Func<PcReading?> Pc, Func<PastReading> Past, Action<DiskFilter> Disk, Action Programs, Action Startup, Action<string> Sheet, Func<ComponentsAnalysis?> Components);
 
 public sealed record JournalRow(string Time, string Text);
 
@@ -38,6 +39,11 @@ public sealed partial class AssistantViewModel : PageViewModel
     private const int ShownStartup = 8;
     private const int LongestHistory = 20;
     private const int LongestRowForAi = 160;
+    private static readonly CheckKind[] SlowingChecks =
+    [
+        CheckKind.DriveHealth, CheckKind.WindowsDrive, CheckKind.MemoryModules, CheckKind.MemorySpeed, CheckKind.Power, CheckKind.Restart, CheckKind.Update,
+    ];
+
     private static readonly TimeSpan ModelStays = TimeSpan.FromMinutes(2);
 
     private readonly AssistantServices _services;
@@ -363,6 +369,7 @@ public sealed partial class AssistantViewModel : PageViewModel
         answer.Action = null;
         answer.MainAction = null;
         answer.Detail = null;
+        answer.Note = null;
         answer.Rows = [];
         answer.Leader = null;
         answer.Culprit = null;
@@ -508,6 +515,7 @@ public sealed partial class AssistantViewModel : PageViewModel
         answer.Headline = diagnosis.Title;
         answer.Detail = $"{diagnosis.Cause} {diagnosis.Advice}";
         answer.ExplainsCause = pc.Verdict.Main.Cause is not null;
+        answer.Note = _doors.Components() is { } analysis ? NoteOf(analysis) : null;
         if (pc.Verdict.Main.Cause == Measure.Disk)
         {
             answer.Action = new AnswerAction(Text["home.action.disk"], new RelayCommand(() => _doors.Disk(DiskFilter.Everything)));
@@ -518,6 +526,17 @@ public sealed partial class AssistantViewModel : PageViewModel
         answer.Leader = answer.Rows is [var first, ..] ? first.Name : null;
         answer.Culprit = pc.Verdict.Main.Program?.Name;
         answer.Action = new AnswerAction(Text["home.action.programs"], new RelayCommand(_doors.Programs));
+    }
+
+    private static string? NoteOf(ComponentsAnalysis analysis)
+    {
+        var slowing = PcChecks.Of(analysis).Where(check => check.Result == CheckResult.Watch && SlowingChecks.Contains(check.Kind)).ToArray();
+        return slowing.Length == 0 ? null : string.Join(
+            '\n',
+            [
+                $"{CheckText.Date(analysis)}{Text["components.colon"]}",
+                .. slowing.Select(check => $"{CheckText.NameOf(check, analysis)}{Text["components.colon"]} {CheckText.FindingOf(check, analysis)}"),
+            ]);
     }
 
     private void FillPrograms(AnswerViewModel answer, Measure measure)

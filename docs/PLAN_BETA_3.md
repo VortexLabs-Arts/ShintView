@@ -82,7 +82,20 @@ LM Studio ne permet pas à un autre programme d'annuler son téléchargement : [
 
 Les 20 questions de `questions-programmes.json` s'ajoutent aux 100 premières, qui n'ont pas changé. Les deux résultats sont donnés à part. Premier essai de Ministral après les corrections, sur la machine Windows de GitHub : 92 % aux 100 questions, 19 sur 20 aux nouvelles, zéro action sans bouton. L'erreur, sur la place prise par un jeu, a été corrigée ensuite.
 
-## IA essayées
+## Étape 4 : analyse des composants
+
+Demande complète : [cahier des charges, partie 15](CAHIER_DES_CHARGES.md).
+
+| Tâche | Preuve attendue |
+|---|---|
+| Bouton « Analyser mes composants », rien n'est lu avant, « Arrêter », vérification bloquée abandonnée après 8 secondes | `Screens/ComponentsTests`, captures 10 |
+| Dernière analyse gardée, réaffichée après un redémarrage, effacée ; fichier abîmé, ancien ou trop gros ignoré | `AnalysisFileTests`, `Screens/ComponentsTests`, vraie machine Windows |
+| Rien de personnel dans le fichier | `ComponentsTests` sur la vraie machine Windows |
+| Cinq analyses par minute, pause, une seule notification, silence respecté | `Screens/ComponentsTests`, vraie machine Windows |
+| Chaque vérification : cas normal, à regarder, information absente | `CheckTests` |
+| Lectures comparées à Windows, moins de 10 secondes | `HardwareTests` sur la vraie machine Windows |
+| Nom, éditeur, version, icône et description des programmes ; Microsoft Defender | `InstallerTests` |
+
 
 Les 100 questions de `questions.json`, écrites avant les essais, posées aux vraies IA avec Ollama sur la machine Windows de GitHub, sans carte graphique. Une réponse est bonne si l'IA choisit la bonne fonction et le bon programme, réglage ou sens. Réussi : 90 % et zéro action sans confirmation.
 
@@ -132,6 +145,12 @@ Machine Windows de GitHub, sans IA. Les machines prêtées changent : comparer l
 - Un fichier est relu juste avant la Corbeille, mais un changement qui garde la même date n'est pas vu.
 
 ## Choix faits
+
+- La pause d'une minute commence au sixième appui. Les cinq premières analyses se font toujours.
+- Un appareil en erreur est nommé par son type, jamais par le nom que l'utilisateur lui a donné.
+- Windows dit seulement qu'une protection va bien ou mal. ShintView écrit donc « arrêté ou pas à jour », sans choisir.
+- Batterie, câble réseau et mode d'alimentation ne sont pas montrés quand la question ne se pose pas : PC fixe, Wi-Fi, PC sur batterie.
+- Une vérification qui ne concerne que le confort, comme un écran à 60 Hz, est en jaune. Le rouge est gardé pour un disque qui a des erreurs.
 
 - « Mémoire » reste le mot affiché pour la RAM. « RAM » est écrit seulement là où la demande l'écrit.
 - Sans IA, la page n'a pas de champ où écrire : elle ne pourrait pas répondre. Elle propose les questions toutes prêtes et « Choisir une IA ».

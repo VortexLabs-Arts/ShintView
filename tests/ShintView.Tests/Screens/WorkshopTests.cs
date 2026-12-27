@@ -329,7 +329,7 @@ public sealed class WorkshopTests
     {
         using var scene = new Scene();
         scene.Hardware.Broken.Add(PartKind.Graphics);
-        scene.GoTo(scene.Shell.Components);
+        scene.AnalyzeComponents();
         var rows = scene.Shell.Components.Rows;
         Assert.Equal("Not available", rows[(int)PartKind.Graphics].Sentence);
         Assert.Contains("Intel Core i7-13700K", rows[(int)PartKind.Processor].Sentence, StringComparison.Ordinal);
@@ -346,11 +346,11 @@ public sealed class WorkshopTests
     }
 
     [AvaloniaFact]
-    public void PartsAreReadAgainEachTimeTheScreenOpens()
+    public void PartsAreReadAgainAtEachAnalysis()
     {
         using var scene = new Scene();
         scene.Hardware.Broken.Add(PartKind.Screens);
-        scene.GoTo(scene.Shell.Components);
+        scene.AnalyzeComponents();
         var rows = scene.Shell.Components.Rows;
         Assert.Equal("Not available", rows[(int)PartKind.Screens].Sentence);
         Assert.False(rows[(int)PartKind.Drives].HasProblem);
@@ -359,7 +359,7 @@ public sealed class WorkshopTests
         scene.Hardware.Broken.Clear();
         scene.Hardware.Broken.Add(PartKind.Board);
         scene.Hardware.Pc = ExamplePc.OldTower with { Parts = [.. ExamplePc.OldTower.Parts, new ScreensPart([new PcScreen { Width = 800, Height = 600 }])] };
-        scene.GoTo(scene.Shell.Components);
+        scene.AnalyzeComponents();
         Assert.Contains("800", rows[(int)PartKind.Screens].Sentence, StringComparison.Ordinal);
         Assert.True(rows[(int)PartKind.Drives].HasProblem);
         Assert.Equal("Not available", rows[(int)PartKind.Board].Sentence);
@@ -369,7 +369,7 @@ public sealed class WorkshopTests
     public void ARefusedCopyIsSaid()
     {
         using var scene = new Scene();
-        scene.GoTo(scene.Shell.Components);
+        scene.AnalyzeComponents();
         _ = scene.Shell.Components.CopyAsync(_ => throw new InvalidOperationException("The clipboard is busy"));
         Assert.False(scene.Shell.Components.WasCopied);
         Assert.Equal("Copy failed, try again", scene.Shell.Components.CopyText);

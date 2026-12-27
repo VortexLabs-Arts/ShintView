@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text.Json;
 using FlaUI.Core.Definitions;
@@ -9,7 +10,7 @@ using ShintView.Windows.Programs;
 namespace ShintView.Windows.Tests;
 
 [SupportedOSPlatform("windows10.0.17763")]
-public sealed class InstallerTests(ITestOutputHelper output)
+public sealed partial class InstallerTests(ITestOutputHelper output)
 {
     private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShintView";
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -50,6 +51,10 @@ public sealed class InstallerTests(ITestOutputHelper output)
         {
             app.SkipWelcome();
             RunningApp.Capture("1 installee");
+            app.Click("Components", ControlType.ListItem);
+            app.Find("Analyze my components", ControlType.Button).Click();
+            app.Find("Analyze again", ControlType.Button);
+            Assert.True(File.Exists(Path.Combine(Places.Settings, "components.json")));
             app.Click("Settings");
             app.Click("Start with Windows", ControlType.CheckBox);
             app.Click("About");
@@ -67,6 +72,8 @@ public sealed class InstallerTests(ITestOutputHelper output)
         {
             updated.Find("Home");
             Assert.False(updated.Shows("Choose your language"));
+            updated.Click("Components", ControlType.ListItem);
+            updated.Find("Analyze again", ControlType.Button);
             updated.Click("Settings");
             updated.Click("About");
             updated.Find("Version 9.9.9");
@@ -82,6 +89,7 @@ public sealed class InstallerTests(ITestOutputHelper output)
 
         RunningApp.WaitFor("the end of the removal", () => Directory.Exists(Installed) ? null : "removed", seconds: 30);
         output.WriteLine("Nothing left in " + Installed);
+        Assert.False(Directory.Exists(Places.Settings));
         RunningApp.Capture("4 desinstallee");
         var left = Traces().Except(before).ToArray();
         foreach (var file in left.Where(Directory.Exists).SelectMany(folder => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)))
@@ -125,6 +133,32 @@ public sealed class InstallerTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void EachProgramSaysWhoMadeIt()
+    {
+        var installer = Environment.GetEnvironmentVariable("SHINTVIEW_INSTALLER");
+        Assert.SkipWhen(installer is null, "The installer is only built by the installer job.");
+        var folder = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(installer)!, "..", "ShintView"));
+        using var file = JsonDocument.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(installer)!, "shint.json")));
+        var version = file.RootElement.GetProperty("version").GetString()!;
+        string[] programs = [installer!, Path.Combine(folder, "ShintView.exe"), Path.Combine(folder, "ShintView.Scanner.exe")];
+        var found = programs.Select(program => (Program: program, Says: FileVersionInfo.GetVersionInfo(program))).ToArray();
+        foreach (var (program, says) in found)
+        {
+            output.WriteLine($"{Path.GetFileName(program)}: {says.ProductName} | {says.CompanyName} | {says.ProductVersion} | {says.FileVersion} | {says.FileDescription} | "
+                + $"{IconsOf(program)} icons | {Run("powershell.exe", "-NoProfile", "-Command", $"(Get-AuthenticodeSignature '{program}').Status").Trim()}");
+        }
+
+        Assert.All(found, one =>
+        {
+            Assert.Equal("ShintView", one.Says.ProductName);
+            Assert.Equal("VortexLabs-Arts", one.Says.CompanyName);
+            Assert.StartsWith(version, one.Says.ProductVersion, StringComparison.Ordinal);
+            Assert.StartsWith("ShintView", one.Says.FileDescription, StringComparison.Ordinal);
+            Assert.True(IconsOf(one.Program) > 0);
+        });
+    }
+
+    [Fact]
     public void MicrosoftDefenderFindsNothing()
     {
         var installer = Environment.GetEnvironmentVariable("SHINTVIEW_INSTALLER");
@@ -161,6 +195,11 @@ public sealed class InstallerTests(ITestOutputHelper output)
         Assert.True(process.ExitCode == 0, $"{program}: code {process.ExitCode}\n{answer}");
         return answer;
     }
+
+    private static uint IconsOf(string program) => ExtractIconEx(program, -1, 0, 0, 0);
+
+    [LibraryImport("shell32.dll", EntryPoint = "ExtractIconExW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint ExtractIconEx(string file, int index, nint large, nint small, uint count);
 
     private static string Version() => FileVersionInfo.GetVersionInfo(App).ProductVersion!.Split('+')[0];
 

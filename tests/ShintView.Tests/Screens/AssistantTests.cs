@@ -229,7 +229,7 @@ public sealed class AssistantTests
     {
         var shell = new ShellViewModel(
             new Preferences(new Core.Settings.AppSettings { HasFinishedWelcome = true }),
-            new AppServices(new SamplePrograms(), new SampleDiskActions(), new SampleSounds(), new SampleIcons(), new SampleUpdates(), new SampleHardware()));
+            new AppServices(new SamplePrograms(), new SampleDiskActions(), new SampleSounds(), new SampleIcons(), new SampleUpdates(), new SampleHardware(), SampleAnalysis.Services()));
         Assert.Null(shell.Assistant);
         Assert.Equal(6, shell.Navigation.Count);
         Assert.False(shell.Home.HasExtras);

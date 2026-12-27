@@ -126,6 +126,27 @@ public interface IHardware
     Task<PcPart?> ReadAsync(PartKind kind);
 }
 
+public enum WindowsPage
+{
+    Display,
+    Cable,
+    Update,
+    Drivers,
+    Power,
+    Security,
+    Drives,
+}
+
+public interface IWindowsPages
+{
+    void Open(WindowsPage page);
+}
+
+public sealed record AnalysisServices(AnalysisFile File, IWindowsPages Pages)
+{
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+}
+
 public enum AiTrial
 {
     Passed,
@@ -196,7 +217,7 @@ public sealed record AssistantServices(
 }
 
 public sealed record AppServices(
-    IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds, IProgramIcons Icons, IUpdates Updates, IHardware Hardware)
+    IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds, IProgramIcons Icons, IUpdates Updates, IHardware Hardware, AnalysisServices Analysis)
 {
     public AssistantServices? Assistant { get; init; }
 }

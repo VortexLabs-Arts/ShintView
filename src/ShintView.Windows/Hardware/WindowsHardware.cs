@@ -1,11 +1,15 @@
 using System.Globalization;
 using System.Management;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using ShintView.Core.Hardware;
 using ShintView.Core.Services;
 using Windows.Win32;
+using Windows.Win32.Storage.FileSystem;
+using Windows.Win32.System.Ioctl;
 using Windows.Win32.System.SystemInformation;
+using Windows.Win32.System.UpdateAgent;
 
 namespace ShintView.Windows.Hardware;
 
@@ -24,6 +28,13 @@ public sealed class WindowsHardware : IHardware
         PartKind.Drives => ReadDrives(),
         PartKind.Screens => new ScreensPart(Screens.Read()),
         PartKind.Battery => Batteries.Read(),
+        PartKind.Devices => ReadDevices(),
+        PartKind.Cable => NetworkCable.Read(),
+        // The clock of Windows goes on through sleep and fast startup: only a full restart brings it back to zero.
+        PartKind.Restart => new RestartPart(TimeSpan.FromMilliseconds(Environment.TickCount64)),
+        PartKind.Update => ReadUpdate(),
+        PartKind.Power => PowerUse.Read(),
+        PartKind.Protection => Protection.Read(),
         _ => ReadWindows(),
     });
 
@@ -107,6 +118,7 @@ public sealed class WindowsHardware : IHardware
             @"root\Microsoft\Windows\Storage",
             "SELECT DeviceId, FriendlyName, MediaType, BusType, Size, HealthStatus, OperationalStatus FROM MSFT_PhysicalDisk");
         using var found = search.Get();
+        var windows = NumberOfWindowsDrive();
         var drives = new List<(int Number, PhysicalDrive Drive)>();
         foreach (var disk in found)
         {
@@ -118,12 +130,14 @@ public sealed class WindowsHardware : IHardware
                     continue;
                 }
 
+                var number = int.TryParse(disk["DeviceId"] as string, CultureInfo.InvariantCulture, out var known) ? known : int.MaxValue;
                 drives.Add((
-                    int.TryParse(disk["DeviceId"] as string, CultureInfo.InvariantCulture, out var number) ? number : int.MaxValue,
+                    number,
                     new PhysicalDrive
                     {
                         Name = MakerText.Clean(disk["FriendlyName"] as string),
                         Size = size,
+                        HoldsWindows = number == windows,
                         Kind = (Number(disk["BusType"]), Number(disk["MediaType"])) switch
                         {
                             (Usb, _) => DriveKind.Usb,
@@ -139,9 +153,56 @@ public sealed class WindowsHardware : IHardware
         }
 
         return new DrivesPart([.. drives.OrderBy(drive => drive.Number).Select(drive => drive.Drive)]);
-
-        static int? Number(object? value) => value is null ? null : Convert.ToInt32(value, CultureInfo.InvariantCulture);
     }
+
+    private static unsafe int? NumberOfWindowsDrive()
+    {
+        const uint OnlyAsk = 0;
+        using var volume = PInvoke.CreateFile(
+            $@"\\.\{Path.GetPathRoot(Environment.SystemDirectory)?.TrimEnd('\\')}",
+            OnlyAsk,
+            FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE,
+            null,
+            FILE_CREATION_DISPOSITION.OPEN_EXISTING,
+            0,
+            null);
+        var place = default(STORAGE_DEVICE_NUMBER);
+        return !volume.IsInvalid && PInvoke.DeviceIoControl(
+            volume, PInvoke.IOCTL_STORAGE_GET_DEVICE_NUMBER, [], MemoryMarshal.AsBytes(new Span<STORAGE_DEVICE_NUMBER>(ref place)), out _, null)
+            ? (int)place.DeviceNumber
+            : null;
+    }
+
+    private static DevicesPart ReadDevices()
+    {
+        using var search = new ManagementObjectSearcher(
+            @"root\cimv2", "SELECT Description, ConfigManagerErrorCode FROM Win32_PnPEntity WHERE ConfigManagerErrorCode <> 0");
+        using var found = search.Get();
+        var faulty = new List<FaultyDevice>();
+        foreach (var device in found)
+        {
+            using (device)
+            {
+                if (Number(device["ConfigManagerErrorCode"]) is { } code && DeviceProblem.FaultOf(code) is { } fault)
+                {
+                    var name = MakerText.Clean(device["Description"] as string);
+                    faulty.Add(new FaultyDevice(fault, name is null || PrivateName.IsIn(name) ? null : name));
+                }
+            }
+        }
+
+        return new DevicesPart(faulty);
+    }
+
+    private static UpdatePart? ReadUpdate()
+    {
+        const string UpdateAgent = "Microsoft.Update.SystemInfo";
+        return Type.GetTypeFromProgID(UpdateAgent) is { } kind && Activator.CreateInstance(kind) is ISystemInformation agent
+            ? new UpdatePart(agent.RebootRequired)
+            : null;
+    }
+
+    private static int? Number(object? value) => value is null ? null : Convert.ToInt32(value, CultureInfo.InvariantCulture);
 
     private static WindowsPart ReadWindows()
     {

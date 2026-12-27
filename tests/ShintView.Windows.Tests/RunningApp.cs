@@ -12,6 +12,7 @@ public sealed partial class RunningApp : IDisposable
 {
     private const uint TrayMessage = 0x0400 + 1;
     private const nint ContextMenu = 0x007B;
+    private const nint NotificationPressed = 0x0400 + 5;
 
     private readonly UIA3Automation _automation = new();
 
@@ -56,6 +57,9 @@ public sealed partial class RunningApp : IDisposable
     public Window Window => WaitFor("the window", FindWindow);
 
     public bool HasWindow => FindWindow() is not null;
+
+    /// <summary>Sends what Windows sends when its notification is pressed.</summary>
+    public static void PressNotification() => PostMessage(TrayWindow, TrayMessage, 0, NotificationPressed);
 
     public static T WaitFor<T>(string what, Func<T?> find, int seconds = 20)
         where T : class

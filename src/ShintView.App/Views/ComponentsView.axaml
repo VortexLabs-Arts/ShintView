@@ -11,7 +11,7 @@
         <TextBlock Classes="display" Text="{t:Tr nav.components}" />
         <TextBlock Classes="body soft" Text="{t:Tr components.help}" />
       </StackPanel>
-      <Button Name="Copy" Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Top" IsEnabled="{Binding CanCopy}">
+      <Button Name="Copy" Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Top" IsVisible="{Binding IsReady}">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Panel>
             <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Copy}" IsVisible="{Binding !WasCopied}" />
@@ -22,70 +22,200 @@
       </Button>
     </Grid>
 
-    <ScrollViewer Grid.Row="1">
-      <Border Classes="card" VerticalAlignment="Top">
-        <ItemsControl ItemsSource="{Binding Rows}">
-          <ItemsControl.Styles>
-            <Style Selector="ContentPresenter:not(:nth-child(1)) > Border.part">
-              <Setter Property="BorderThickness" Value="0,1,0,0" />
-            </Style>
-          </ItemsControl.Styles>
+    <StackPanel Grid.Row="1" VerticalAlignment="Center" IsVisible="{Binding IsEmpty}" Spacing="24">
+      <c:PageMessage Title="{t:Tr components.first.title}" Text="{t:Tr components.first.text}" Icon="{StaticResource Icon.Processor}" />
+      <Button Classes="primary" HorizontalAlignment="Center" Command="{Binding AnalyzeCommand}" Content="{t:Tr components.analyze}" />
+      <TextBlock Classes="body soft"
+                 HorizontalAlignment="Center"
+                 AutomationProperties.LiveSetting="Polite"
+                 Text="{Binding Message}"
+                 IsVisible="{Binding HasMessage}" />
+    </StackPanel>
+
+    <ScrollViewer Grid.Row="1" IsVisible="{Binding IsLoading}">
+      <Border Classes="card" MaxWidth="720" Padding="20" VerticalAlignment="Center">
+        <StackPanel Spacing="16">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="title" AutomationProperties.LiveSetting="Polite" Text="{t:Tr components.running}" />
+              <TextBlock Classes="body soft" Text="{t:Tr components.running.text}" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Margin="20,0,0,0"
+                    VerticalAlignment="Top"
+                    Command="{Binding AnalyzeCancelCommand}"
+                    Content="{t:Tr disk.stop}" />
+          </Grid>
+          <c:MeterBar Percent="{Binding DonePercent}" />
+          <ItemsControl ItemsSource="{Binding Steps}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid ColumnSpacing="24" Columns="2" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:CheckStep">
+                <Grid MinHeight="32" ColumnDefinitions="*,Auto,Auto">
+                  <TextBlock VerticalAlignment="Center" Text="{Binding Name}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="1" Classes="small soft" Text="{t:Tr components.step.waiting}" IsVisible="{Binding !IsDone}" />
+                  <TextBlock Grid.Column="1" Classes="small soft" Text="{t:Tr components.step.done}" IsVisible="{Binding IsDone}" />
+                  <c:LineIcon Grid.Column="2" Width="16" Height="16" Margin="8,0,0,0" Data="{StaticResource Icon.Check}" IsVisible="{Binding IsDone}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+
+    <ScrollViewer Grid.Row="1" IsVisible="{Binding IsReady}">
+      <StackPanel Spacing="16">
+        <Border Classes="card" Padding="20">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <c:StateIcon Width="32" Height="32" Level="{Binding Level}" />
+            <StackPanel Grid.Column="1" Margin="16,0" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Spacing="4">
+              <TextBlock Classes="title" Text="{Binding Headline}" TextWrapping="Wrap" />
+              <TextBlock Classes="body soft" Text="{Binding Date}" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+              <Button Classes="quiet" Command="{Binding EraseCommand}" Content="{t:Tr components.erase}" />
+              <Button Classes="primary" Command="{Binding AnalyzeCommand}" Content="{t:Tr components.again}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+        <c:Notice AutomationProperties.LiveSetting="Polite" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
+        <ItemsControl ItemsSource="{Binding Groups}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Spacing="16" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:PartRow">
-              <Border Classes="part" Padding="20,12" BorderBrush="{DynamicResource Line}">
-                <StackPanel>
-                  <Grid MinHeight="44" ColumnDefinitions="Auto,*,Auto">
-                    <c:LineIcon Width="24" Height="24" Data="{Binding Icon, Converter={x:Static t:Converters.Icon}}" Foreground="{DynamicResource InkSoft}" />
-                    <StackPanel Grid.Column="1" Margin="20,0" VerticalAlignment="Center" Spacing="2">
-                      <TextBlock Classes="strong" Text="{Binding Name}" />
-                      <DockPanel HorizontalSpacing="8">
-                        <c:StateIcon Width="16" Height="16" Level="Critical" IsVisible="{Binding HasProblem}" />
-                        <TextBlock Classes="body soft" Text="{Binding Sentence}" TextWrapping="Wrap" />
-                      </DockPanel>
-                    </StackPanel>
-                    <Button Grid.Column="2"
-                            Classes="quiet"
-                            AutomationProperties.HelpText="{Binding Name}"
-                            Command="{Binding ToggleCommand}"
-                            IsVisible="{Binding HasFacts}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text="{t:Tr components.details}" />
-                        <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Right}">
-                          <c:LineIcon.RenderTransform>
-                            <RotateTransform Angle="{Binding IsOpen, Converter={x:Static t:Converters.QuarterTurn}}" />
-                          </c:LineIcon.RenderTransform>
-                        </c:LineIcon>
-                      </StackPanel>
-                    </Button>
-                  </Grid>
-                  <ItemsControl Margin="44,16,16,8" ItemsSource="{Binding Groups}" IsVisible="{Binding IsOpen}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate><StackPanel Spacing="16" /></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
+            <DataTemplate x:DataType="vm:CheckGroup">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="heading" Text="{Binding Title}" />
+                <Border Classes="card">
+                  <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.Styles>
+                      <Style Selector="ContentPresenter:not(:nth-child(1)) > Border.part">
+                        <Setter Property="BorderThickness" Value="0,1,0,0" />
+                      </Style>
+                    </ItemsControl.Styles>
                     <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:PartFacts">
-                        <StackPanel Spacing="4">
-                          <TextBlock Classes="strong trim" Text="{Binding Title}" IsVisible="{Binding HasTitle}" />
-                          <ItemsControl ItemsSource="{Binding Facts}">
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="vm:DialogFact">
-                                <Grid MinHeight="28" ColumnDefinitions="240,*">
-                                  <TextBlock Classes="soft" Text="{Binding Label}" />
-                                  <SelectableTextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Value}" TextWrapping="Wrap" />
-                                </Grid>
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                          </ItemsControl>
-                        </StackPanel>
+                      <DataTemplate x:DataType="vm:CheckRow">
+                        <Border Classes="part" Padding="20,12" BorderBrush="{DynamicResource Line}">
+                          <StackPanel>
+                            <Grid MinHeight="44" ColumnDefinitions="Auto,*,Auto">
+                              <c:StateIcon Width="24" Height="24" Level="{Binding Level}" IsVisible="{Binding IsKnown}" />
+                              <c:LineIcon Width="24"
+                                          Height="24"
+                                          Data="{StaticResource Icon.Info}"
+                                          Foreground="{DynamicResource InkSoft}"
+                                          IsVisible="{Binding !IsKnown}" />
+                              <StackPanel Grid.Column="1" Margin="20,0" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Classes="strong" Text="{Binding Name}" TextWrapping="Wrap" />
+                                <TextBlock Classes="body soft" Text="{Binding Finding}" TextWrapping="Wrap" />
+                              </StackPanel>
+                              <Button Grid.Column="2"
+                                      Classes="quiet"
+                                      AutomationProperties.HelpText="{Binding Name}"
+                                      Command="{Binding ToggleCommand}"
+                                      IsVisible="{Binding CanToggle}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                  <TextBlock Text="{t:Tr components.details}" />
+                                  <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Right}">
+                                    <c:LineIcon.RenderTransform>
+                                      <RotateTransform Angle="{Binding IsOpen, Converter={x:Static t:Converters.QuarterTurn}}" />
+                                    </c:LineIcon.RenderTransform>
+                                  </c:LineIcon>
+                                </StackPanel>
+                              </Button>
+                            </Grid>
+                            <StackPanel Margin="44,8,16,8" IsVisible="{Binding IsOpen}" Spacing="12">
+                              <StackPanel Spacing="2">
+                                <TextBlock Classes="small soft" Text="{t:Tr components.why}" />
+                                <TextBlock Classes="body" Text="{Binding Why}" TextWrapping="Wrap" />
+                              </StackPanel>
+                              <StackPanel Spacing="2">
+                                <TextBlock Classes="small soft" Text="{t:Tr components.todo}" />
+                                <TextBlock Classes="body" Text="{Binding Todo}" TextWrapping="Wrap" />
+                              </StackPanel>
+                              <Button AutomationProperties.HelpText="{Binding Name}"
+                                      Command="{Binding OpenPageCommand}"
+                                      Content="{t:Tr components.page}"
+                                      IsVisible="{Binding HasPage}" />
+                            </StackPanel>
+                          </StackPanel>
+                        </Border>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-                </StackPanel>
-              </Border>
+                </Border>
+              </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-      </Border>
+        <TextBlock Classes="heading" Margin="0,8,0,-8" Text="{t:Tr components.sheets}" />
+        <Border Classes="card">
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.Styles>
+              <Style Selector="ContentPresenter:not(:nth-child(1)) > Border.part">
+                <Setter Property="BorderThickness" Value="0,1,0,0" />
+              </Style>
+            </ItemsControl.Styles>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PartRow">
+                <Border Classes="part" Padding="20,12" BorderBrush="{DynamicResource Line}">
+                  <StackPanel>
+                    <Grid MinHeight="44" ColumnDefinitions="Auto,*,Auto">
+                      <c:LineIcon Width="24" Height="24" Data="{Binding Icon, Converter={x:Static t:Converters.Icon}}" Foreground="{DynamicResource InkSoft}" />
+                      <StackPanel Grid.Column="1" Margin="20,0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Classes="strong" Text="{Binding Name}" />
+                        <DockPanel HorizontalSpacing="8">
+                          <c:StateIcon Width="16" Height="16" Level="Critical" IsVisible="{Binding HasProblem}" />
+                          <TextBlock Classes="body soft" Text="{Binding Sentence}" TextWrapping="Wrap" />
+                        </DockPanel>
+                      </StackPanel>
+                      <Button Grid.Column="2"
+                              Classes="quiet"
+                              AutomationProperties.HelpText="{Binding Name}"
+                              Command="{Binding ToggleCommand}"
+                              IsVisible="{Binding HasFacts}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Text="{t:Tr components.details}" />
+                          <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Right}">
+                            <c:LineIcon.RenderTransform>
+                              <RotateTransform Angle="{Binding IsOpen, Converter={x:Static t:Converters.QuarterTurn}}" />
+                            </c:LineIcon.RenderTransform>
+                          </c:LineIcon>
+                        </StackPanel>
+                      </Button>
+                    </Grid>
+                    <ItemsControl Margin="44,16,16,8" ItemsSource="{Binding Groups}" IsVisible="{Binding IsOpen}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Spacing="16" /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PartFacts">
+                          <StackPanel Spacing="4">
+                            <TextBlock Classes="strong trim" Text="{Binding Title}" IsVisible="{Binding HasTitle}" />
+                            <ItemsControl ItemsSource="{Binding Facts}">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:DialogFact">
+                                  <Grid MinHeight="28" ColumnDefinitions="240,*">
+                                    <TextBlock Classes="soft" Text="{Binding Label}" />
+                                    <SelectableTextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Value}" TextWrapping="Wrap" />
+                                  </Grid>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </StackPanel>
     </ScrollViewer>
   </Grid>
 </UserControl>

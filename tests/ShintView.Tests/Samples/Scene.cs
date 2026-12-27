@@ -7,6 +7,7 @@ using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.App.Views;
 using ShintView.Core.Assistant;
+using ShintView.Core.Hardware;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
 
@@ -24,8 +25,10 @@ public sealed class Scene : IDisposable
         bool isMeasured = true,
         SampleDiskActions? disk = null,
         TimeProvider? clock = null,
-        bool suggestsAnAi = true)
+        bool suggestsAnAi = true,
+        AnalysisFile? analysis = null)
     {
+        Analysis = analysis ?? SampleAnalysis.NewFile();
         Texts.Current.Use(language);
         Application.Current!.RequestedThemeVariant = theme ?? ThemeVariant.Dark;
         State = state ?? SamplePc.High;
@@ -33,7 +36,7 @@ public sealed class Scene : IDisposable
         Ai.Suggestion = suggestsAnAi ? Ai.Suggestion : null;
         Shell = new ShellViewModel(
             new Preferences(new AppSettings { HasFinishedWelcome = !isFirstLaunch }),
-            new AppServices(Programs, Disk, Sounds, new SampleIcons(), Updates, Hardware)
+            new AppServices(Programs, Disk, Sounds, new SampleIcons(), Updates, Hardware, new AnalysisServices(Analysis, Pages) { Clock = clock ?? TimeProvider.System })
             {
                 Assistant = new AssistantServices(Ai, Startup, new SampleCards(), Bin, Browser) { Clock = clock ?? TimeProvider.System },
             });
@@ -58,6 +61,10 @@ public sealed class Scene : IDisposable
     public SampleUpdates Updates { get; } = new();
 
     public SampleHardware Hardware { get; } = new();
+
+    public AnalysisFile Analysis { get; }
+
+    public SamplePages Pages { get; } = new();
 
     public SampleAi Ai { get; } = new();
 
@@ -86,6 +93,14 @@ public sealed class Scene : IDisposable
     {
         Shell.Current = Shell.Navigation.Single(item => item.Page == page);
         Settle();
+    }
+
+    public ComponentsViewModel AnalyzeComponents()
+    {
+        GoTo(Shell.Components);
+        Shell.Components.AnalyzeCommand.Execute(null);
+        Settle();
+        return Shell.Components;
     }
 
     public WorkshopViewModel OpenWorkshop()

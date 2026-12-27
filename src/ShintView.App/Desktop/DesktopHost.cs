@@ -11,6 +11,7 @@ using ShintView.App.ViewModels;
 using ShintView.App.Views;
 using ShintView.Core.Alerts;
 using ShintView.Core.Assistant;
+using ShintView.Core.Hardware;
 using ShintView.Core.Measures;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
@@ -70,7 +71,8 @@ public sealed class DesktopHost : IDisposable
         _ai = new LocalAi(new AiPlaces(() => _shell?.Disk.Tree), SuggestedAi.Tested);
         _shell = new ShellViewModel(_preferences, new AppServices(
             new ProgramCloser(_meter.Programs), _disk, _sounds, new ProgramIcons(),
-            Updates.FromGitHub(() => _lifetime.Shutdown()), new WindowsHardware())
+            Updates.FromGitHub(() => _lifetime.Shutdown()), new WindowsHardware(),
+            new AnalysisServices(new AnalysisFile(Path.Combine(Folder, "components.json")), new WindowsPages()))
         {
             Assistant = new AssistantServices(_ai, new WindowsStartup(), new ProgramCards(), new WindowsBin(), new Browser()),
         });
@@ -97,6 +99,11 @@ public sealed class DesktopHost : IDisposable
         var widget = new WidgetViewModel(_preferences.Widget, _preferences.Thresholds);
         _tray = new NotificationIcon(BuildMenu);
         _tray.Opened += OpenWindow;
+        _shell.Components.Told += new AnalysisNotice(
+            _shell.Components,
+            _preferences,
+            () => _window is { IsActive: true },
+            (title, text) => _tray.Notify(title, text, isWarning: false, OpenComponents)).Tell;
         _widget = new WidgetHost(_preferences, widget);
         _widget.Clicked += OpenWindow;
         _tray.DesktopChanged += () => Dispatcher.UIThread.Post(_widget.Refresh);
@@ -144,7 +151,7 @@ public sealed class DesktopHost : IDisposable
         if (diagnosis.Level == AlertLevel.Critical)
         {
             var text = DiagnosisText.From(diagnosis, snapshot);
-            _tray.Notify(text.Title, $"{text.Cause}\n{text.Advice}");
+            _tray.Notify(text.Title, $"{text.Cause}\n{text.Advice}", isWarning: true, OpenWindow);
         }
     }
 
@@ -236,6 +243,12 @@ public sealed class DesktopHost : IDisposable
         }
 
         _window.Activate();
+    }
+
+    private void OpenComponents()
+    {
+        _shell.OpenComponents();
+        OpenWindow();
     }
 
     private void StayOnTopOrNot()

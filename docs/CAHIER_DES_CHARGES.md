@@ -613,3 +613,68 @@ Le pourcentage peut passer de 99 % à 7 % quand le gros fichier commence. Calcul
 - Aucune autre nouvelle fonction. Même design. Textes en français et en anglais. Code propre : pas de commentaire inutile, pas de code mort.
 - Ne pas supprimer docs/captures maintenant. Ne jamais affaiblir un test. Ne jamais désactiver l'antivirus. Ne rien fusionner, ne rien publier.
 - Faire relire par un sous-agent neuf, corriger, puis attendre que tous les tests GitHub soient verts. Rapport court en français simple : chaque correction avec sa preuve, ce qui est refusé et pourquoi, ce qui n'est pas prouvé, les liens de la PR, de la démonstration et de l'installateur, et 10 essais au maximum à faire sur un vrai PC.
+
+## 15. Bêta 3 : analyse des composants (27 décembre 2026)
+
+Dernier ajout de la bêta 3, dans la page Composants, après validation des neuf corrections.
+
+### 15.1 Le bouton
+
+- À la première ouverture : une explication courte et un bouton « Analyser mes composants ». Rien n'est lu avant l'appui.
+- Pendant l'analyse : montrer ce qui est vérifié, avec « Arrêter ». Une vérification bloquée est abandonnée après quelques secondes, sans bloquer les autres.
+- Ensuite : afficher le résultat avec sa date et le bouton « Analyser à nouveau ».
+- Si l'utilisateur est parti sur un autre logiciel pendant l'analyse, une notification Windows dit qu'elle est finie.
+
+### 15.2 Résultat gardé sur le PC
+
+- Garder seulement la dernière analyse, dans le dossier local de ShintView. La page la réaffiche tout de suite, même après un redémarrage.
+- Aucun numéro de série, nom d'utilisateur, nom de PC, adresse ou identifiant unique. Rien n'est envoyé.
+- Bouton « Effacer cette analyse ». La désinstallation de ShintView l'efface aussi.
+- Fichier abîmé ou d'une ancienne version : l'ignorer et proposer une nouvelle analyse.
+- Analyse arrêtée ou ratée : garder la précédente.
+
+### 15.3 Trop d'analyses
+
+- Une seule analyse à la fois.
+- Après 5 analyses en 1 minute : pause d'une minute, dernier résultat toujours visible, message dans la page et une seule notification Windows : « Vos composants n'ont pas changé. Voici votre dernière analyse. » Appuyer dessus ouvre la page.
+- Respecter les réglages de notification et de silence. Le message dans la page reste toujours visible.
+
+### 15.4 Ce qui est vérifié, en plus des fiches actuelles
+
+- Écran : fréquence utilisée et fréquence maximale possible à la définition actuelle.
+- RAM : une seule barrette alors qu'un emplacement est libre, et vitesse réelle inférieure à celle prévue. Parler du BIOS seulement comme information, sans pousser un débutant à le modifier.
+- Disque de Windows : disque dur ou SSD.
+- Santé des disques et usure de la batterie : réutiliser les lectures existantes.
+- Appareils que Windows signale en erreur ou sans pilote. Ignorer ceux désactivés volontairement.
+- Câble réseau branché : vitesse de 100 Mb/s ou moins. Ne rien dire pour le Wi-Fi.
+- Temps depuis le dernier vrai redémarrage. Expliquer qu'avec le démarrage rapide, « Arrêter » n'est pas toujours un vrai redémarrage.
+- Mise à jour de Windows qui attend un redémarrage.
+- Mode d'alimentation économe alors que le PC est branché.
+- Antivirus et pare-feu : actifs ou non selon Windows. Lecture seulement.
+
+### 15.5 L'affichage
+
+- En haut, une phrase : « Tout va bien » ou « 2 choses à regarder ».
+- Trois groupes : « À regarder », « Tout va bien », « Pas vérifié ». Les fiches actuelles restent dessous.
+- Pour chaque point : le constat, pourquoi c'est important, quoi faire, et un bouton vers la bonne page de Windows quand elle existe.
+- Information absente ou douteuse : « Windows ne donne pas cette information ». Ne jamais inventer un problème.
+- Couleurs selon la vraie gravité. Un écran à 60 Hz est un conseil, pas une alerte rouge. Pas de note ni de score.
+- L'assistant et le diagnostic à copier peuvent utiliser ce résultat, avec sa date. Pas de nouvelle question toute prête.
+
+### 15.6 Être bien accepté par Windows
+
+- Lecture seulement, sans droits administrateur, avec des fonctions officielles de Windows. Pas de PowerShell, de commande cachée, de pilote, de test qui force le matériel ou de nouveau service.
+- Ne jamais changer un réglage, un pilote, le BIOS, l'antivirus ou le pare-feu. ShintView ouvre seulement la page de Windows.
+- Ne jamais demander de désactiver l'antivirus ou d'ajouter une exception.
+- Vérifier que l'installateur et les programmes ont un nom, un éditeur, une version, une icône et une description corrects. Ni compression cachée ni code masqué.
+- Faire analyser l'installateur final par Microsoft Defender sur la machine Windows de GitHub, sans rien désactiver. Donner le résultat exact, sans promettre que Windows n'affichera aucun avertissement.
+
+### 15.7 Preuves, règles et fin
+
+- Pour chaque vérification : un cas normal, un cas à regarder et une information absente.
+- Tests du bouton Arrêter, du fichier abîmé, du redémarrage de l'application, de la limite, de la notification unique et de l'effacement.
+- Lectures réelles sur la machine Windows de GitHub. Dire clairement ce qui n'existe pas sur cette machine.
+- Objectif : moins de 10 secondes. Aucune analyse en arrière-plan. Processeur et mémoire dans les limites déjà mesurées.
+- Captures des écrans changés et démonstration mise à jour.
+- Même design, tout avec des boutons, français et anglais. Code propre : pas de commentaire inutile, pas de code mort, pas de dépendance inutile. Aucune autre nouvelle fonction. Ne pas supprimer docs/captures maintenant. Ne jamais affaiblir un test. Ne rien fusionner, ne rien publier.
+- Relecture par un sous-agent neuf, corrections, puis tous les tests GitHub verts. Rapport court en français simple : ce qui marche avec sa preuve, ce qui n'est pas prouvé, le résultat de Microsoft Defender, les liens de la PR, de la démonstration et de l'installateur, et une seule liste de 12 essais au maximum.

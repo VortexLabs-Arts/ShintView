@@ -32,7 +32,7 @@ public sealed partial class ShellViewModel : ObservableObject
             new AsyncRelayCommand(ShowDiagnosisAsync)));
         Programs = new ProgramsViewModel(services.Programs, Pictures, AskAsync, services.Assistant, Journal.Add);
         Disk = new DiskViewModel(services.Disk, AskAsync, bin: services.Assistant?.Bin);
-        Components = new ComponentsViewModel(services.Hardware);
+        Components = new ComponentsViewModel(services.Hardware, services.Analysis);
         Widget = new WidgetEditorViewModel(preferences, OpenWorkshop);
         Settings = new SettingsViewModel(preferences, services.Sounds);
         Update = new UpdateViewModel(preferences, services.Updates);
@@ -49,7 +49,8 @@ public sealed partial class ShellViewModel : ObservableObject
                 OpenDisk,
                 () => OpenPrograms(0),
                 () => OpenPrograms(1),
-                OpenSheet),
+                OpenSheet,
+                () => Components.Analysis),
             Journal);
         Navigation =
         [
@@ -155,13 +156,15 @@ public sealed partial class ShellViewModel : ObservableObject
         }
         else if (value.Page == Components)
         {
-            _ = Components.LoadAsync();
+            Components.Open();
         }
         else if (value.Page == Assistant)
         {
             _ = Assistant?.OpenAsync();
         }
     }
+
+    public void OpenComponents() => GoTo(Components);
 
     private void OpenWorkshop(WidgetStyle? edited) =>
         Workshop = new WorkshopViewModel(Preferences, AskAsync, () => Workshop = null, edited);
@@ -203,7 +206,7 @@ public sealed partial class ShellViewModel : ObservableObject
             await AskAsync(new DialogViewModel(
                 Texts.Current["report.title"], Texts.Current["report.text"], Texts.Current["report.copy"], Texts.Current["dialog.close.short"])
             {
-                Excerpt = await DiagnosisReport.WriteAsync(reading, _hardware),
+                Excerpt = await DiagnosisReport.WriteAsync(reading, _hardware, Components.Analysis),
             });
         }
     }

@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.Core.Assistant;
+using ShintView.Core.Hardware;
 using ShintView.Core.Languages;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
@@ -17,6 +18,7 @@ public sealed partial class DemoView : UserControl, IBrowser
 {
     private static readonly Size SmallestLayout = new(1024, 688);
     private readonly DispatcherTimer _measures = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly AnalysisFile _analysis = new(Path.Combine(Path.GetTempPath(), "components.json"));
     private SampleAi _ai = new();
     private SamplePrograms _programs = new();
     private SampleState _pc = SamplePc.High;
@@ -87,7 +89,8 @@ public sealed partial class DemoView : UserControl, IBrowser
                 new SampleSounds(),
                 new SampleIcons(),
                 new SampleUpdates(),
-                new SampleHardware())
+                new SampleHardware { Pace = TimeSpan.FromSeconds(0.3) },
+                new AnalysisServices(_analysis, new SamplePages { WhenOpened = () => Tell("Ici s'ouvre la page de Windows") }))
             {
                 Assistant = new AssistantServices(
                     _ai,

@@ -190,7 +190,7 @@ public sealed class CaptureTests
         workshop.PanelIndex = (int)WorkshopPanel.Piece;
         Save(scene, "11-atelier-petite-fenetre-3-modifier", theme, language);
         workshop.LeaveCommand.Execute(null);
-        scene.GoTo(scene.Shell.Components);
+        scene.AnalyzeComponents();
         Save(scene, "11-composants-petite-fenetre-exemple", theme, language);
     }
 
@@ -200,22 +200,31 @@ public sealed class CaptureTests
     {
         using var scene = Open(theme, language);
         scene.GoTo(scene.Shell.Components);
+        Save(scene, "10-composants-0-premiere-fois", theme, language);
+        var components = scene.AnalyzeComponents();
         Save(scene, "10-composants-1-tour-exemple", theme, language);
-        scene.Shell.Components.Rows[3].IsOpen = true;
-        Save(scene, "10-composants-2-details-exemple", theme, language);
+        components.Rows[3].IsOpen = true;
+        components.Groups[1].Rows[0].IsOpen = true;
+        Save(scene, "10-composants-2-details-exemple", theme, language, height: 2300);
+        for (var turn = 1; turn <= AnalysisLimit.MostPerPeriod; turn++)
+        {
+            scene.AnalyzeComponents();
+        }
+
+        Save(scene, "10-composants-6-pause", theme, language);
 
         foreach (var (pc, number) in new[] { (ExamplePc.Laptop, 3), (ExamplePc.OldTower, 4) })
         {
             using var other = Open(theme, language);
             other.Hardware.Pc = pc;
-            other.GoTo(other.Shell.Components);
-            Save(other, $"10-composants-{number}-{pc.Name}-exemple", theme, language);
+            other.AnalyzeComponents();
+            Save(other, $"10-composants-{number}-{pc.Name}-exemple", theme, language, height: 1400);
         }
 
         using var waiting = Open(theme, language);
         waiting.Hardware.Slow.UnionWith([PartKind.Graphics, PartKind.Drives]);
         waiting.Hardware.Broken.Add(PartKind.Board);
-        waiting.GoTo(waiting.Shell.Components);
+        waiting.AnalyzeComponents();
         Save(waiting, "10-composants-5-lecture-en-cours", theme, language);
     }
 

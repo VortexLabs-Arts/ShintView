@@ -41,7 +41,8 @@ public static class MemoryTable
         {
             Total = modules.Length > 0 && modules.All(module => module.Size > 0) ? modules.Sum(module => module.Size) : null,
             Kind = Same(modules.Select(module => module.Kind)),
-            Speed = modules.Length > 0 && modules.All(module => module.Speed is not null) ? modules.Min(module => module.Speed) : null,
+            Speed = Slowest(modules, module => module.Speed),
+            RatedSpeed = Slowest(modules, module => module.RatedSpeed),
             Modules = areModules ? modules.Length : null,
             Slots = areModules ? slots.Count : null,
         };
@@ -60,14 +61,20 @@ public static class MemoryTable
                 _ => (long)size << 20,
             },
             KindOf(item[0x12]),
-            Word(item, 0x20) switch
-            {
-                0 => null,
-                Unknown => item.Length >= 0x5C && BinaryPrimitives.ReadInt32LittleEndian(item[0x58..]) is > 0 and var speed ? speed : null,
-                var speed => speed,
-            },
+            SpeedIn(item, 0x20, 0x58),
+            SpeedIn(item, 0x15, 0x54),
             item[0x0E] is SolderedChip or SolderedRow);
     }
+
+    private static int? SpeedIn(ReadOnlySpan<byte> item, int at, int highSpeedAt) => Word(item, at) switch
+    {
+        0 => null,
+        Unknown => item.Length >= highSpeedAt + 4 && BinaryPrimitives.ReadInt32LittleEndian(item[highSpeedAt..]) is > 0 and var speed ? speed : null,
+        var speed => speed,
+    };
+
+    private static int? Slowest(Module[] modules, Func<Module, int?> speedOf) =>
+        modules.Length > 0 && modules.All(module => speedOf(module) is not null) ? modules.Min(speedOf) : null;
 
     private static ushort Word(ReadOnlySpan<byte> item, int at) =>
         item.Length >= at + 2 ? BinaryPrimitives.ReadUInt16LittleEndian(item[at..]) : (ushort)0;
@@ -95,5 +102,5 @@ public static class MemoryTable
         _ => null,
     };
 
-    private readonly record struct Module(ushort Array, long? Size, string? Kind, int? Speed, bool IsSoldered);
+    private readonly record struct Module(ushort Array, long? Size, string? Kind, int? Speed, int? RatedSpeed, bool IsSoldered);
 }

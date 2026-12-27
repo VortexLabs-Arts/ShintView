@@ -34,13 +34,15 @@ public sealed class HardwareTests(ITestOutputHelper output)
     public async Task TheMemoryIsTheOneOfWindows()
     {
         var part = await ReadAsync<MemoryPart>(PartKind.Memory);
-        var windows = PowerShell.Ask("Get-CimInstance Win32_PhysicalMemory | Select-Object Capacity, ConfiguredClockSpeed, SMBIOSMemoryType");
+        var windows = PowerShell.Ask("Get-CimInstance Win32_PhysicalMemory | Select-Object Capacity, ConfiguredClockSpeed, Speed, SMBIOSMemoryType");
         output.WriteLine(string.Join('\n', windows.Select(module => module.GetRawText())));
         Assert.Equal(windows.Sum(module => module.GetProperty("Capacity").GetInt64()), part.Total);
         Assert.Equal(windows.Length, part.Modules);
         Assert.True(part.Slots >= part.Modules);
         var speed = windows.Min(module => module.GetProperty("ConfiguredClockSpeed") is { ValueKind: JsonValueKind.Number } value ? value.GetInt32() : 0);
         Assert.Equal(speed == 0 ? null : speed, part.Speed);
+        var rated = windows.Min(module => module.GetProperty("Speed") is { ValueKind: JsonValueKind.Number } value ? value.GetInt32() : 0);
+        Assert.Equal(rated == 0 ? null : rated, part.RatedSpeed);
     }
 
     [Fact]
@@ -70,6 +72,9 @@ public sealed class HardwareTests(ITestOutputHelper output)
             Assert.InRange(pair.Second.Size!.Value, pair.First.GetProperty("Size").GetInt64(), pair.First.GetProperty("Size").GetInt64() + (16L << 20));
             Assert.Equal(pair.First.GetProperty("Status").GetString() == "OK", pair.Second.Health == DriveHealth.Good);
         });
+        var windowsDrive = int.Parse(PowerShell.Run("(Get-Partition -DriveLetter $env:SystemDrive[0]).DiskNumber"), null);
+        Assert.Equal(windowsDrive, part.Drives.ToList().FindIndex(drive => drive.HoldsWindows));
+        Assert.Single(part.Drives, drive => drive.HoldsWindows);
     }
 
     [Fact]
@@ -79,6 +84,7 @@ public sealed class HardwareTests(ITestOutputHelper output)
         var before = Assert.Single((await ReadAsync<ScreensPart>(PartKind.Screens)).Screens);
         Assert.Equal((WindowsDesk.ScreenSize().Width, WindowsDesk.ScreenSize().Height), (before.Width!.Value, before.Height!.Value));
         Assert.InRange(before.Hertz!.Value, 1, 500);
+        Assert.True(before.BestHertz is null || before.BestHertz >= Math.Floor(before.Hertz.Value));
         using var zoom = new WindowsZoom();
         WindowsZoom.Change(150);
         Assert.Equal(before, Assert.Single((await ReadAsync<ScreensPart>(PartKind.Screens)).Screens));
@@ -101,6 +107,85 @@ public sealed class HardwareTests(ITestOutputHelper output)
         Assert.NotNull(part.Version);
     }
 
+    [Fact]
+    public async Task TheFaultyDevicesAreTheOnesOfWindows()
+    {
+        var part = await ReadAsync<DevicesPart>(PartKind.Devices);
+        var windows = PowerShell.Ask("Get-PnpDevice -PresentOnly | Where-Object ConfigManagerErrorCode -ne 0 | Select-Object Class, @{n='Code';e={[int]$_.ConfigManagerErrorCode}}");
+        output.WriteLine(string.Join('\n', windows.Select(device => device.GetRawText())));
+        Assert.Equal(windows.Count(device => DeviceProblem.FaultOf(device.GetProperty("Code").GetInt32()) is not null), part.Faulty.Count);
+    }
+
+    [Fact]
+    public async Task TheCableIsTheOneOfWindows()
+    {
+        var part = await ReadAsync<CablePart>(PartKind.Cable);
+        var windows = PowerShell.Ask("Get-NetAdapter -Physical | Select-Object InterfaceDescription, PhysicalMediaType, @{n='Up';e={$_.Status -eq 'Up'}}, ReceiveLinkSpeed");
+        output.WriteLine(string.Join('\n', windows.Select(card => card.GetRawText())));
+        var cables = windows.Where(card => card.GetProperty("PhysicalMediaType").GetString() == "802.3" && card.GetProperty("Up").GetBoolean()).ToArray();
+        Assert.Equal(cables.Length > 0, part.IsPlugged);
+        Assert.Equal(cables.Length == 0 ? null : cables.Max(card => card.GetProperty("ReceiveLinkSpeed").GetInt64()), part.BitsPerSecond);
+    }
+
+    [Fact]
+    public async Task TheLastRestartIsTheOneOfWindows()
+    {
+        var part = await ReadAsync<RestartPart>(PartKind.Restart);
+        var minutes = double.Parse(PowerShell.Run("[int]((Get-Date) - (Get-CimInstance Win32_OperatingSystem).LastBootUpTime).TotalMinutes"), null);
+        output.WriteLine($"{minutes} minutes in Windows");
+        Assert.Equal(minutes, part.Since.TotalMinutes, 3.0);
+    }
+
+    [Fact]
+    public async Task TheWaitingUpdateIsTheOneOfWindows()
+    {
+        var part = await ReadAsync<UpdatePart>(PartKind.Update);
+        Assert.Equal(PowerShell.Run("(New-Object -ComObject Microsoft.Update.SystemInfo).RebootRequired"), $"{part.WaitsForRestart}");
+    }
+
+    [Fact]
+    public async Task ThePowerModeIsTheOneOfWindows()
+    {
+        const string SavingPlan = "a1841308-3541-4fab-bc81-f71556f20b4a";
+        var part = await ReadAsync<PowerPart>(PartKind.Power);
+        var plan = PowerShell.Run("powercfg /getactivescheme");
+        var line = PowerShell.Run("Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus");
+        output.WriteLine($"{plan}\n{line}");
+        Assert.Equal(line switch { "Online" => true, "Offline" => false, _ => null }, part.IsPluggedIn);
+        if (plan.Contains(SavingPlan, StringComparison.OrdinalIgnoreCase))
+        {
+            Assert.True(part.SavesEnergy);
+        }
+        else
+        {
+            Assert.NotEqual(true, part.SavesEnergy);
+        }
+    }
+
+    [Fact]
+    public async Task ThePcWithoutSecurityCenterGivesNoOpinion()
+    {
+        var part = await ReadAsync<ProtectionPart>(PartKind.Protection);
+        var products = PowerShell.Run("(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction SilentlyContinue).displayName");
+        var center = PowerShell.Run("(Get-Service wscsvc -ErrorAction SilentlyContinue).Status");
+        output.WriteLine($"Security center: '{center}', antivirus: '{products}'");
+        Assert.Equal(center == "Running", part.HasAntivirus is not null);
+        Assert.Equal(center == "Running", part.HasFirewall is not null);
+    }
+
+    [Fact]
+    public async Task EverythingIsReadInLessThanTenSeconds()
+    {
+        var hardware = new WindowsHardware();
+        var watch = Stopwatch.StartNew();
+        var parts = await Task.WhenAll(Enum.GetValues<PartKind>().Select(hardware.ReadAsync));
+        output.WriteLine($"{watch.ElapsedMilliseconds} ms");
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 10);
+        var analysis = new ComponentsAnalysis(DateTimeOffset.Now, [.. parts.OfType<PcPart>()]);
+        output.WriteLine(string.Join('\n', PcChecks.Of(analysis).Select(check => $"{check.Kind}: {check.Result}")));
+        Assert.Equal(parts.Length, analysis.Parts.Count);
+    }
+
     private async Task<T> ReadAsync<T>(PartKind kind)
         where T : PcPart
     {
@@ -111,6 +196,7 @@ public sealed class HardwareTests(ITestOutputHelper output)
             GraphicsPart graphics => string.Join('\n', graphics.Cards),
             DrivesPart drives => string.Join('\n', drives.Drives),
             ScreensPart screens => string.Join('\n', screens.Screens),
+            DevicesPart devices => string.Join('\n', devices.Faulty),
             _ => "",
         };
         output.WriteLine($"{watch.ElapsedMilliseconds} ms: {part}\n{list}");

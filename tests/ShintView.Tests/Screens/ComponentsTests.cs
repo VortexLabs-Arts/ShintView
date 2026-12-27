@@ -1,0 +1,256 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
+using ShintView.App.Desktop;
+using ShintView.App.ViewModels;
+using ShintView.Core.Alerts;
+using ShintView.Core.Hardware;
+using ShintView.Core.Services;
+using ShintView.Tests.Samples;
+
+namespace ShintView.Tests.Screens;
+
+public sealed class ComponentsTests
+{
+    private readonly SampleWatch _watch = new();
+
+    [AvaloniaFact]
+    public void NothingIsReadBeforeTheButtonIsPressed()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Components);
+        Assert.True(scene.Shell.Components.IsEmpty);
+        Assert.Contains("Analyze my components", Shown(scene));
+        Assert.Empty(scene.Hardware.Asked);
+
+        scene.AnalyzeComponents();
+        Assert.Equal(Enum.GetValues<PartKind>(), scene.Hardware.Asked);
+        Assert.Contains("Analyze again", Shown(scene));
+        Assert.Contains("1 thing to look at", Shown(scene));
+        Assert.DoesNotContain("not checked", scene.Shell.Components.Date, StringComparison.Ordinal);
+        scene.GoTo(scene.Shell.Home);
+        scene.GoTo(scene.Shell.Components);
+        Assert.Equal(Enum.GetValues<PartKind>().Length, scene.Hardware.Asked.Count);
+    }
+
+    [AvaloniaFact]
+    public void ABlockedCheckIsGivenUpAndTheOthersAreKept()
+    {
+        using var scene = new Scene(clock: _watch);
+        scene.Hardware.Slow.Add(PartKind.Drives);
+        var components = scene.AnalyzeComponents();
+        Assert.True(components.IsLoading);
+        Assert.Equal([PartKind.Drives], components.Steps.Where(step => !step.IsDone).Select(step => step.Kind));
+
+        Pass(ComponentsViewModel.LongestCheck);
+        Assert.True(components.IsReady);
+        Assert.InRange(ComponentsViewModel.LongestCheck.TotalSeconds, 1, 9);
+        Assert.Equal([CheckKind.DriveHealth, CheckKind.WindowsDrive], Rows(components, CheckResult.Unknown).Select(row => row.Kind));
+        Assert.EndsWith(" · 2 points not checked", components.Date, StringComparison.Ordinal);
+        Assert.Contains(Rows(components, CheckResult.Good), row => row.Kind == CheckKind.MemorySpeed);
+
+        components.AnalyzeCommand.Execute(null);
+        Scene.Settle();
+        Assert.Single(scene.Hardware.Asked, PartKind.Drives);
+        Assert.Equal(2, scene.Hardware.Asked.Count(kind => kind == PartKind.Memory));
+    }
+
+    [AvaloniaFact]
+    public void AStoppedOrFailedAnalysisKeepsTheOneBefore()
+    {
+        using var scene = new Scene(clock: _watch);
+        var news = new List<AnalysisNews>();
+        scene.Shell.Components.Told += news.Add;
+        var components = scene.AnalyzeComponents();
+        var before = components.Analysis;
+        Assert.Single(news);
+
+        _watch.Advance(TimeSpan.FromSeconds(5));
+        scene.Hardware.Slow.Add(PartKind.Screens);
+        components.AnalyzeCommand.Execute(null);
+        Scene.Settle();
+        Assert.Contains("Stop", Shown(scene));
+        components.AnalyzeCommand.Execute(null);
+        components.AnalyzeCancelCommand.Execute(null);
+        Scene.Settle();
+        Assert.True(components.IsReady);
+        Assert.Contains("Analysis stopped.", Shown(scene));
+        Assert.Same(before, components.Analysis);
+        Assert.Equal(before!.Time, scene.Analysis.Load()!.Time);
+
+        scene.Hardware.Slow.Clear();
+        scene.Hardware.Broken.UnionWith(Enum.GetValues<PartKind>());
+        components.AnalyzeCommand.Execute(null);
+        Pass(ComponentsViewModel.LongestCheck);
+        Assert.Contains("Windows did not answer. Try again later.", Shown(scene));
+        Assert.Same(before, components.Analysis);
+        Assert.Single(news);
+    }
+
+    [AvaloniaFact]
+    public void AFirstAnalysisThatIsStoppedShowsTheFirstScreenAgain()
+    {
+        using var scene = new Scene();
+        scene.Hardware.Slow.Add(PartKind.Screens);
+        var components = scene.AnalyzeComponents();
+        components.AnalyzeCancelCommand.Execute(null);
+        Scene.Settle();
+        Assert.True(components.IsEmpty);
+        Assert.Contains("Analysis stopped.", Shown(scene));
+        Assert.Null(scene.Analysis.Load());
+    }
+
+    [AvaloniaFact]
+    public void TheLastAnalysisIsShownAfterARestartThenErased()
+    {
+        AnalysisFile file;
+        using (var first = new Scene(clock: _watch))
+        {
+            file = first.Analysis;
+            first.AnalyzeComponents();
+        }
+
+        using var scene = new Scene(analysis: file);
+        scene.GoTo(scene.Shell.Components);
+        Assert.Equal("Analysis of 14 Mar 2026 at 3:42 PM", scene.Shell.Components.Date.Replace('\u202F', ' ').Replace('\u00A0', ' '));
+        Assert.Contains(scene.Shell.Components.Date, Shown(scene));
+        Assert.Contains("Intel Core i7-13700K", scene.Shell.Components.Sheet, StringComparison.Ordinal);
+        Assert.Empty(scene.Hardware.Asked);
+
+        scene.Shell.Components.EraseCommand.Execute(null);
+        Scene.Settle();
+        Assert.True(scene.Shell.Components.IsEmpty);
+        Assert.Null(file.Load());
+        using var last = new Scene(analysis: file);
+        last.GoTo(last.Shell.Components);
+        Assert.True(last.Shell.Components.IsEmpty);
+    }
+
+    [AvaloniaFact]
+    public void TheSixthAnalysisInAMinuteWaitsAndIsToldOnce()
+    {
+        using var scene = new Scene(clock: _watch);
+        var notifications = Listen(scene, () => true);
+        for (var turn = 0; turn < AnalysisLimit.MostPerPeriod; turn++)
+        {
+            scene.AnalyzeComponents();
+        }
+
+        var asked = scene.Hardware.Asked.Count;
+        Assert.Empty(notifications);
+        var components = scene.Shell.Components;
+        for (var press = 0; press < 4; press++)
+        {
+            if (components.AnalyzeCommand.CanExecute(null))
+            {
+                components.AnalyzeCommand.Execute(null);
+            }
+
+            Pass(TimeSpan.FromSeconds(10));
+        }
+
+        Assert.Equal("Your components have not changed. Here is your last analysis.", Assert.Single(notifications).Text);
+        Assert.Contains("Your components have not changed. Here is your last analysis.", Shown(scene));
+        Assert.True(components.IsReady);
+        Assert.Equal(asked, scene.Hardware.Asked.Count);
+
+        Pass(TimeSpan.FromSeconds(21));
+        Assert.False(components.HasMessage);
+        scene.AnalyzeComponents();
+        Assert.True(scene.Hardware.Asked.Count > asked);
+        Assert.Single(notifications);
+    }
+
+    [AvaloniaFact]
+    public void SilenceStopsTheNotificationsButNotTheMessageOfThePage()
+    {
+        using var scene = new Scene(clock: _watch);
+        var notifications = Listen(scene, () => false);
+        scene.Shell.Preferences.Quiet = Quiet.Always;
+        for (var turn = 0; turn <= AnalysisLimit.MostPerPeriod; turn++)
+        {
+            scene.AnalyzeComponents();
+        }
+
+        Assert.Empty(notifications);
+        Assert.Contains("Your components have not changed. Here is your last analysis.", Shown(scene));
+    }
+
+    [AvaloniaFact]
+    public void TheEndIsToldOnlyToSomeoneWhoLeft()
+    {
+        using var scene = new Scene();
+        var isInFront = true;
+        var notifications = Listen(scene, () => isInFront);
+        scene.AnalyzeComponents();
+        Assert.Empty(notifications);
+        isInFront = false;
+        scene.AnalyzeComponents();
+        Assert.Equal(("The analysis is finished", "1 thing to look at"), Assert.Single(notifications));
+        scene.GoTo(scene.Shell.Home);
+        scene.Shell.OpenComponents();
+        Assert.Same(scene.Shell.Components, scene.Shell.Current.Page);
+    }
+
+    [AvaloniaFact]
+    public void EachPointExplainsItselfAndOpensItsPageOfWindows()
+    {
+        using var scene = new Scene();
+        scene.Hardware.Pc = ExamplePc.Laptop;
+        var components = scene.AnalyzeComponents();
+        Assert.Equal(["To look at", "Everything is fine", "Not checked"], components.Groups.Select(group => group.Title));
+        var watched = Rows(components, CheckResult.Watch);
+        Assert.Equal([CheckKind.Devices, CheckKind.Update, CheckKind.Power, CheckKind.Restart], watched.Select(row => row.Kind));
+        Assert.Equal("4 things to look at", components.Headline);
+        Assert.All(watched, row => Assert.True(row.IsOpen));
+        Assert.All(Rows(components, CheckResult.Good), row => Assert.Equal("Nothing to do.", row.Todo));
+        foreach (var row in watched.Where(row => row.HasPage))
+        {
+            row.OpenPageCommand.Execute(null);
+        }
+
+        Assert.Equal([WindowsPage.Drivers, WindowsPage.Update, WindowsPage.Power], scene.Pages.Opened);
+    }
+
+    [AvaloniaFact]
+    public async Task TheDiagnosisAndTheAssistantGiveTheDateOfTheAnalysis()
+    {
+        using var scene = new Scene(clock: _watch);
+        Assert.DoesNotContain("Analysis of", await ReportAsync(scene), StringComparison.Ordinal);
+        scene.Hardware.Pc = ExamplePc.OldTower;
+        scene.AnalyzeComponents();
+        var report = await ReportAsync(scene);
+        Assert.Contains("Analysis of 14 Mar 2026", report, StringComparison.Ordinal);
+        Assert.Contains("- Windows disk: Windows is on a hard disk, slower than an SSD.", report, StringComparison.Ordinal);
+
+        scene.OpenAssistant();
+        await scene.Assistant.AskReadyAsync(Core.Assistant.AssistantTopic.Slowness);
+        var note = scene.Assistant.Answer!.Note!;
+        Assert.StartsWith("Analysis of 14 Mar 2026", note, StringComparison.Ordinal);
+        Assert.Contains("Windows is on a hard disk", note, StringComparison.Ordinal);
+        Assert.DoesNotContain("Network cable", note, StringComparison.Ordinal);
+    }
+
+    private static async Task<string> ReportAsync(Scene scene) =>
+        await DiagnosisReport.WriteAsync(scene.Shell.Home.Reading!, scene.Hardware, scene.Shell.Components.Analysis);
+
+    private static List<(string Title, string Text)> Listen(Scene scene, Func<bool> isInFront)
+    {
+        var notifications = new List<(string, string)>();
+        scene.Shell.Components.Told += new AnalysisNotice(
+            scene.Shell.Components, scene.Shell.Preferences, isInFront, (title, text) => notifications.Add((title, text))).Tell;
+        return notifications;
+    }
+
+    private static IReadOnlyList<CheckRow> Rows(ComponentsViewModel components, CheckResult result) =>
+        [.. components.Groups.SelectMany(group => group.Rows).Where(row => row.Result == result)];
+
+    private static string[] Shown(Scene scene) =>
+        [.. scene.Window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text ?? "")];
+
+    private void Pass(TimeSpan time)
+    {
+        _watch.Advance(time);
+        Scene.Settle();
+    }
+}
