@@ -116,7 +116,7 @@ public sealed partial class RunningApp : IDisposable
     /// </summary>
     public string PressNotification(string text, string capture)
     {
-        Assert.Equal(0, SHQueryUserNotificationState(out var state));
+        var state = NotificationState();
         Capture($"{capture}, a l'instant");
         OpenNotifications();
         if (state == QuietTime)
@@ -140,10 +140,15 @@ public sealed partial class RunningApp : IDisposable
     /// <summary>The machine of GitHub starts with "Do not disturb", which hides every notification.</summary>
     public void AllowNotifications()
     {
+        if (NotificationState() == QuietTime)
+        {
+            return;
+        }
+
         OpenNotifications();
         if (OnDesktop("Do not disturb is on") is not null)
         {
-            Keyboard.Type(VirtualKeyShort.SPACE);
+            _automation.FocusedElement().Click();
             WaitFor("the end of Do not disturb", () => OnDesktop("Do not disturb is on") is null ? "off" : null);
         }
 
@@ -219,6 +224,12 @@ public sealed partial class RunningApp : IDisposable
 
         Process.Dispose();
         _automation.Dispose();
+    }
+
+    public static int NotificationState()
+    {
+        Assert.Equal(0, SHQueryUserNotificationState(out var state));
+        return state;
     }
 
     private static void OpenNotifications()

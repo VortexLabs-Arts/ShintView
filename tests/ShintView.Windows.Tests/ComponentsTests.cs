@@ -61,6 +61,7 @@ public sealed class ComponentsTests(ITestOutputHelper output)
     public void TheEndAndThePauseAreToldByWindows()
     {
         using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, ShowsWidget = false });
+        output.WriteLine($"Notification state of Windows: {RunningApp.NotificationState()}");
         app.AllowNotifications();
         app.Click("Components", ControlType.ListItem);
         var analyze = app.Find("Analyze my components", ControlType.Button);
