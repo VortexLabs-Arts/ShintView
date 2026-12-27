@@ -55,9 +55,8 @@
               <DataTemplate x:DataType="vm:CheckStep">
                 <Grid MinHeight="32" ColumnDefinitions="*,Auto,Auto">
                   <TextBlock VerticalAlignment="Center" Text="{Binding Name}" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="1" Classes="small soft" Text="{t:Tr components.step.waiting}" IsVisible="{Binding !IsDone}" />
-                  <TextBlock Grid.Column="1" Classes="small soft" Text="{t:Tr components.step.done}" IsVisible="{Binding IsDone}" />
-                  <c:LineIcon Grid.Column="2" Width="16" Height="16" Margin="8,0,0,0" Data="{StaticResource Icon.Check}" IsVisible="{Binding IsDone}" />
+                  <TextBlock Grid.Column="1" Classes="small soft" Text="{Binding Status}" />
+                  <c:LineIcon Grid.Column="2" Width="16" Height="16" Margin="8,0,0,0" Data="{StaticResource Icon.Check}" IsVisible="{Binding HasAnswered, TargetNullValue=False}" />
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ShintView.App.Theme;
 using ShintView.Core.Alerts;
 using ShintView.Core.Hardware;
 using ShintView.Core.Services;
@@ -15,9 +16,23 @@ public sealed partial class CheckStep(PartKind kind) : ObservableObject
     public string Name => PartText.NameOf(Kind);
 
     [ObservableProperty]
-    public partial bool IsDone { get; set; }
+    [NotifyPropertyChangedFor(nameof(IsDone), nameof(Status))]
+    public partial bool? HasAnswered { get; set; }
 
-    public void Translate() => OnPropertyChanged(nameof(Name));
+    public bool IsDone => HasAnswered is not null;
+
+    public string Status => Texts.Current[HasAnswered switch
+    {
+        null => "components.step.waiting",
+        true => "components.step.done",
+        false => "check.group.unknown",
+    }];
+
+    public void Translate()
+    {
+        OnPropertyChanged(nameof(Name));
+        OnPropertyChanged(nameof(Status));
+    }
 }
 
 public sealed partial class CheckRow(PcCheck check, ComponentsAnalysis analysis, IWindowsPages pages) : ObservableObject

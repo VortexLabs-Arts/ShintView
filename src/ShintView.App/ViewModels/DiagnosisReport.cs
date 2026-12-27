@@ -41,11 +41,11 @@ public static class DiagnosisReport
 
         IEnumerable<string> ChecksOf(ComponentsAnalysis known)
         {
-            var checks = PcChecks.Of(known).Where(check => check.Result == CheckResult.Watch).ToArray();
+            var checks = PcChecks.Of(known);
             return
             [
-                $"{CheckText.Date(known)}{colon} {CheckText.Headline(checks.Length)}",
-                .. checks.Select(check => $"- {CheckText.NameOf(check, known)}{colon} {CheckText.FindingOf(check, known)}"),
+                $"{CheckText.DateAndGaps(known, checks)}{colon} {CheckText.Headline(checks)}",
+                .. checks.Where(check => check.Result == CheckResult.Watch).Select(check => $"- {CheckText.NameOf(check, known)}{colon} {CheckText.FindingOf(check, known)}"),
             ];
         }
 

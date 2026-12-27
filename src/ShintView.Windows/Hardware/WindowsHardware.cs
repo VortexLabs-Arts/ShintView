@@ -135,7 +135,7 @@ public sealed class WindowsHardware : IHardware
                     number,
                     new PhysicalDrive
                     {
-                        Name = MakerText.Clean(disk["FriendlyName"] as string),
+                        Name = PrivateName.Without(MakerText.Clean(disk["FriendlyName"] as string)),
                         Size = size,
                         HoldsWindows = number == windows,
                         Kind = (Number(disk["BusType"]), Number(disk["MediaType"])) switch
@@ -185,8 +185,7 @@ public sealed class WindowsHardware : IHardware
             {
                 if (Number(device["ConfigManagerErrorCode"]) is { } code && DeviceProblem.FaultOf(code) is { } fault)
                 {
-                    var name = MakerText.Clean(device["Description"] as string);
-                    faulty.Add(new FaultyDevice(fault, name is null || PrivateName.IsIn(name) ? null : name));
+                    faulty.Add(new FaultyDevice(fault, PrivateName.Without(MakerText.Clean(device["Description"] as string))));
                 }
             }
         }

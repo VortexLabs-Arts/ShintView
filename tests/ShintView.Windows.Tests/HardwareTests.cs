@@ -122,8 +122,9 @@ public sealed class HardwareTests(ITestOutputHelper output)
         var part = await ReadAsync<CablePart>(PartKind.Cable);
         var windows = PowerShell.Ask("Get-NetAdapter -Physical | Select-Object InterfaceDescription, PhysicalMediaType, @{n='Up';e={$_.Status -eq 'Up'}}, ReceiveLinkSpeed");
         output.WriteLine(string.Join('\n', windows.Select(card => card.GetRawText())));
-        var cables = windows.Where(card => card.GetProperty("PhysicalMediaType").GetString() == "802.3" && card.GetProperty("Up").GetBoolean()).ToArray();
-        Assert.Equal(cables.Length > 0, part.IsPlugged);
+        var plugged = windows.Where(card => card.GetProperty("PhysicalMediaType").GetString() is "802.3" or "Unspecified" && card.GetProperty("Up").GetBoolean()).ToArray();
+        var cables = plugged.Where(card => card.GetProperty("PhysicalMediaType").GetString() == "802.3").ToArray();
+        Assert.Equal(plugged.Length > 0, part.IsPlugged);
         Assert.Equal(cables.Length == 0 ? null : cables.Max(card => card.GetProperty("ReceiveLinkSpeed").GetInt64()), part.BitsPerSecond);
     }
 
@@ -152,14 +153,7 @@ public sealed class HardwareTests(ITestOutputHelper output)
         var line = PowerShell.Run("Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus");
         output.WriteLine($"{plan}\n{line}");
         Assert.Equal(line switch { "Online" => true, "Offline" => false, _ => null }, part.IsPluggedIn);
-        if (plan.Contains(SavingPlan, StringComparison.OrdinalIgnoreCase))
-        {
-            Assert.True(part.SavesEnergy);
-        }
-        else
-        {
-            Assert.NotEqual(true, part.SavesEnergy);
-        }
+        Assert.Equal(plan.Contains(SavingPlan, StringComparison.OrdinalIgnoreCase), part.SavesEnergy);
     }
 
     [Fact]

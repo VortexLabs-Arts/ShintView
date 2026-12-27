@@ -37,12 +37,13 @@ public static class MemoryTable
         slots.RemoveAll(slot => !arrays.Contains(slot.Array));
         var modules = slots.Where(slot => slot.Size != 0).ToArray();
         var areModules = modules.Length > 0 && !modules.Any(module => module.IsSoldered);
+        var (speed, rated) = (Slowest(modules, module => module.Speed), Slowest(modules, module => module.RatedSpeed));
         return new MemoryPart
         {
             Total = modules.Length > 0 && modules.All(module => module.Size > 0) ? modules.Sum(module => module.Size) : null,
             Kind = Same(modules.Select(module => module.Kind)),
-            Speed = Slowest(modules, module => module.Speed),
-            RatedSpeed = Slowest(modules, module => module.RatedSpeed),
+            Speed = IsHalf(speed, rated) ? null : speed,
+            RatedSpeed = rated,
             Modules = areModules ? modules.Length : null,
             Slots = areModules ? slots.Count : null,
         };
@@ -63,7 +64,7 @@ public static class MemoryTable
             KindOf(item[0x12]),
             SpeedIn(item, 0x20, 0x58),
             SpeedIn(item, 0x15, 0x54),
-            item[0x0E] is SolderedChip or SolderedRow);
+            item[0x0E] is SolderedChip or SolderedRow || KindOf(item[0x12])?.StartsWith("LP", StringComparison.Ordinal) == true);
     }
 
     private static int? SpeedIn(ReadOnlySpan<byte> item, int at, int highSpeedAt) => Word(item, at) switch
@@ -75,6 +76,9 @@ public static class MemoryTable
 
     private static int? Slowest(Module[] modules, Func<Module, int?> speedOf) =>
         modules.Length > 0 && modules.All(module => speedOf(module) is not null) ? modules.Min(speedOf) : null;
+
+    // Some boards give one speed in MHz and the other in MT/s, twice as many: such a "half speed" is not a real one.
+    private static bool IsHalf(int? speed, int? rated) => Math.Abs((2.0 * speed / rated ?? 0) - 1) < 0.05;
 
     private static ushort Word(ReadOnlySpan<byte> item, int at) =>
         item.Length >= at + 2 ? BinaryPrimitives.ReadUInt16LittleEndian(item[at..]) : (ushort)0;

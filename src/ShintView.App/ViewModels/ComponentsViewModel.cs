@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using ShintView.App.Theme;
 using ShintView.Core.Alerts;
 using ShintView.Core.Hardware;
 using ShintView.Core.Services;
@@ -127,7 +126,9 @@ public sealed partial class ComponentsViewModel : PageViewModel
 
     public string CopyText => Text[WasCopied ? "components.copied" : CopyFailed ? "components.copy.failed" : "components.copy"];
 
-    public string Sheet => string.Join("\n\n", Rows.Select(row => string.Join(
+    public string Sheet => string.Join("\n\n", Rows.Select(SheetOf).Prepend(Date));
+
+    private string SheetOf(PartRow row) => string.Join(
         '\n',
         [
             $"{row.Name}{Text["components.colon"]} {row.Sentence}",
@@ -136,7 +137,7 @@ public sealed partial class ComponentsViewModel : PageViewModel
                 .. group.HasTitle ? (string[])[$"  {group.Title}"] : [],
                 .. group.Facts.Select(fact => $"  - {fact.Label}{Text["components.colon"]} {fact.Value}"),
             ]),
-        ])));
+        ]);
 
     public async Task CopyAsync(Func<string, Task> copy)
     {
@@ -187,7 +188,7 @@ public sealed partial class ComponentsViewModel : PageViewModel
         MessageKey = null;
         foreach (var step in Steps)
         {
-            step.IsDone = false;
+            step.HasAnswered = null;
         }
 
         OnPropertyChanged(nameof(DonePercent));
@@ -196,12 +197,13 @@ public sealed partial class ComponentsViewModel : PageViewModel
         try
         {
             var parts = (await Task.WhenAll(Steps.Select(step => ReadAsync(step, stop)))).OfType<PcPart>().ToArray();
-            isFinished = parts.Length > 0;
+            var analysis = new ComponentsAnalysis(_services.Clock.GetLocalNow(), parts);
+            isFinished = PcChecks.SaysSomething(analysis);
             if (isFinished)
             {
                 _isLoaded = true;
-                _analysis = new ComponentsAnalysis(_services.Clock.GetLocalNow(), parts);
-                _services.File.Save(_analysis);
+                _analysis = analysis;
+                _services.File.Save(analysis);
             }
             else
             {
@@ -265,7 +267,7 @@ public sealed partial class ComponentsViewModel : PageViewModel
         }
 
         stop.ThrowIfCancellationRequested();
-        step.IsDone = true;
+        step.HasAnswered = part is not null;
         OnPropertyChanged(nameof(DonePercent));
         return part;
     }
@@ -278,7 +280,8 @@ public sealed partial class ComponentsViewModel : PageViewModel
             return;
         }
 
-        var checks = PcChecks.Of(analysis).Select(check => new CheckRow(check, analysis, _services.Pages)).ToLookup(row => row.Result);
+        var checks = PcChecks.Of(analysis);
+        var rows = checks.Select(check => new CheckRow(check, analysis, _services.Pages)).ToLookup(row => row.Result);
         Groups =
         [
             .. new[]
@@ -286,14 +289,11 @@ public sealed partial class ComponentsViewModel : PageViewModel
                 (Key: "check.group.watch", Result: CheckResult.Watch),
                 (Key: "check.group.good", Result: CheckResult.Good),
                 (Key: "check.group.unknown", Result: CheckResult.Unknown),
-            }.Where(group => checks[group.Result].Any()).Select(group => new CheckGroup(Text[group.Key], [.. checks[group.Result]])),
+            }.Where(group => rows[group.Result].Any()).Select(group => new CheckGroup(Text[group.Key], [.. rows[group.Result]])),
         ];
-        Headline = CheckText.Headline(checks[CheckResult.Watch].Count());
-        Level = checks[CheckResult.Watch].Select(row => row.Level).DefaultIfEmpty().Max();
-        var unknown = checks[CheckResult.Unknown].Count();
-        Date = unknown == 0
-            ? CheckText.Date(analysis)
-            : $"{CheckText.Date(analysis)} · {(unknown == 1 ? Text["components.unknown.one"] : Text.Format("components.unknown.many", ("count", Texts.Format.Count(unknown))))}";
+        Headline = CheckText.Headline(checks);
+        Level = checks.Max(check => check.Level);
+        Date = CheckText.DateAndGaps(analysis, checks);
         foreach (var row in Rows)
         {
             row.Part = analysis.Find(row.Kind);

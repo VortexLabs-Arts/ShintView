@@ -33,17 +33,28 @@ internal static class Screens
     private static PcScreen Describe(DISPLAYCONFIG_PATH_INFO path, DISPLAYCONFIG_MODE_INFO[] modes)
     {
         var mode = path.sourceInfo.Anonymous.modeInfoIdx;
-        var rate = path.targetInfo.refreshRate;
         var screen = new PcScreen
         {
             Name = NameOf(path.targetInfo),
-            Hertz = rate.Denominator == 0 || rate.Numerator == 0 ? null : (double)rate.Numerator / rate.Denominator,
+            Hertz = HertzOf(path.targetInfo, modes),
             BestHertz = BestHertzOf(path.sourceInfo),
         };
         return mode < modes.Length && modes[mode].infoType == DISPLAYCONFIG_MODE_INFO_TYPE.DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE
             ? screen with { Width = (int)modes[mode].Anonymous.sourceMode.width, Height = (int)modes[mode].Anonymous.sourceMode.height }
             : screen;
     }
+
+    // With a dynamic rate, Windows can give the calm rate for the path and the real one for its mode.
+    private static double? HertzOf(DISPLAYCONFIG_PATH_TARGET_INFO target, DISPLAYCONFIG_MODE_INFO[] modes)
+    {
+        var mode = target.Anonymous.modeInfoIdx;
+        var real = mode < modes.Length && modes[mode].infoType == DISPLAYCONFIG_MODE_INFO_TYPE.DISPLAYCONFIG_MODE_INFO_TYPE_TARGET
+            ? modes[mode].Anonymous.targetMode.targetVideoSignalInfo.vSyncFreq
+            : default;
+        return Math.Max(Hertz(target.refreshRate), Hertz(real)) is > 0 and var hertz ? hertz : null;
+    }
+
+    private static double Hertz(DISPLAYCONFIG_RATIONAL rate) => rate.Denominator == 0 ? 0 : (double)rate.Numerator / rate.Denominator;
 
     private static unsafe int? BestHertzOf(DISPLAYCONFIG_PATH_SOURCE_INFO source)
     {
@@ -99,7 +110,7 @@ internal static class Screens
                 id = target.id,
             },
         };
-        return PInvoke.DisplayConfigGetDeviceInfo(ref name.header) == 0 ? MakerText.Clean(name.monitorFriendlyDeviceName.ToString()) : null;
+        return PInvoke.DisplayConfigGetDeviceInfo(ref name.header) == 0 ? PrivateName.Without(MakerText.Clean(name.monitorFriendlyDeviceName.ToString())) : null;
     }
 
     private static void Check(WIN32_ERROR error)

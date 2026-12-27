@@ -44,6 +44,10 @@ public static class PcChecks
     /// <summary>Tells what deserves attention, most serious first. A check without meaning on this PC, like the battery of a tower, is left out.</summary>
     public static IReadOnlyList<PcCheck> Of(ComponentsAnalysis analysis) => [.. All(analysis).OrderByDescending(check => check.Level)];
 
+    /// <summary>The time since the last restart is always known: alone, it does not make an analysis.</summary>
+    public static bool SaysSomething(ComponentsAnalysis analysis) =>
+        All(analysis).Any(check => check.Result != CheckResult.Unknown && check.Kind != CheckKind.Restart);
+
     private static IEnumerable<PcCheck> All(ComponentsAnalysis analysis)
     {
         var drives = analysis.Find<DrivesPart>()?.Drives ?? [];

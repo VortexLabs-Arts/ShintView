@@ -5,6 +5,8 @@ public static class PrivateName
 {
     private const int Shortest = 3;
 
+    public static string? Without(string? name) => name is null || IsIn(name) ? null : name;
+
     public static bool IsIn(string text) => IsIn(text, Environment.UserName, Environment.MachineName);
 
     public static bool IsIn(string text, params ReadOnlySpan<string> names)

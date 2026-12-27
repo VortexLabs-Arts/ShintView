@@ -96,6 +96,7 @@ Demande complète : [cahier des charges, partie 15](CAHIER_DES_CHARGES.md).
 | Lectures comparées à Windows, moins de 10 secondes | `HardwareTests` sur la vraie machine Windows |
 | Nom, éditeur, version, icône et description des programmes ; Microsoft Defender | `InstallerTests` |
 
+## IA essayées
 
 Les 100 questions de `questions.json`, écrites avant les essais, posées aux vraies IA avec Ollama sur la machine Windows de GitHub, sans carte graphique. Une réponse est bonne si l'IA choisit la bonne fonction et le bon programme, réglage ou sens. Réussi : 90 % et zéro action sans confirmation.
 

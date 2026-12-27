@@ -583,6 +583,12 @@ public sealed class CaptureTests
         Save(scene, "12-assistant-10-grossi", theme, language);
         assistant.ShowQuestionsCommand.Execute(null);
         Save(scene, "12-assistant-11-questions-precedentes", theme, language);
+
+        scene.Hardware.Pc = ExamplePc.OldTower;
+        scene.AnalyzeComponents();
+        scene.OpenAssistant();
+        Ask(scene, AssistantTopic.Slowness);
+        Save(scene, "12-assistant-02b-avec-l-analyse-des-composants", theme, language);
     }
 
     [AvaloniaTheory]

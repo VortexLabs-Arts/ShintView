@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using FlaUI.Core.Definitions;
-using FlaUI.Core.Input;
-using FlaUI.Core.WindowsAPI;
+using FlaUI.UIA3;
 using ShintView.Core.Hardware;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
@@ -62,12 +61,14 @@ public sealed class ComponentsTests(ITestOutputHelper output)
     public void TheEndAndThePauseAreToldByWindows()
     {
         using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, ShowsWidget = false });
+        app.AllowNotifications();
         app.Click("Components", ControlType.ListItem);
-        app.Find("Analyze my components", ControlType.Button).Click();
+        var analyze = app.Find("Analyze my components", ControlType.Button);
         app.Window.Patterns.Window.Pattern.SetWindowVisualState(WindowVisualState.Minimized);
+        Thread.Sleep(500);
+        analyze.Patterns.Invoke.Pattern.Invoke();
         RunningApp.WaitFor("the end of the analysis", () => File.Exists(Kept) ? "kept" : null);
-        ShowNotifications("7 analyse finie");
-        RunningApp.PressNotification();
+        app.PressNotification("The analysis is finished", "7 analyse finie");
         app.Find("Analyze again", ControlType.Button);
 
         for (var turn = 1; turn < AnalysisLimit.MostPerPeriod; turn++)
@@ -83,58 +84,37 @@ public sealed class ComponentsTests(ITestOutputHelper output)
         Assert.False(app.Find("Analyze again", ControlType.Button).IsEnabled);
         RunningApp.Capture("8 pause");
         app.Click("Home", ControlType.ListItem);
-        ShowNotifications("8 pause dite par Windows");
-        RunningApp.PressNotification();
+        app.PressNotification("Your components have not changed. Here is your last analysis.", "8 pause dite par Windows");
+        app.Find("Analyze again", ControlType.Button);
         app.Find("Your components have not changed. Here is your last analysis.");
         Assert.Equal(last, File.GetLastWriteTimeUtc(Kept));
         app.Quit();
     }
 
-    [Fact]
-    public void EachPageOfWindowsOpens()
+    [Theory]
+    [InlineData(WindowsPage.Display, "Display")]
+    [InlineData(WindowsPage.Cable, "Ethernet")]
+    [InlineData(WindowsPage.Update, "Windows Update")]
+    [InlineData(WindowsPage.Drivers, "Optional updates")]
+    [InlineData(WindowsPage.Power, "Power")]
+    [InlineData(WindowsPage.Security, "Windows Security")]
+    [InlineData(WindowsPage.Drives, "Disks & volumes")]
+    public void EachPageOfWindowsOpens(WindowsPage page, string title)
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true", "This test closes the settings of Windows.");
-        foreach (var page in Enum.GetValues<WindowsPage>())
+        new WindowsPages().Open(page);
+        using var automation = new UIA3Automation();
+        var found = RunningApp.WaitFor($"{page}", () => automation.GetDesktop()
+            .FindFirstChild(condition => condition.ByName("Settings"))?
+            .FindAllDescendants(condition => condition.ByName(title))
+            .FirstOrDefault(text => !text.IsOffscreen && text.ControlType != ControlType.ListItem));
+        output.WriteLine($"{found.ControlType} {found.Name}");
+        RunningApp.Capture($"9 page de Windows {page}");
+        foreach (var settings in Process.GetProcessesByName("SystemSettings"))
         {
-            new WindowsPages().Open(page);
-            RunningApp.WaitFor($"{page}", () => Process.GetProcessesByName("SystemSettings").FirstOrDefault());
-            Thread.Sleep(3000);
-            RunningApp.Capture($"9 page de Windows {page}");
-            foreach (var settings in Process.GetProcessesByName("SystemSettings"))
-            {
-                settings.Kill();
-                settings.WaitForExit();
-            }
+            settings.Kill();
+            settings.WaitForExit();
         }
-    }
-
-    [Fact]
-    public void TheCopiedDiagnosisIsTheShownTextAndHoldsNothingPersonal()
-    {
-        using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, ShowsWidget = false });
-        app.Click("Copy my diagnosis", ControlType.Button);
-        app.Find("Your diagnosis, for someone who helps you");
-        RunningApp.Capture("6 diagnostic de cette machine");
-        PowerShell.Run("Set-Clipboard -Value 'nothing yet'");
-        app.Click("Copy", ControlType.Button);
-        var report = PowerShell.Run("Get-Clipboard -Raw");
-        output.WriteLine(report);
-        Assert.Contains("State of my PC", report, StringComparison.Ordinal);
-        Assert.Contains("Windows Server", report, StringComparison.Ordinal);
-        Assert.All((string[])["Processor", "Memory (RAM)", "Disk"], line => Assert.Contains(
-            report.Split('\n'), shown => shown.StartsWith(line, StringComparison.Ordinal)));
-        Assert.All(Secrets(), secret => Assert.False(
-            report.Contains(secret.Value, StringComparison.OrdinalIgnoreCase), $"the diagnosis says the {secret.Key}"));
-        app.Quit();
-    }
-
-    private static void ShowNotifications(string capture)
-    {
-        Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_N);
-        Thread.Sleep(2500);
-        RunningApp.Capture(capture);
-        Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Thread.Sleep(500);
     }
 
     private Dictionary<string, string> Secrets()

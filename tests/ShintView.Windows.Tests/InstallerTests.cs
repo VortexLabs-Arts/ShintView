@@ -41,6 +41,7 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
         Assert.All(Shortcuts, shortcut => Assert.True(File.Exists(shortcut), shortcut));
         var version = Version();
         output.WriteLine($"Version {version}");
+        output.WriteLine($"{FileVersionInfo.GetVersionInfo(Path.Combine(Installed, "Update.exe"))}");
         foreach (var process in Process.GetProcessesByName("ShintView"))
         {
             process.Kill();
@@ -145,7 +146,7 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
         foreach (var (program, says) in found)
         {
             output.WriteLine($"{Path.GetFileName(program)}: {says.ProductName} | {says.CompanyName} | {says.ProductVersion} | {says.FileVersion} | {says.FileDescription} | "
-                + $"{IconsOf(program)} icons | {Run("powershell.exe", "-NoProfile", "-Command", $"(Get-AuthenticodeSignature '{program}').Status").Trim()}");
+                + $"{IconsOf(program)} icons | {Run("pwsh", "-NoProfile", "-Command", $"(Get-AuthenticodeSignature '{program}').Status").Trim()}");
         }
 
         Assert.All(found, one =>

@@ -19,7 +19,7 @@ public sealed class CheckTests
         { "modules, one slot", CheckKind.MemoryModules, new MemoryPart { Modules = 1, Slots = 1 }, CheckResult.Good, "No free slot: nothing to add." },
         { "modules, to look at", CheckKind.MemoryModules, new MemoryPart { Modules = 1, Slots = 2 }, CheckResult.Watch, "Only one module, while a slot is free." },
         { "modules, unknown", CheckKind.MemoryModules, new MemoryPart(), CheckResult.Unknown, Unknown },
-        { "speed, normal", CheckKind.MemorySpeed, new MemoryPart { Speed = 5986, RatedSpeed = 6000 }, CheckResult.Good, "5,986 MT/s, the expected speed." },
+        { "speed, normal", CheckKind.MemorySpeed, new MemoryPart { Speed = 5986, RatedSpeed = 6000 }, CheckResult.Good, "5,986 MT/s. Windows reports no higher speed." },
         { "speed, to look at", CheckKind.MemorySpeed, new MemoryPart { Speed = 4800, RatedSpeed = 6000 }, CheckResult.Watch, "4,800 MT/s, while the modules can reach 6,000 MT/s." },
         { "speed, unknown", CheckKind.MemorySpeed, new MemoryPart { Speed = 4800 }, CheckResult.Unknown, Unknown },
         { "Windows disk, normal", CheckKind.WindowsDrive, WindowsOn(DriveKind.NvmeSsd), CheckResult.Good, "Windows is on an SSD, a fast disk." },
@@ -35,15 +35,15 @@ public sealed class CheckTests
         { "battery, unknown", CheckKind.Battery, new BatteryPart(), CheckResult.Unknown, Unknown },
         { "devices, normal", CheckKind.Devices, new DevicesPart([]), CheckResult.Good, "No device in error." },
         { "devices, failing", CheckKind.Devices, new DevicesPart([new(DeviceFault.Failing, "Sound card")]), CheckResult.Watch, "Windows reports a problem: Sound card." },
-        { "devices, no driver", CheckKind.Devices, new DevicesPart([new(DeviceFault.NoDriver, null)]), CheckResult.Watch, "A driver is missing: Name not available." },
+        { "devices, no driver", CheckKind.Devices, new DevicesPart([new(DeviceFault.NoDriver, null)]), CheckResult.Watch, "A driver is missing: a device without a name." },
         { "cable, normal", CheckKind.Cable, Cable(2_500_000_000), CheckResult.Good, "Connected at 2.5 Gb/s." },
         { "cable, to look at", CheckKind.Cable, Cable(100_000_000), CheckResult.Watch, "Connected at only 100 Mb/s." },
         { "cable, unknown", CheckKind.Cable, Cable(null), CheckResult.Unknown, Unknown },
-        { "restart, normal", CheckKind.Restart, new RestartPart(TimeSpan.FromDays(6.9)), CheckResult.Good, "6 days ago." },
-        { "restart, to look at", CheckKind.Restart, new RestartPart(TimeSpan.FromDays(7)), CheckResult.Watch, "7 days ago." },
+        { "restart, normal", CheckKind.Restart, new RestartPart(TimeSpan.FromDays(6.9)), CheckResult.Good, "On 7 Mar 2026." },
+        { "restart, to look at", CheckKind.Restart, new RestartPart(TimeSpan.FromDays(7)), CheckResult.Watch, "On 7 Mar 2026, 7 days before this analysis." },
         { "update, normal", CheckKind.Update, new UpdatePart(false), CheckResult.Good, "No update is waiting for a restart." },
         { "update, to look at", CheckKind.Update, new UpdatePart(true), CheckResult.Watch, "An update is waiting for a restart." },
-        { "power, normal", CheckKind.Power, Power(true, false), CheckResult.Good, "The PC is plugged in and Windows does not slow it down." },
+        { "power, normal", CheckKind.Power, Power(true, false), CheckResult.Good, "The PC is plugged in and Windows is not in an energy saving mode." },
         { "power, to look at", CheckKind.Power, Power(true, true), CheckResult.Watch, "The PC is plugged in, but Windows saves energy." },
         { "power, unknown mode", CheckKind.Power, Power(true, null), CheckResult.Unknown, Unknown },
         { "power, unknown plug", CheckKind.Power, Power(null, true), CheckResult.Unknown, Unknown },
@@ -104,6 +104,7 @@ public sealed class CheckTests
     [InlineData(0, null)]
     [InlineData(22, null)]
     [InlineData(29, null)]
+    [InlineData(32, null)]
     [InlineData(45, null)]
     [InlineData(28, DeviceFault.NoDriver)]
     [InlineData(10, DeviceFault.Failing)]
@@ -127,6 +128,38 @@ public sealed class CheckTests
         var table = SampleMemoryTable.Of(
             SampleMemoryTable.Bank(1), SampleMemoryTable.Module(1, 16384, 0x22, 6000, realSpeed: 4800), SampleMemoryTable.Module(1, 16384, 0x22, 5600, realSpeed: 4800));
         Assert.Equal((4800, 5600), (MemoryTable.Read(table).Speed, MemoryTable.Read(table).RatedSpeed));
+    }
+
+    [Theory]
+    [InlineData(2133, 1067, null)]
+    [InlineData(3200, 1600, null)]
+    [InlineData(6000, 4800, 4800)]
+    [InlineData(3600, 2133, 2133)]
+    public void ASpeedGivenInAnotherUnitIsNotBelieved(int rated, int used, int? shown) => Assert.Equal(
+        shown,
+        MemoryTable.Read(SampleMemoryTable.Of(
+            SampleMemoryTable.Bank(1), SampleMemoryTable.Module(1, 8192, 0x1A, (ushort)rated, realSpeed: (ushort)used))).Speed);
+
+    [Fact]
+    public void SolderedMemoryIsNeverAMissingModule()
+    {
+        var memory = MemoryTable.Read(SampleMemoryTable.Of(
+            SampleMemoryTable.Bank(1), SampleMemoryTable.Module(1, 16384, 0x23, 6400, realSpeed: 6400, shape: 0x0D), SampleMemoryTable.Empty(1)));
+        Assert.Null(memory.Modules);
+        Assert.Equal(CheckResult.Unknown, Assert.Single(PcChecks.Of(Of(memory)), check => check.Kind == CheckKind.MemoryModules).Result);
+    }
+
+    [AvaloniaFact]
+    public void EverythingIsFineIsOnlySaidWhenEverythingWasChecked()
+    {
+        Texts.Current.Use("en");
+        var fine = new PcCheck(CheckKind.Update, CheckResult.Good);
+        var unknown = new PcCheck(CheckKind.Antivirus, CheckResult.Unknown);
+        var watch = new PcCheck(CheckKind.Restart, CheckResult.Watch, AlertLevel.Watch);
+        Assert.Equal("Everything is fine", CheckText.Headline([fine]));
+        Assert.Equal("Nothing to report in what was checked", CheckText.Headline([fine, unknown]));
+        Assert.Equal("1 thing to look at", CheckText.Headline([fine, unknown, watch]));
+        Assert.Equal("2 things to look at", CheckText.Headline([watch, watch]));
     }
 
     [Theory]

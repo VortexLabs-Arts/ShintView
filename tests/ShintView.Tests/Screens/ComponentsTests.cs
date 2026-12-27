@@ -40,10 +40,12 @@ public sealed class ComponentsTests
         scene.Hardware.Slow.Add(PartKind.Drives);
         var components = scene.AnalyzeComponents();
         Assert.True(components.IsLoading);
-        Assert.Equal([PartKind.Drives], components.Steps.Where(step => !step.IsDone).Select(step => step.Kind));
+        var blocked = Assert.Single(components.Steps, step => !step.IsDone);
+        Assert.Equal((PartKind.Drives, "Checking"), (blocked.Kind, blocked.Status));
 
         Pass(ComponentsViewModel.LongestCheck);
         Assert.True(components.IsReady);
+        Assert.Equal("Not checked", blocked.Status);
         Assert.InRange(ComponentsViewModel.LongestCheck.TotalSeconds, 1, 9);
         Assert.Equal([CheckKind.DriveHealth, CheckKind.WindowsDrive], Rows(components, CheckResult.Unknown).Select(row => row.Kind));
         Assert.EndsWith(" · 2 points not checked", components.Date, StringComparison.Ordinal);
@@ -85,6 +87,19 @@ public sealed class ComponentsTests
         Assert.Contains("Windows did not answer. Try again later.", Shown(scene));
         Assert.Same(before, components.Analysis);
         Assert.Single(news);
+    }
+
+    [AvaloniaFact]
+    public void AnAnalysisThatSaysNothingNeverReplacesAGoodOne()
+    {
+        using var scene = new Scene();
+        var components = scene.AnalyzeComponents();
+        var before = components.Analysis;
+        scene.Hardware.Broken.UnionWith(Enum.GetValues<PartKind>().Except([PartKind.Processor, PartKind.Board, PartKind.Windows, PartKind.Restart]));
+        components.AnalyzeCommand.Execute(null);
+        Scene.Settle();
+        Assert.Same(before, components.Analysis);
+        Assert.Contains("Windows did not answer. Try again later.", Shown(scene));
     }
 
     [AvaloniaFact]
@@ -187,8 +202,9 @@ public sealed class ComponentsTests
         isInFront = false;
         scene.AnalyzeComponents();
         Assert.Equal(("The analysis is finished", "1 thing to look at"), Assert.Single(notifications));
-        scene.GoTo(scene.Shell.Home);
+        scene.OpenWorkshop();
         scene.Shell.OpenComponents();
+        Assert.True(scene.Shell.IsMainShown);
         Assert.Same(scene.Shell.Components, scene.Shell.Current.Page);
     }
 

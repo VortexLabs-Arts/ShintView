@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Avalonia.Headless.XUnit;
+using ShintView.App.ViewModels;
 using ShintView.Core.Hardware;
 using ShintView.Tests.Samples;
 
@@ -53,7 +55,7 @@ public sealed class AnalysisFileTests : IDisposable
         Assert.NotNull(File.Load());
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void AGoodFileCutAnywhereNeverStopsShintView()
     {
         File.Save(Of(ExamplePc.GamingTower));
@@ -70,7 +72,13 @@ public sealed class AnalysisFileTests : IDisposable
             System.IO.File.WriteAllBytes(Place, broken);
             if (File.Load() is { } analysis)
             {
-                PcChecks.Of(analysis);
+                Assert.All(PcChecks.Of(analysis), check => Assert.NotEmpty(new CheckRow(check, analysis, new SamplePages()).Finding));
+                Assert.All(Enum.GetValues<PartKind>().Where(kind => kind <= PartKind.Windows), kind =>
+                {
+                    var row = new PartRow(kind) { Part = analysis.Find(kind) };
+                    PartText.Describe(row);
+                    Assert.NotEmpty(row.Sentence);
+                });
             }
         }
     }

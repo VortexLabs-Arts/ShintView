@@ -13,11 +13,19 @@ public static class CheckText
 
     private static Localizer Text => Texts.Current;
 
-    public static string Headline(int count) => count switch
+    public static string Headline(IReadOnlyList<PcCheck> checks) => (checks.Count(IsToWatch), checks.Count(IsUnknown)) switch
     {
-        0 => Text["check.headline.none"],
-        1 => Text["check.headline.one"],
-        _ => Text.Format("check.headline.many", ("count", Texts.Format.Count(count))),
+        (0, 0) => Text["check.headline.none"],
+        (0, _) => Text["check.headline.partial"],
+        (1, _) => Text["check.headline.one"],
+        var (count, _) => Text.Format("check.headline.many", ("count", Texts.Format.Count(count))),
+    };
+
+    public static string DateAndGaps(ComponentsAnalysis analysis, IReadOnlyList<PcCheck> checks) => checks.Count(IsUnknown) switch
+    {
+        0 => Date(analysis),
+        1 => $"{Date(analysis)} · {Text["check.gaps.one"]}",
+        var count => $"{Date(analysis)} · {Text.Format("check.gaps.many", ("count", Texts.Format.Count(count)))}",
     };
 
     public static string Date(ComponentsAnalysis analysis) => Text.Format(
@@ -60,13 +68,20 @@ public static class CheckText
             CheckKind.MemoryModules when check.Result == CheckResult.Good && analysis.Find<MemoryPart>()?.Modules is > 1 and var modules =>
                 Text.Format("check.memory.modules.many", ("count", Texts.Format.Count(modules))),
             CheckKind.MemorySpeed => Text.Format(key, ("speed", MemorySpeed(analysis.Find<MemoryPart>()?.Speed)), ("rated", MemorySpeed(analysis.Find<MemoryPart>()?.RatedSpeed))),
-            CheckKind.Restart => Since(analysis.Find<RestartPart>()!.Since),
+            CheckKind.Restart => Text.Format(
+                key,
+                ("date", Texts.Format.Date((analysis.Time - analysis.Find<RestartPart>()!.Since).DateTime)),
+                ("count", Texts.Format.Count((int)analysis.Find<RestartPart>()!.Since.TotalDays))),
             CheckKind.Screen => Text.Format(key, ("rate", PartText.Rate(check.Screen!.Hertz)!), ("best", PartText.Rate(check.Screen.BestHertz)!)),
             CheckKind.Cable => Text.Format(key, ("speed", CableSpeed(analysis.Find<CablePart>()!.BitsPerSecond!.Value))),
             CheckKind.Battery => Text.Format("part.battery.sentence", ("percent", Texts.Format.Percent(analysis.Find<BatteryPart>()!.KeptPercent!.Value))),
             _ => Text[key],
         };
     }
+
+    private static bool IsToWatch(PcCheck check) => check.Result == CheckResult.Watch;
+
+    private static bool IsUnknown(PcCheck check) => check.Result == CheckResult.Unknown;
 
     private static bool Fails(ComponentsAnalysis analysis) =>
         analysis.Find<DrivesPart>()?.Drives.Any(drive => drive.Health == DriveHealth.FailurePredicted) == true;
@@ -75,7 +90,7 @@ public static class CheckText
     {
         var names = analysis.Find<DevicesPart>()!.Faulty
             .Where(device => device.Fault == fault)
-            .Select(device => device.Name ?? Text["part.unnamed"])
+            .Select(device => device.Name ?? Text["check.devices.unnamed"])
             .Distinct()
             .ToArray();
         var list = string.Join(", ", names.Take(MostNames));
@@ -83,13 +98,6 @@ public static class CheckText
     }
 
     private static string MemorySpeed(int? speed) => speed is { } known ? PartText.MemorySpeed(known) : "";
-
-    private static string Since(TimeSpan time) => (int)time.TotalDays switch
-    {
-        < 1 => Text["check.restart.today"],
-        1 => Text["check.restart.day"],
-        var days => Text.Format("check.restart.days", ("count", Texts.Format.Count(days))),
-    };
 
     private static string CableSpeed(long bits)
     {

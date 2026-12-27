@@ -164,7 +164,12 @@ public sealed partial class ShellViewModel : ObservableObject
         }
     }
 
-    public void OpenComponents() => GoTo(Components);
+    public void OpenComponents()
+    {
+        Workshop?.LeaveCommand.Execute(null);
+        Programs.Sheet?.CloseCommand.Execute(null);
+        GoTo(Components);
+    }
 
     private void OpenWorkshop(WidgetStyle? edited) =>
         Workshop = new WorkshopViewModel(Preferences, AskAsync, () => Workshop = null, edited);
