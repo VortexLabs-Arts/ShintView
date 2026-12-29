@@ -39,6 +39,15 @@ public sealed class SystemDriveTests(ITestOutputHelper output) : IDisposable
                 $"{whole.Size(node) / 1e9,8:0.00} GB, {(other is { } seen ? normal.Size(seen) / 1e9 : 0),6:0.00} GB without rights: {whole.Name(node)}");
         }
 
+        foreach (var (name, sort) in new[] { ("dll", DiskSort.Size), ("windows", DiskSort.Date), ("a_", DiskSort.Name) })
+        {
+            var watch = Stopwatch.StartNew();
+            var found = new FileSearch(null, IsOld: false, name) { IncludesFolders = true }
+                .In(whole, DateTime.UtcNow, DiskOrder.BiggestFirst.Press(sort), CancellationToken.None);
+            output.WriteLine($"« {name} » by {sort}: {found.Total:N0} found in {watch.ElapsedMilliseconds} ms");
+            Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(5));
+        }
+
         Assert.InRange((double)whole.Size(DiskTree.Root) / drive.Used, 0.95, 1.02);
         Assert.InRange((double)normal.Size(DiskTree.Root) / drive.Used, 0.8, 1.02);
         Assert.Empty(Process.GetProcessesByName("ShintView.Scanner"));

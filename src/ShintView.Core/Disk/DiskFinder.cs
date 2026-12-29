@@ -27,11 +27,12 @@ public static class DiskFinder
         return [.. sizes.OrderByDescending(pair => pair.Value).Select(pair => (pair.Key, pair.Value))];
     }
 
-    public static IEnumerable<int> Files(DiskTree tree, long minimumSize)
+    public static IEnumerable<int> Files(DiskTree tree, long minimumSize, bool includesFolders = false)
     {
+        var excluded = includesFolders ? NodeKinds.Removed : NodeKinds.Folder | NodeKinds.Removed;
         for (var node = 1; node < tree.Count; node++)
         {
-            if (!tree.Is(node, NodeKinds.Folder | NodeKinds.Removed) && tree.Size(node) >= minimumSize)
+            if (!tree.Is(node, excluded) && tree.Size(node) >= minimumSize)
             {
                 yield return node;
             }

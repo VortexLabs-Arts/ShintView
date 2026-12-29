@@ -6,31 +6,6 @@
              xmlns:vm="using:ShintView.App.ViewModels"
              x:Class="ShintView.App.Views.ProgramsView"
              x:DataType="vm:ProgramsViewModel">
-  <UserControl.Styles>
-    <Style Selector="Button.sort">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="Padding" Value="0" />
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <Setter Property="HorizontalContentAlignment" Value="Right" />
-    </Style>
-    <Style Selector="Button.sort TextBlock">
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="{DynamicResource InkSoft}" />
-    </Style>
-    <Style Selector="Button.sort.active TextBlock">
-      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-    </Style>
-    <Style Selector="Button.sort c|LineIcon">
-      <Setter Property="Width" Value="12" />
-      <Setter Property="Height" Value="12" />
-      <Setter Property="Data" Value="{StaticResource Icon.Up}" />
-    </Style>
-    <Style Selector="Button.sort.descending c|LineIcon">
-      <Setter Property="Data" Value="{StaticResource Icon.Down}" />
-    </Style>
-  </UserControl.Styles>
   <Grid Margin="32,44,32,24" MaxWidth="1120" RowDefinitions="Auto,*">
     <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,20">
       <TextBlock Classes="display" Text="{t:Tr programs.title}" />

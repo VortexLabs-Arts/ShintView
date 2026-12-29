@@ -20,6 +20,7 @@ using ShintView.Core.Programs;
 using ShintView.Core.Services;
 using ShintView.Core.Widgets;
 using ShintView.Tests.Samples;
+using ShintView.Tests.Screens;
 
 namespace ShintView.Tests;
 
@@ -308,6 +309,13 @@ public sealed class CaptureTests
         disk.Selected = SampleDisk.Find(SampleDisk.Tree, "Windows");
         Save(scene, "04-disque-5-dossier-protege", theme, language);
 
+        disk.Search = "mariage";
+        SortTests.WaitForSearch(scene);
+        Save(scene, "04-disque-16-recherche", theme, language);
+        disk.Search = "";
+        disk.SortByCommand.Execute(DiskSort.Date);
+        Save(scene, "04-disque-17-tri-par-date", theme, language);
+        disk.SortByCommand.Execute(DiskSort.Size);
         disk.FilterIndex = (int)DiskFilter.LargeAndOld;
         Save(scene, "04-disque-6-gros-et-anciens", theme, language);
         disk.FilterIndex = (int)DiskFilter.Duplicates;

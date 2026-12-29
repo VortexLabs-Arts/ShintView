@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using ShintView.App.ViewModels;
 
@@ -19,7 +20,10 @@ public sealed partial class DiskView : UserControl
         Map.Entered += (_, node) => Page?.OpenCommand.Execute(node);
         Map.Left += (_, _) => Page?.OpenParentCommand.Execute(null);
         Tree.DoubleTapped += (_, _) => OpenSelected();
-        Tree.KeyDown += OnTreeKeyDown;
+        Tree.AddHandler(KeyDownEvent, OnTreeKeyDown, RoutingStrategies.Tunnel);
+        List.DoubleTapped += (_, _) => ShowOnMap();
+        List.AddHandler(KeyDownEvent, (_, e) => e.Handled = e.Key == Key.Enter && e.Source is ListBoxItem && ShowOnMap(), RoutingStrategies.Tunnel);
+        SearchBox.KeyDown += (_, e) => e.Handled = e.Key == Key.Escape && ClearSearch();
     }
 
     private DiskViewModel? Page => DataContext as DiskViewModel;
@@ -43,6 +47,23 @@ public sealed partial class DiskView : UserControl
         {
             _ = Page?.RefreshPlaceAsync();
         }
+    }
+
+    private bool ShowOnMap()
+    {
+        if (List.SelectedItem is not FoundRow row || Page is not { } page)
+        {
+            return false;
+        }
+
+        page.ShowOnMapCommand.Execute(row);
+        return true;
+    }
+
+    private bool ClearSearch()
+    {
+        Page?.ClearSearchCommand.Execute(null);
+        return true;
     }
 
     private void OpenSelected()

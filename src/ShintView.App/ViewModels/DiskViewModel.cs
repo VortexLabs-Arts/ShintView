@@ -21,6 +21,13 @@ public sealed record FoundRow(
     public override string ToString() => $"{Name}, {string.Join(' ', Size, SizeNote).Trim()}";
 }
 
+public sealed record SortHeader(DiskSort Sort, string Text, string Order, bool IsActive, bool IsDescending)
+{
+    public bool IsName => Sort == DiskSort.Name;
+
+    public bool IsNumber => !IsName;
+}
+
 public sealed record Legend(string BrushKey, LiveText Text);
 
 public sealed record DiskSelection(string Name, string Size, string Facts, string Path, string? Explanation, bool IsLocked);
@@ -46,6 +53,7 @@ internal sealed class RunningScan : IDisposable
 public sealed partial class DiskViewModel : PageViewModel
 {
     private const int ManyScans = 10;
+    private const int SortedAtOnce = 20_000;
     private const long WorthReading = 1L << 30;
 
     private readonly IDiskActions _actions;
@@ -59,6 +67,7 @@ public sealed partial class DiskViewModel : PageViewModel
     private readonly TimeProvider _clock;
     private ScanProgress _progress = new(0, 0);
     private FoundItems _found = new([]);
+    private SortedFolders? _folders;
     private RunningScan? _scan;
     private int _stops;
     private CancellationTokenSource? _search;
@@ -99,6 +108,14 @@ public sealed partial class DiskViewModel : PageViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsMap), nameof(ShowsList))]
     public partial int FilterIndex { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSearch), nameof(ShowsMap), nameof(ShowsList))]
+    public partial string Search { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NameHeader), nameof(DateHeader), nameof(SizeHeader))]
+    public partial DiskOrder Order { get; private set; } = DiskOrder.BiggestFirst;
 
     [ObservableProperty]
     public partial DiskTree? Tree { get; private set; }
@@ -178,9 +195,11 @@ public sealed partial class DiskViewModel : PageViewModel
 
     public bool ShowsSelection => HasSelection && !IsMoving;
 
-    public bool ShowsMap => IsReady && Filter == DiskFilter.Everything;
+    public bool HasSearch => !string.IsNullOrWhiteSpace(Search);
 
-    public bool ShowsList => IsReady && Filter != DiskFilter.Everything;
+    public bool ShowsMap => IsReady && Filter == DiskFilter.Everything && !HasSearch;
+
+    public bool ShowsList => IsReady && !ShowsMap;
 
     public bool IsFirstScan => Tree is null;
 
@@ -195,11 +214,15 @@ public sealed partial class DiskViewModel : PageViewModel
 
     public bool FindsNothing => !HasFound && !IsSearching;
 
-    public string SearchText => Text.Format("disk.searching", ("percent", Format.Percent(_searchPercent)));
+    public string SearchText => HasSearch ? Text["disk.search.running"] : Text.Format("disk.searching", ("percent", Format.Percent(_searchPercent)));
 
-    public string SizeColumn => Text[Filter == DiskFilter.Grown ? "column.growth" : "column.size"];
+    public SortHeader NameHeader => Header(DiskSort.Name, "column.name");
 
-    public string DateColumn => Text[Filter == DiskFilter.Applications ? "column.installed" : "column.modified"];
+    public SortHeader DateHeader => Header(DiskSort.Date, Filter == DiskFilter.Applications ? "column.installed" : "column.modified");
+
+    public SortHeader SizeHeader => Header(DiskSort.Size, Filter == DiskFilter.Grown ? "column.growth" : "column.size");
+
+    private string? SearchedName => FileSearch.ReadName(Search.Replace("*", "", StringComparison.Ordinal));
 
     private DiskResult? Result => SelectedDrive is { } choice ? _results.GetValueOrDefault(choice.Drive.Root) : null;
 
@@ -255,6 +278,7 @@ public sealed partial class DiskViewModel : PageViewModel
         OnPropertyChanged(nameof(IsFirstScan));
         OnPropertyChanged(nameof(AnalyzeText));
         _expanded.Clear();
+        _folders = value is null ? null : new SortedFolders(value, Order);
         Selected = null;
         Rows = null;
         Crumbs = [];
@@ -291,9 +315,49 @@ public sealed partial class DiskViewModel : PageViewModel
 
     partial void OnFilterIndexChanged(int value)
     {
-        if (!_isTranslating)
+        if (value != 0 && HasSearch)
+        {
+            Search = "";
+        }
+        else if (!_isTranslating)
         {
             FindCommand.Execute(null);
+        }
+    }
+
+    partial void OnSearchChanged(string oldValue, string newValue)
+    {
+        if (string.IsNullOrWhiteSpace(oldValue))
+        {
+            _found = new([]);
+        }
+
+        if (HasSearch && FilterIndex != 0)
+        {
+            FilterIndex = 0;
+        }
+        else
+        {
+            FindCommand.Execute(null);
+        }
+    }
+
+    partial void OnOrderChanged(DiskOrder value)
+    {
+        if (Tree is not { } tree)
+        {
+            return;
+        }
+
+        _folders = new SortedFolders(tree, value);
+        RefreshRows();
+        if (HasSearch)
+        {
+            FindCommand.Execute(null);
+        }
+        else
+        {
+            RefreshFound();
         }
     }
 
@@ -418,6 +482,7 @@ public sealed partial class DiskViewModel : PageViewModel
     private void ShowAnotherDrive()
     {
         SuggestsLastResult = false;
+        Search = "";
         FilterIndex = 0;
         ShowResult();
     }
@@ -460,16 +525,37 @@ public sealed partial class DiskViewModel : PageViewModel
 
     private void RefreshRows()
     {
-        if (Tree is not { } tree)
+        if (Tree is not { } tree || _folders is not { } folders)
         {
             return;
         }
 
+        RefreshCrumbs(tree);
+        int[] open = [Folder, .. _expanded];
+        if (folders.CountToSort(open) > SortedAtOnce)
+        {
+            _ = SortAsync(folders, open);
+            return;
+        }
+
+        folders.Sort(open);
         var selected = Selected;
-        Rows = new DiskRows(tree, Folder, _expanded);
+        Rows = new DiskRows(tree, folders, Folder, _expanded);
         Selected = selected;
         SelectedRow = Rows.Of(selected);
+    }
 
+    private async Task SortAsync(SortedFolders folders, int[] open)
+    {
+        await Task.Run(() => folders.Sort(open));
+        if (_folders == folders)
+        {
+            RefreshRows();
+        }
+    }
+
+    private void RefreshCrumbs(DiskTree tree)
+    {
         var crumbs = new List<Crumb>();
         for (var node = Folder; ; node = tree.Parent(node))
         {
@@ -507,15 +593,35 @@ public sealed partial class DiskViewModel : PageViewModel
 
     private void RefreshFound()
     {
-        Found = [.. _found.Items.Select(Describe)];
-        FoundNote = _found.ComparedWith is { } date
-            ? Text.Format("disk.filter.grown.since", ("date", Format.Date(date)))
+        Found = new FoundRows(HasSearch ? _found.Items : Order.Of(_found.Items), Describe);
+        FoundNote = HasSearch ? SearchNote()
+            : _found.ComparedWith is { } date ? Text.Format("disk.filter.grown.since", ("date", Format.Date(date)))
             : Text[$"{FilterKey(Filter)}.note"];
         OnPropertyChanged(nameof(HasFound));
         OnPropertyChanged(nameof(FindsNothing));
-        OnPropertyChanged(nameof(SizeColumn));
-        OnPropertyChanged(nameof(DateColumn));
+        OnPropertyChanged(nameof(SizeHeader));
+        OnPropertyChanged(nameof(DateHeader));
         OnPropertyChanged(nameof(SearchText));
+    }
+
+    private string SearchNote() => SearchedName is null ? Text["disk.search.short"]
+        : IsSearching && _found.Items.Count == 0 ? ""
+        : _found.Total > _found.Items.Count ? Text.Format(
+            "disk.search.many", ("count", Format.Count(_found.Total)), ("shown", Format.Count(_found.Items.Count)))
+        : Text.Format("disk.search.count", ("count", Format.Count(_found.Total)));
+
+    private SortHeader Header(DiskSort sort, string key)
+    {
+        var order = Order.Sort == sort ? Order : Order.Press(sort);
+        return new(sort, Text[key], Text[order switch
+        {
+            { Sort: DiskSort.Size, IsDescending: true } => "sort.size.down",
+            { Sort: DiskSort.Size } => "sort.size.up",
+            { Sort: DiskSort.Date, IsDescending: true } => "sort.date.down",
+            { Sort: DiskSort.Date } => "sort.date.up",
+            { IsDescending: true } => "sort.name.down",
+            _ => "sort.name.up",
+        }], IsActive: Order.Sort == sort, order.IsDescending);
     }
 
     private static FoundRow Describe(FoundItem item) => new(
@@ -588,7 +694,7 @@ public sealed partial class DiskViewModel : PageViewModel
         }
 
         ShowResult();
-        if (isRead.Value && Filter != DiskFilter.Everything)
+        if (isRead.Value && ShowsList)
         {
             await FindAsync();
         }
@@ -684,9 +790,9 @@ public sealed partial class DiskViewModel : PageViewModel
     private async Task FindAsync()
     {
         _search?.Cancel();
-        _found = new([]);
+        _found = HasSearch && SearchedName is not null ? _found : new([]);
         ReportSearch(0);
-        if (Tree is not { } tree || Filter == DiskFilter.Everything)
+        if (Tree is not { } tree || (HasSearch ? SearchedName is null : Filter == DiskFilter.Everything))
         {
             RefreshFound();
             return;
@@ -698,7 +804,10 @@ public sealed partial class DiskViewModel : PageViewModel
         RefreshFound();
         try
         {
-            var found = await _actions.FindAsync(tree, Filter, new Progress<double>(ReportSearch), search.Token);
+            var found = SearchedName is { } name
+                ? await Task.Run(() => new FileSearch(null, IsOld: false, name) { IncludesFolders = true }
+                    .In(tree, _clock.GetUtcNow().UtcDateTime, Order, search.Token))
+                : await _actions.FindAsync(tree, Filter, new Progress<double>(ReportSearch), search.Token);
             if (_search == search)
             {
                 _found = found;
@@ -715,6 +824,24 @@ public sealed partial class DiskViewModel : PageViewModel
                 IsSearching = false;
                 RefreshFound();
             }
+        }
+    }
+
+    [RelayCommand]
+    private void SortBy(DiskSort sort) => Order = Order.Press(sort);
+
+    [RelayCommand]
+    private void ClearSearch() => Search = "";
+
+    [RelayCommand]
+    private void ShowOnMap(FoundRow row)
+    {
+        if (Tree is { } tree && row.Item.Node is { } node && node != DiskTree.Root && !tree.Is(node, NodeKinds.Removed))
+        {
+            Search = "";
+            FilterIndex = 0;
+            Open(tree.Parent(node));
+            Selected = node;
         }
     }
 
@@ -897,6 +1024,7 @@ public sealed partial class DiskViewModel : PageViewModel
         }
 
         _found = _found with { Items = DuplicateFinder.Renumber([.. _found.Items.Where(found => found.Node is not { } other || !tree.Is(other, NodeKinds.Removed))]) };
+        _folders = new SortedFolders(tree, Order);
         Revision++;
         Selected = null;
         if (tree.Is(Folder, NodeKinds.Removed))
@@ -906,6 +1034,10 @@ public sealed partial class DiskViewModel : PageViewModel
 
         RefreshRows();
         RefreshFound();
+        if (HasSearch)
+        {
+            FindCommand.Execute(null);
+        }
     }
 
     private static string RefusalKey(RecycleResult result) => result switch

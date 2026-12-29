@@ -65,7 +65,10 @@ public sealed record FoundItem(string Name, string Location, long Size, DateTime
     public CopyOf? Copy { get; init; }
 }
 
-public sealed record FoundItems(IReadOnlyList<FoundItem> Items, DateTime? ComparedWith = null);
+public sealed record FoundItems(IReadOnlyList<FoundItem> Items, DateTime? ComparedWith = null)
+{
+    public int Total { get; init; } = Items.Count;
+}
 
 public enum RecycleResult
 {
