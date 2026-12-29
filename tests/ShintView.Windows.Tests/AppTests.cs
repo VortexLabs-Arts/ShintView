@@ -70,6 +70,43 @@ public sealed class AppTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void ASmallWindowShowsAtOnceThatShintViewStarts()
+    {
+        using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, Language = "fr" });
+        RunningApp.WaitFor("the small window", () => RunningApp.StartingWindow == 0 ? null : "seen");
+        output.WriteLine($"Small window after {app.Watch.ElapsedMilliseconds} ms");
+        RunningApp.Capture("0 demarrage");
+        _ = app.Window;
+        output.WriteLine($"Window after {app.Watch.ElapsedMilliseconds} ms");
+        RunningApp.WaitFor("the end of the small window", () => RunningApp.StartingWindow == 0 ? "gone" : null);
+        app.Find("Accueil");
+        output.WriteLine($"Home readable after {app.Watch.ElapsedMilliseconds} ms");
+        app.Quit("Quitter ShintView");
+    }
+
+    [Fact]
+    public void StartingAgainShowsTheWindowOfTheBackgroundApp()
+    {
+        using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, Language = "en" }, arguments: "--background");
+        RunningApp.WaitFor("the icon near the clock", () => RunningApp.HasTray ? "seen" : null);
+        Assert.False(app.HasWindow);
+        for (var time = 1; time <= 2; time++)
+        {
+            var watch = Stopwatch.StartNew();
+            using var second = Process.Start(Places.App);
+            _ = app.Window;
+            output.WriteLine($"Shown again after {watch.ElapsedMilliseconds} ms");
+            Assert.True(second.WaitForExit(10_000));
+            Assert.Equal(0, RunningApp.StartingWindow);
+            app.Find("What uses your PC the most");
+            app.Window.Close();
+            RunningApp.WaitFor("no window", () => app.HasWindow ? null : "closed");
+        }
+
+        app.Quit();
+    }
+
+    [Fact]
     public void AProgramIsClosedFromTheRealWindow()
     {
         using var app = new RunningApp();

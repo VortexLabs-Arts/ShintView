@@ -57,6 +57,10 @@ public sealed partial class RunningApp : IDisposable
         }
     }
 
+    public static bool HasTray => FindWindowEx(0, 0, "ShintView.Tray", null) != 0;
+
+    public static nint StartingWindow => FindWindowEx(0, 0, "ShintView.Starting", null);
+
     public Window Window => WaitFor("the window", FindWindow);
 
     public bool HasWindow => FindWindow() is not null;

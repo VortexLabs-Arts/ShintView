@@ -38,8 +38,10 @@ public sealed class DesktopHost : IDisposable
     private static readonly string? ScannerFingerprint = typeof(DesktopHost).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>().SingleOrDefault(data => data.Key == nameof(ScannerFingerprint))?.Value;
 
+    public static readonly SettingsFile File = new(Path.Combine(Folder, "settings.json"));
+
     private readonly IClassicDesktopStyleApplicationLifetime _lifetime;
-    private readonly SettingsFile _file = new(Path.Combine(Folder, "settings.json"));
+    private StartingWindow? _starting;
     private readonly JournalFile _journal = new(Path.Combine(Folder, "accepted-actions.json"));
     private readonly LocalAi _ai;
 
@@ -61,12 +63,12 @@ public sealed class DesktopHost : IDisposable
     private bool _isExplainingAnError;
     private bool _isFollowingStartup;
 
-    public DesktopHost(IClassicDesktopStyleApplicationLifetime lifetime, SingleInstance instance)
+    public DesktopHost(
+        IClassicDesktopStyleApplicationLifetime lifetime, SingleInstance instance, LoadedSettings loaded, StartingWindow? starting)
     {
         _lifetime = lifetime;
+        _starting = starting;
         Dispatcher.UIThread.UnhandledException += OnUnexpectedError;
-        var loaded = _file.Load();
-        Texts.Current.Use(loaded.Settings.Language);
         _preferences = new Preferences(loaded.Settings);
         _ai = new LocalAi(new AiPlaces(() => _shell?.Disk.Tree), SuggestedAi.Tested);
         _shell = new ShellViewModel(_preferences, new AppServices(
@@ -134,7 +136,7 @@ public sealed class DesktopHost : IDisposable
         _meter.Dispose();
         _saving.Stop();
         _lastSave.Wait();
-        _file.Save(_preferences.ToSettings());
+        File.Save(_preferences.ToSettings());
     }
 
     private static byte[] LoadSound(AlertSound sound)
@@ -206,7 +208,7 @@ public sealed class DesktopHost : IDisposable
 
         _saving.Stop();
         var settings = _preferences.ToSettings();
-        _lastSave = Task.Run(() => _file.Save(settings));
+        _lastSave = Task.Run(() => File.Save(settings));
     }
 
     private void ApplyAppearance() => Application.Current!.RequestedThemeVariant = _preferences.Appearance switch
@@ -235,6 +237,11 @@ public sealed class DesktopHost : IDisposable
             };
             _watcher.IsWindowOpen = true;
             _window.Show();
+            if (_starting is { } starting)
+            {
+                _starting = null;
+                Dispatcher.UIThread.Post(starting.Dispose, DispatcherPriority.Background);
+            }
         }
 
         if (_window.WindowState == WindowState.Minimized)

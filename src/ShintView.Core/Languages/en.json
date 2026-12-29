@@ -155,6 +155,7 @@
   "history.later": "Later",
   "history.now": "Now",
   "history.note": "Kept in memory only, erased when you close ShintView.",
+  "starting": "ShintView is starting…",
   "tray.open": "Open ShintView",
   "tray.widget": "Show the widget",
   "tray.ontop": "Widget always on top, even in games",
