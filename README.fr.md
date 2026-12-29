@@ -20,7 +20,15 @@ Comprendre en 10 secondes pourquoi votre PC rame ou est plein. Gratuit, sans pub
 1. Télécharger `ShintView-Setup.exe` sur la [page des versions](https://github.com/VortexLabs-Arts/ShintView/releases).
 2. L'ouvrir. Aucun droit administrateur n'est demandé.
 
-Windows peut afficher « Windows a protégé votre ordinateur ». Cela arrive avec les nouveaux programmes sans signature payante. Cliquer sur **Informations complémentaires**, puis **Exécuter quand même**. Le fichier `ShintView-Setup.exe.sha256` permet de vérifier que le téléchargement est le bon.
+### Si Windows ou votre antivirus vous prévient
+
+ShintView est nouvelle et **n'est pas signée**. Windows peut alors afficher « Windows a protégé votre ordinateur », car il ne connaît pas encore le fichier. Cette alerte ne dit ni que le fichier est dangereux, ni qu'il est sûr. Vérifiez-le d'abord :
+
+1. Téléchargez `ShintView-Setup.exe` et `ShintView-Setup.exe.sha256` sur la page des versions ci-dessus, nulle part ailleurs.
+2. Ouvrez PowerShell dans le dossier du téléchargement et tapez `Get-FileHash ShintView-Setup.exe`.
+3. Comparez le résultat avec le contenu du fichier `.sha256`. Les majuscules ne comptent pas.
+
+Si un seul caractère change, supprimez le fichier. Si tout est identique, c'est bien le fichier publié ici, et le choix vous revient : **Informations complémentaires** montre le bouton qui l'ouvre. Si votre antivirus bloque ShintView, laissez-le activé et [prévenez-nous](https://github.com/VortexLabs-Arts/ShintView/issues) avec son nom et son message.
 
 Windows 10 (1809 ou plus récent) ou Windows 11, 64 bits. Pour retirer ShintView : Paramètres de Windows, Applications. Il ne reste rien.
 

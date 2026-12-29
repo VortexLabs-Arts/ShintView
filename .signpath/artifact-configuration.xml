@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file-set product-name="ShintView" product-version="${version}">
+      <include path="ShintView.Scanner.exe" min-matches="0" />
+      <include path="ShintView.exe" min-matches="0" />
+      <include path="ShintView.dll" min-matches="0" />
+      <include path="ShintView.Core.dll" min-matches="0" />
+      <include path="ShintView.Windows.dll" min-matches="0" />
+      <include path="ShintView-Setup.exe" min-matches="0" />
+      <for-each>
+        <authenticode-sign description="ShintView" description-url="https://github.com/VortexLabs-Arts/ShintView" />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>

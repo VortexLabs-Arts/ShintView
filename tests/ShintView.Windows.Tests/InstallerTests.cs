@@ -193,6 +193,15 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
             Assert.Equal(one.Description, one.Says.FileDescription);
             Assert.True(IconsOf(one.Program) > 0);
         });
+        Assert.All(["ShintView.exe", "ShintView.dll", "ShintView.Core.dll", "ShintView.Windows.dll", "ShintView.Scanner.exe"], name =>
+        {
+            var says = FileVersionInfo.GetVersionInfo(Path.Combine(folder, name));
+            Assert.Equal(("ShintView", version), (says.ProductName, says.ProductVersion));
+            Assert.Contains("VortexLabs-Arts", says.LegalCopyright, StringComparison.Ordinal);
+            Assert.False(string.IsNullOrWhiteSpace(says.Comments));
+        });
+        Assert.All(["coreclr.dll", "System.Private.CoreLib.dll"], name =>
+            Assert.Equal("Valid", Run("pwsh", "-NoProfile", "-Command", $"(Get-AuthenticodeSignature '{Path.Combine(folder, name)}').Status").Trim()));
     }
 
     [Fact]
