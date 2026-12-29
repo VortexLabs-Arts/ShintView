@@ -204,6 +204,59 @@ public sealed class DiskTests
     }
 
     [Fact]
+    public void AFolderThatHoldsMostlyOneFolderBecomesOneFrame()
+    {
+        var tiles = TreemapLayout.Arrange(SampleDisk.Tree, DiskTree.Root, 740, 540, TreemapOptions.Default);
+        var frame = tiles.Single(tile => tile.Kind == TileKind.OpenFolder && SampleDisk.Tree.Name(tile.Node) == "Program Files (x86)");
+        Assert.Equal(@"C:\Program Files (x86)\Steam\steamapps\common", SampleDisk.Tree.FullPath(frame.Last));
+        Assert.DoesNotContain(tiles, tile => SampleDisk.Tree.Name(tile.Node) is "Steam" or "steamapps" or "common");
+        Assert.Contains(tiles, tile => SampleDisk.Tree.Name(tile.Node) == "Baldurs Gate 3");
+    }
+
+    [Fact]
+    public void NothingIsLostWhenFoldersBecomeOneFrame()
+    {
+        var disk = new DiskTreeBuilder(@"C:\");
+        var outer = disk.AddFolder(DiskTree.Root, "Outer", default);
+        disk.AddFile(outer, "beside", 60, default, FileCategory.Other);
+        var inner = disk.AddFolder(outer, "Inner", default);
+        disk.AddFile(inner, "first", 500, default, FileCategory.Other);
+        disk.AddFile(inner, "second", 400, default, FileCategory.Other);
+        var tree = disk.Build();
+        var tiles = TreemapLayout.Arrange(tree, DiskTree.Root, 600, 600, TreemapOptions.Default);
+        Assert.Equal(["Outer", "first", "second", "beside"], tiles.Select(tile => tree.Name(tile.Node)));
+        Assert.Equal(960, tiles.Where(tile => tile.Kind != TileKind.OpenFolder).Sum(tile => tile.Size));
+    }
+
+    [Theory]
+    [InlineData(300, 700)]
+    [InlineData(740, 540)]
+    [InlineData(1400, 900)]
+    public void EveryTileHasRoomForItsNameAndEveryByteIsShown(double width, double height)
+    {
+        var tree = SampleDisk.Tree;
+        var folders = Enumerable.Range(0, tree.Count).Where(node => tree.IsFolder(node) && tree.Size(node) > 0);
+        Assert.All(folders, folder =>
+        {
+            var tiles = TreemapLayout.Arrange(tree, folder, width, height, TreemapOptions.Default);
+            Assert.All(tiles, tile => Assert.True(tile.Bounds is { Width: >= 55.9, Height: >= 23.9 }, $"{tree.Name(tile.Node)}: {tile.Bounds}"));
+            var seen = tiles.Where(tile => tile.Kind != TileKind.OpenFolder).Sum(tile => tile.Size);
+            Assert.InRange((double)seen / tree.Size(folder), 0.99, 1);
+        });
+    }
+
+    [Fact]
+    public void TheMapOfAMillionFilesIsDrawnAtOnce()
+    {
+        var tree = SampleMillion.Tree;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var tiles = TreemapLayout.Arrange(tree, DiskTree.Root, 1400, 900, TreemapOptions.Default);
+        TreemapLayout.Arrange(tree, SampleDisk.Find(tree, "Users", "Huge"), 1400, 900, TreemapOptions.Default);
+        Assert.NotEmpty(tiles);
+        Assert.InRange(clock.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
     public void AnEmptyDiskHasNoTile() => Assert.Empty(
         TreemapLayout.Arrange(new DiskTreeBuilder(@"C:\").Build(), DiskTree.Root, 400, 400, TreemapOptions.Default));
 

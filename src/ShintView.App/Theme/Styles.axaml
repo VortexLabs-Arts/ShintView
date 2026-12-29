@@ -224,6 +224,13 @@
       </Transitions>
     </Setter>
   </Style>
+  <Style Selector="Window.motion c|DiskMap">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Openings" Duration="0:0:0.2" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+  </Style>
   <Style Selector="Window.motion CheckBox /template/ Ellipse#Knob">
     <Setter Property="Transitions">
       <Transitions>

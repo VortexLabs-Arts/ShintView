@@ -235,7 +235,7 @@
   "disk.search.many": "Éléments trouvés : {count}. Seuls les {shown} premiers sont affichés, selon l'ordre choisi. Précisez le nom pour en voir moins.",
   "disk.map": "Carte du disque",
   "disk.tree": "Dossiers et fichiers",
-  "disk.small": "{count} éléments plus petits",
+  "disk.small": "Petits éléments : {count} ({size})",
   "disk.modified": "modifié le {date}",
   "disk.share": "{percent} du disque",
   "disk.kind.folder": "dossier, surtout {category}",

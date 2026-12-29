@@ -235,7 +235,7 @@
   "disk.search.many": "Items found: {count}. Only the first {shown} are shown, in the order you chose. Type more of the name to see fewer.",
   "disk.map": "Disk map",
   "disk.tree": "Folders and files",
-  "disk.small": "{count} smaller items",
+  "disk.small": "Small items: {count} ({size})",
   "disk.modified": "modified {date}",
   "disk.share": "{percent} of the disk",
   "disk.kind.folder": "folder, mostly {category}",

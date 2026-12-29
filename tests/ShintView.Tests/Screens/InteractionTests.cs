@@ -195,6 +195,74 @@ public sealed class InteractionTests
     }
 
     [AvaloniaFact]
+    public void APathInOneFrameIsEnteredAtItsEnd()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        var map = Find<DiskMap>(scene, _ => true);
+        var frame = map.Tiles.Single(tile => tile.Kind == TileKind.OpenFolder && disk.Tree!.Name(tile.Node) == "Program Files (x86)");
+        var header = frame.Bounds with { Height = 20 };
+        ClickAt(scene, map, header);
+        Assert.Equal("Program Files (x86)", disk.Selection!.Name);
+        ClickAt(scene, map, header);
+        Assert.Equal("common", disk.Tree!.Name(disk.Folder));
+    }
+
+    [AvaloniaFact]
+    public void TheArrowsGoWhereTheyPoint()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        var map = Find<DiskMap>(scene, _ => true);
+        map.Focus();
+        Press(scene, PhysicalKey.ArrowRight);
+        Assert.Equal("Baldurs Gate 3", disk.Selection!.Name);
+        Press(scene, PhysicalKey.ArrowDown);
+        Assert.Equal("Hogwarts Legacy", disk.Selection!.Name);
+        Press(scene, PhysicalKey.ArrowUp);
+        Press(scene, PhysicalKey.ArrowRight);
+        Assert.Equal("Videos", disk.Selection!.Name);
+        Press(scene, PhysicalKey.Enter);
+        Assert.Equal("Videos", disk.Tree!.Name(disk.Folder));
+    }
+
+    [AvaloniaFact]
+    public void SmallItemsAreCountedAndLeadToTheList()
+    {
+        var builder = new DiskTreeBuilder(@"C:\");
+        builder.AddFile(DiskTree.Root, "big.iso", 5L << 30, SamplePc.Now, FileCategory.Archives);
+        for (var index = 0; index < 1500; index++)
+        {
+            builder.AddFile(DiskTree.Root, $"small {index}", (1500 - index) << 10, SamplePc.Now, FileCategory.Other);
+        }
+
+        using var scene = new Scene(disk: new SampleDiskActions { PendingScan = new() });
+        scene.Disk.PendingScan!.SetResult(builder.Build());
+        scene.ScanDisk();
+        var map = Find<DiskMap>(scene, _ => true);
+        var small = map.Tiles.Single(tile => tile.Kind == TileKind.SmallItems);
+        Assert.Equal("Small items: 1,500 (1.1\u00A0GB)", map.SmallItemsText!(small)[0]);
+        ClickAt(scene, map, small.Bounds);
+        Assert.Equal("small 0", scene.Shell.Disk.SelectedRow!.Name);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OpeningAFolderGlidesOnlyWhenWindowsWantsAnimations(bool wantsAnimations)
+    {
+        using var scene = new Scene();
+        scene.Window.Classes.Set("motion", wantsAnimations);
+        scene.ScanDisk();
+        var map = Find<DiskMap>(scene, _ => true);
+        var before = map.Openings;
+        scene.Shell.Disk.OpenCommand.Execute(SampleDisk.Find(scene.Shell.Disk.Tree!, "Users"));
+        Assert.Equal(!wantsAnimations, map.Openings == before + 1);
+    }
+
+    [AvaloniaFact]
     public void NothingGoesToTheRecycleBinWithoutAYes()
     {
         using var scene = new Scene();

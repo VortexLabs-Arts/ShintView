@@ -86,7 +86,13 @@ public sealed partial class DiskViewModel : PageViewModel
         State = PageState.Empty;
         MapDescription = Describe;
         MapSize = node => Tree is { } tree ? Format.Size(tree.Size(node)) : "";
-        SmallItems = count => Text.Format("disk.small", ("count", Format.Count(count)));
+        MapShare = node => Tree is { } tree ? ShareOf(tree, node) : "";
+        SmallItems = tile =>
+        [
+            Text.Format("disk.small", ("count", Format.Count(tile.ItemCount)), ("size", Format.Size(tile.Size))),
+            $"+ {Format.Count(tile.ItemCount)} ({Format.Size(tile.Size)})",
+            $"+ {Format.Count(tile.ItemCount)}",
+        ];
         _ = RefreshDrivesAsync();
     }
 
@@ -189,7 +195,9 @@ public sealed partial class DiskViewModel : PageViewModel
 
     public Func<int, string> MapSize { get; }
 
-    public Func<int, string> SmallItems { get; }
+    public Func<int, string> MapShare { get; }
+
+    public Func<Tile, IReadOnlyList<string>> SmallItems { get; }
 
     public bool HasSelection => Selected is not null;
 

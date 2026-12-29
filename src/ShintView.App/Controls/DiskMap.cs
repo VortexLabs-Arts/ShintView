@@ -10,8 +10,9 @@ namespace ShintView.App.Controls;
 
 public sealed class DiskMap : Control
 {
-    private const double LabelSize = 12;
     private const double LabelInset = 8;
+    private const double Rounding = 6;
+    private const double FullColor = 0.12;
 
     public static readonly StyledProperty<DiskTree?> TreeProperty =
         AvaloniaProperty.Register<DiskMap, DiskTree?>(nameof(Tree));
@@ -31,17 +32,26 @@ public sealed class DiskMap : Control
     public static readonly StyledProperty<Func<int, string>?> DescriptionProperty =
         AvaloniaProperty.Register<DiskMap, Func<int, string>?>(nameof(Description));
 
-    public static readonly StyledProperty<Func<int, string>?> SmallItemsTextProperty =
-        AvaloniaProperty.Register<DiskMap, Func<int, string>?>(nameof(SmallItemsText));
+    public static readonly StyledProperty<Func<int, string>?> ShareTextProperty =
+        AvaloniaProperty.Register<DiskMap, Func<int, string>?>(nameof(ShareText));
+
+    public static readonly StyledProperty<Func<Tile, IReadOnlyList<string>>?> SmallItemsTextProperty =
+        AvaloniaProperty.Register<DiskMap, Func<Tile, IReadOnlyList<string>>?>(nameof(SmallItemsText));
+
+    // Counts the folders opened. The window lets it glide to the next number only when Windows wants animations.
+    public static readonly StyledProperty<double> OpeningsProperty =
+        AvaloniaProperty.Register<DiskMap, double>(nameof(Openings));
 
     private IReadOnlyList<Tile> _tiles = [];
+    private Rect _origin;
+    private int _openings;
     private Tile? _pointed;
 
     static DiskMap()
     {
         FocusableProperty.OverrideDefaultValue<DiskMap>(true);
         ClipToBoundsProperty.OverrideDefaultValue<DiskMap>(true);
-        AffectsRender<DiskMap>(SelectedProperty, SizeTextProperty);
+        AffectsRender<DiskMap>(SelectedProperty, SizeTextProperty, OpeningsProperty);
     }
 
     public event EventHandler<int>? Entered;
@@ -84,10 +94,22 @@ public sealed class DiskMap : Control
         set => SetValue(DescriptionProperty, value);
     }
 
-    public Func<int, string>? SmallItemsText
+    public Func<int, string>? ShareText
+    {
+        get => GetValue(ShareTextProperty);
+        set => SetValue(ShareTextProperty, value);
+    }
+
+    public Func<Tile, IReadOnlyList<string>>? SmallItemsText
     {
         get => GetValue(SmallItemsTextProperty);
         set => SetValue(SmallItemsTextProperty, value);
+    }
+
+    public double Openings
+    {
+        get => GetValue(OpeningsProperty);
+        set => SetValue(OpeningsProperty, value);
     }
 
     public IReadOnlyList<Tile> Tiles => _tiles;
@@ -100,24 +122,47 @@ public sealed class DiskMap : Control
             return;
         }
 
+        var progress = Math.Clamp(1 - (_openings - Openings), 0, 1);
+        using (context.PushTransform(Between(_origin, new Rect(Bounds.Size), progress)))
+        using (context.PushOpacity(progress))
+        {
+            DrawTiles(context, tree);
+        }
+    }
+
+    private void DrawTiles(DrawingContext context, DiskTree tree)
+    {
         var ink = Brush("Ink");
-        var edge = new Pen(Brush("Line"), 1);
+        var soft = Brush("InkSoft");
+        var frame = Brush("Line");
+        var whole = Bounds.Width * Bounds.Height;
         foreach (var tile in _tiles)
         {
             var area = ToRect(tile.Bounds);
-            if (tile.Kind == TileKind.OpenFolder)
+            switch (tile.Kind)
             {
-                context.DrawRectangle(Brush("Hover"), edge, area.Deflate(0.5), 2, 2);
-                DrawLabel(context, $"{tree.Name(tile.Node)}  {SizeText?.Invoke(tile.Node)}", area.WithHeight(20), ink, isStrong: true);
-                continue;
-            }
+                case TileKind.OpenFolder:
+                    context.DrawRectangle(Brush("Hover"), new Pen(frame, 1), area.Deflate(0.5), Rounding + 2, Rounding + 2);
+                    DrawHeader(context, tree, tile, area, ink, soft);
+                    break;
+                case TileKind.SmallItems:
+                    context.DrawRectangle(null, new Pen(Brush("FieldLine"), 1, DashStyle.Dash), area.Deflate(0.5), Rounding, Rounding);
+                    DrawFirstThatFits(context, SmallItemsText?.Invoke(tile) ?? [], area, soft);
+                    break;
+                default:
+                    // The biggest tiles keep the full colour, so the eye goes to them first.
+                    using (context.PushOpacity(0.6 + (0.4 * Math.Min(1, tile.Bounds.Area / whole / FullColor))))
+                    {
+                        context.DrawRectangle(Brush($"Map.{tree.Category(tile.Node)}"), null, area, Rounding, Rounding);
+                    }
 
-            context.DrawRectangle(CategoryBrush(tile, tree), null, area, 2, 2);
-            DrawTexts(context, tree, tile, area, ink);
+                    DrawTexts(context, tree, tile, area, ink);
+                    break;
+            }
         }
 
-        DrawOutline(context, _pointed, new Pen(ink, 1));
-        DrawOutline(context, SelectedTile(), new Pen(Brush("Accent"), 2));
+        DrawOutline(context, _pointed, Brush("Ink"), 2);
+        DrawOutline(context, SelectedTile(), Brush("Accent"), 3);
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new ControlAutomationPeer(this);
@@ -133,8 +178,14 @@ public sealed class DiskMap : Control
         base.OnPropertyChanged(change);
         if (change.Property == TreeProperty || change.Property == FolderProperty || change.Property == RevisionProperty)
         {
-            _pointed = null;
+            var before = _tiles;
+            Point(null);
             Arrange(Bounds.Size);
+            if (change.Property == FolderProperty && Tree is { } tree)
+            {
+                Open(tree, change.GetOldValue<int>(), before);
+            }
+
             InvalidateVisual();
         }
         else if (change.Property == ThemeVariantScope.ActualThemeVariantProperty)
@@ -163,15 +214,15 @@ public sealed class DiskMap : Control
     {
         base.OnPointerPressed(e);
         Focus();
-        if (TileAt(e.GetPosition(this)) is not { Kind: not TileKind.SmallItems } tile)
+        if (TileAt(e.GetPosition(this)) is not { } tile)
         {
             return;
         }
 
-        SetCurrentValue(SelectedProperty, tile.Node);
-        if (e.ClickCount == 2)
+        SetCurrentValue(SelectedProperty, tile.Kind == TileKind.SmallItems ? tile.Last : tile.Node);
+        if (e.ClickCount == 2 && tile.Kind != TileKind.SmallItems)
         {
-            Enter(tile.Node);
+            Enter(tile.Last);
         }
 
         e.Handled = true;
@@ -183,16 +234,22 @@ public sealed class DiskMap : Control
         switch (e.Key)
         {
             case Key.Enter when Selected is { } node:
-                Enter(node);
+                Enter(SelectedTile() is { } tile && tile.Node == node ? tile.Last : node);
                 break;
             case Key.Back:
                 Left?.Invoke(this, EventArgs.Empty);
                 break;
-            case Key.Left or Key.Up:
-                Move(-1);
+            case Key.Left:
+                Move(-1, 0);
                 break;
-            case Key.Right or Key.Down:
-                Move(1);
+            case Key.Right:
+                Move(1, 0);
+                break;
+            case Key.Up:
+                Move(0, -1);
+                break;
+            case Key.Down:
+                Move(0, 1);
                 break;
             default:
                 return;
@@ -207,6 +264,39 @@ public sealed class DiskMap : Control
         ? TreemapLayout.Arrange(tree, Folder, size.Width, size.Height, TreemapOptions.Default)
         : [];
 
+    // Entering grows from the tile of the folder. Going back shrinks to it.
+    private void Open(DiskTree tree, int previous, IReadOnlyList<Tile> before)
+    {
+        var whole = new Rect(Bounds.Size);
+        _origin = whole;
+        if (whole.Width > 0 && whole.Height > 0)
+        {
+            if (IsInside(tree, Folder, previous) && TileOf(tree, Folder, previous, before) is { } entered)
+            {
+                _origin = ToRect(entered.Bounds);
+            }
+            else if (IsInside(tree, previous, Folder) && TileOf(tree, previous, Folder, _tiles) is { } left)
+            {
+                _origin = whole.TransformToAABB(Between(ToRect(left.Bounds), whole, 0).Invert());
+            }
+        }
+
+        SetValue(OpeningsProperty, ++_openings);
+    }
+
+    private static Matrix Between(Rect from, Rect to, double progress)
+    {
+        if (progress == 1 || to.Width <= 0 || to.Height <= 0)
+        {
+            return Matrix.Identity;
+        }
+
+        double At(double start, double end) => start + ((end - start) * progress);
+
+        return Matrix.CreateScale(At(from.Width, to.Width) / to.Width, At(from.Height, to.Height) / to.Height)
+            * Matrix.CreateTranslation(At(from.X, to.X), At(from.Y, to.Y));
+    }
+
     private void Enter(int node)
     {
         if (Tree?.IsFolder(node) == true)
@@ -215,21 +305,39 @@ public sealed class DiskMap : Control
         }
     }
 
-    private void Move(int step)
+    private void Move(int right, int down)
     {
-        if (Tree is not { } tree)
+        var tiles = _tiles.Where(tile => tile.Kind == TileKind.Item).ToArray();
+        if (tiles.Length == 0)
         {
             return;
         }
 
-        var siblings = tree.Children(Selected is { } node and not DiskTree.Root ? tree.Parent(node) : Folder);
-        if (siblings.Length == 0)
+        if (SelectedTile() is not { } current)
         {
+            SetCurrentValue(SelectedProperty, tiles[0].Node);
             return;
         }
 
-        var index = Selected is { } current ? siblings.IndexOf(current) : -1;
-        SetCurrentValue(SelectedProperty, siblings[Math.Clamp(index + step, 0, siblings.Length - 1)]);
+        var from = ToRect(current.Bounds);
+        var next = tiles
+            .Select(tile => (tile.Node, Area: ToRect(tile.Bounds)))
+            .Select(tile => (
+                tile.Node,
+                Ahead: right != 0 ? right * (tile.Area.Center.X - from.Center.X) : down * (tile.Area.Center.Y - from.Center.Y),
+                IsBeyond: right > 0 ? tile.Area.X >= from.Right : right < 0 ? tile.Area.Right <= from.X
+                    : down > 0 ? tile.Area.Y >= from.Bottom : tile.Area.Bottom <= from.Y,
+                Aside: right != 0
+                    ? Math.Max(0, Math.Max(tile.Area.Y - from.Bottom, from.Y - tile.Area.Bottom))
+                    : Math.Max(0, Math.Max(tile.Area.X - from.Right, from.X - tile.Area.Right))))
+            .Where(tile => tile.IsBeyond)
+            .OrderBy(tile => tile.Aside > 0)
+            .ThenBy(tile => tile.Ahead + tile.Aside)
+            .ToArray();
+        if (next.Length > 0)
+        {
+            SetCurrentValue(SelectedProperty, next[0].Node);
+        }
     }
 
     private Tile? TileAt(Point position)
@@ -245,25 +353,50 @@ public sealed class DiskMap : Control
         return null;
     }
 
-    private Tile? SelectedTile()
+    private Tile? SelectedTile() => Tree is { } tree && Selected is { } selected ? TileOf(tree, selected, Folder, _tiles) : null;
+
+    private static Tile? TileOf(DiskTree tree, int wanted, int folder, IReadOnlyList<Tile> tiles)
     {
-        if (Tree is not { } tree || Selected is not { } selected)
+        if (!IsInside(tree, wanted, folder))
         {
             return null;
         }
 
-        for (var node = selected; node != Folder && node > DiskTree.Root; node = tree.Parent(node))
+        for (var node = wanted; node != folder; node = tree.Parent(node))
         {
-            foreach (var tile in _tiles)
+            foreach (var tile in tiles)
             {
-                if (tile.Node == node && tile.Kind != TileKind.SmallItems)
+                if (tile.Kind != TileKind.SmallItems && (tile.Node == node || tile.Last == node))
                 {
-                    return tile;
+                    return tile.Kind == TileKind.OpenFolder && !IsInside(tree, tile.Last, wanted) ? SmallItemsOf(tile.Node) ?? tile : tile;
                 }
             }
         }
 
-        return null;
+        return SmallItemsOf(folder);
+
+        Tile? SmallItemsOf(int owner)
+        {
+            foreach (var tile in tiles)
+            {
+                if (tile.Kind == TileKind.SmallItems && tile.Node == owner)
+                {
+                    return tile;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    private static bool IsInside(DiskTree tree, int node, int folder)
+    {
+        while (node > folder)
+        {
+            node = tree.Parent(node);
+        }
+
+        return node == folder;
     }
 
     private void Point(Tile? tile)
@@ -274,55 +407,106 @@ public sealed class DiskMap : Control
         }
 
         _pointed = tile;
+        Cursor = tile is { Kind: TileKind.SmallItems } or { Kind: TileKind.OpenFolder } || (tile is { } pointed && Tree?.IsFolder(pointed.Node) == true)
+            ? new Cursor(StandardCursorType.Hand) : null;
         ToolTip.SetTip(this, tile switch
         {
             null => null,
-            { Kind: TileKind.SmallItems } small => SmallItemsText?.Invoke(small.ItemCount),
+            { Kind: TileKind.SmallItems } small => SmallItemsText?.Invoke(small)[0],
             { } item => Description?.Invoke(item.Node),
         });
         InvalidateVisual();
     }
 
-    private void DrawTexts(DrawingContext context, DiskTree tree, Tile tile, Rect area, IBrush ink)
+    private void DrawHeader(DrawingContext context, DiskTree tree, Tile tile, Rect area, IBrush ink, IBrush soft)
     {
-        var name = tile.Kind == TileKind.SmallItems ? SmallItemsText?.Invoke(tile.ItemCount) ?? "" : tree.Name(tile.Node);
-        var top = new Rect(area.X, area.Y + 2, area.Width, Math.Min(area.Height - 2, 20));
-        DrawLabel(context, name, top, ink, isStrong: false);
-        if (area.Height >= 48 && tile.Kind == TileKind.Item)
+        var header = area.WithHeight(TreemapOptions.Default.HeaderHeight);
+        var size = Label(SizeText?.Invoke(tile.Node) ?? "", 12, soft);
+        var free = header.Width - (3 * LabelInset) - size.Width;
+        if (free < 80)
         {
-            DrawLabel(context, SizeText?.Invoke(tile.Node) ?? "", top.Translate(new Vector(0, 18)), ink, isStrong: false);
-        }
-    }
-
-    private void DrawLabel(DrawingContext context, string text, Rect area, IBrush ink, bool isStrong)
-    {
-        var width = area.Width - (2 * LabelInset);
-        if (width < 32 || area.Height < 16)
-        {
+            DrawFirstThatFits(context, PathOf(tree, tile), header, ink, FontWeight.SemiBold);
             return;
         }
 
-        var family = this.FindResource("InterFont") as FontFamily ?? FontFamily.Default;
-        var typeface = new Typeface(family, weight: isStrong ? FontWeight.SemiBold : FontWeight.Normal);
-        var label = new FormattedText(text, System.Globalization.CultureInfo.CurrentCulture, FlowDirection, typeface, LabelSize, ink)
-        {
-            MaxTextWidth = width,
-            MaxLineCount = 1,
-            Trimming = TextTrimming.CharacterEllipsis,
-        };
-        context.DrawText(label, new Point(area.X + LabelInset, area.Y + ((area.Height - label.Height) / 2)));
+        context.DrawText(size, new Point(header.Right - LabelInset - size.Width, header.Center.Y - (size.Height / 2)));
+        DrawFirstThatFits(context, PathOf(tree, tile), header.WithWidth(free + (2 * LabelInset)), ink, FontWeight.SemiBold);
     }
 
-    private static void DrawOutline(DrawingContext context, Tile? tile, Pen pen)
+    // The whole path when it fits. The second name says more than the first: « Steam » rather than « Program Files ».
+    private static List<string> PathOf(DiskTree tree, Tile tile)
     {
-        if (tile is { } shown)
+        var names = new List<string> { tree.Name(tile.Node) };
+        for (var node = tile.Last; node != tile.Node; node = tree.Parent(node))
         {
-            context.DrawRectangle(null, pen, ToRect(shown.Bounds).Deflate(pen.Thickness / 2), 2, 2);
+            names.Insert(1, tree.Name(node));
+        }
+
+        return names switch
+        {
+            [_] => names,
+            [var first, var second] => [$"{first} › {second}", $"… › {second}", $"{first} › …"],
+            [var first, var second, ..] => [string.Join(" › ", names), $"{first} › {second} › …", $"… › {second} › …", $"{first} › …"],
+            _ => [],
+        };
+    }
+
+    private void DrawTexts(DrawingContext context, DiskTree tree, Tile tile, Rect area, IBrush ink)
+    {
+        var name = tree.Name(tile.Node);
+        var size = SizeText?.Invoke(tile.Node) ?? "";
+        if (area.Height < 44)
+        {
+            DrawFirstThatFits(context, [$"{name}   {size}", name], area, ink);
+            return;
+        }
+
+        var isBig = area is { Width: >= 128, Height: >= 96 };
+        var isMedium = area is { Width: >= 88, Height: >= 52 };
+        var width = area.Width - (2 * LabelInset);
+        FormattedText[] lines =
+        [
+            Label(name, isBig ? 16 : isMedium ? 14 : 12, ink, isMedium ? FontWeight.SemiBold : FontWeight.Normal, width),
+            Label(size, isBig ? 14 : 12, ink, maximum: width),
+            .. isBig ? (FormattedText[])[Label(ShareText?.Invoke(tile.Node) ?? "", 12, ink, maximum: width)] : [],
+        ];
+        var y = area.Y + (isMedium ? LabelInset : 4);
+        foreach (var line in lines)
+        {
+            context.DrawText(line, new Point(area.X + LabelInset, y));
+            y += line.Height + 2;
         }
     }
 
-    private IBrush CategoryBrush(Tile tile, DiskTree tree) =>
-        tile.Kind == TileKind.SmallItems ? Brush("Line") : Brush($"Map.{tree.Category(tile.Node)}");
+    private void DrawFirstThatFits(DrawingContext context, IReadOnlyList<string> texts, Rect area, IBrush ink, FontWeight weight = FontWeight.Normal)
+    {
+        var width = area.Width - (2 * LabelInset);
+        var label = texts.Select(text => Label(text, 12, ink, weight)).FirstOrDefault(label => label.Width <= width)
+            ?? Label(texts is [.., var shortest] ? shortest : "", 12, ink, weight, width);
+        context.DrawText(label, new Point(area.X + LabelInset, area.Center.Y - (label.Height / 2)));
+    }
+
+    private FormattedText Label(string text, double size, IBrush ink, FontWeight weight = FontWeight.Normal, double maximum = double.PositiveInfinity)
+    {
+        var family = this.FindResource("InterFont") as FontFamily ?? FontFamily.Default;
+        return new FormattedText(text, System.Globalization.CultureInfo.CurrentCulture, FlowDirection, new Typeface(family, weight: weight), size, ink)
+        {
+            MaxTextWidth = Math.Max(1, maximum),
+            MaxLineCount = 1,
+            Trimming = TextTrimming.CharacterEllipsis,
+        };
+    }
+
+    // The thin line of the background keeps the outline visible on every colour.
+    private void DrawOutline(DrawingContext context, Tile? tile, IBrush brush, double thickness)
+    {
+        if (tile is { } shown)
+        {
+            var area = ToRect(shown.Bounds);
+            context.DrawRectangle(null, new Pen(Brush("Ground"), 1), area.Deflate(thickness + 0.5), Rounding - thickness, Rounding - thickness);
+            context.DrawRectangle(null, new Pen(brush, thickness), area.Deflate(thickness / 2), Rounding, Rounding);
+        }
+    }
 
     private IBrush Brush(string key) =>
         this.TryFindResource(key, ActualThemeVariant, out var value) && value is IBrush brush ? brush : Brushes.Transparent;
