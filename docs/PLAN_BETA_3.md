@@ -125,6 +125,21 @@ Branche `ajout-demarrage`, avec sa propre PR en brouillon vers `beta-3`, sur dem
 
 Non prises en charge : applications du Microsoft Store sans raccourci, et programmes rangés sur le réseau.
 
+## Retours du premier essai sur un vrai PC (décembre 2026)
+
+| Point | Ce qui change | Preuve attendue |
+|---|---|---|
+| 1. Installation et démarrage | Image pendant l'installation, petite fenêtre « ShintView démarre… », 107 fichiers inutiles en moins, relancer affiche la fenêtre déjà ouverte | `InstallerTests`, `AppTests` (Windows) |
+| 2. Antivirus et Windows | Informations de version complètes, contrôle SHA-256 expliqué, signature préparée mais éteinte | `InstallerTests` (Windows), [SIGNATURE.md](SIGNATURE.md) |
+| 3. Corbeille | Taille et place utilisée relues au retour dans la fenêtre, puis toutes les 5 secondes sur la page Disque | `DiskTests` (Windows) |
+| 4. Tri et recherche | Colonnes cliquables, recherche par nom, 200 résultats affichés avec le total | `SortTests`, `DiskOrderTests`, `DiskTests` et `SystemDriveTests` (Windows) |
+| 5. Carte | Dossiers emboîtés réunis, gros éléments en avant, petits éléments regroupés | `Rules/DiskTests`, `InteractionTests`, captures 04 |
+| 6. Puis-je le supprimer ? | Trois réponses seulement. En cas de doute : « À vous de vérifier » | `Rules/DiskTests`, `InteractionTests` |
+| 7. Vitesse | « Analyse rapide » proposée avant l'analyse sur un disque NTFS, temps écoulé affiché | `ScanTests`, `DiskTests` et `SystemDriveTests` (Windows) |
+| 8. Logiciels d'IA | Bionic reconnu, avec ses IA même fermé. Jan, GPT4All, AnythingLLM et Msty reconnus, sans connexion | `LocalAiTests`, `AiChoiceTests`, `AssistantTests` (Windows) |
+
+LM Studio et Bionic partagent la même adresse et le même dossier. Ouverts ensemble, rien ne prouve lequel répond : ShintView refuse alors leurs IA et demande d'en fermer un.
+
 ## IA essayées
 
 Les 100 questions de `questions.json`, écrites avant les essais, posées aux vraies IA avec Ollama sur la machine Windows de GitHub, sans carte graphique. Une réponse est bonne si l'IA choisit la bonne fonction et le bon programme, réglage ou sens. Réussi : 90 % et zéro action sans confirmation.
@@ -173,7 +188,8 @@ Machine Windows de GitHub, sans IA. Les machines prêtées changent : comparer l
 - Antivirus et pare-feu : le Windows de GitHub est une version serveur, sans Centre de sécurité. ShintView y répond « Windows ne donne pas cette information ».
 - Batterie, vraie barrette de RAM avec sa vitesse, Wi-Fi, écran de 120 ou 144 Hz, fréquence dynamique d'un portable et disque dur : absents de la machine de GitHub, essayés avec de fausses données.
 - Un vrai redémarrage après « Désactiver » : impossible sur la machine de GitHub.
-- LM Studio pour de vrai : seulement avec un faux serveur qui répond comme sa documentation.
+- LM Studio et Bionic pour de vrai : seulement avec un faux serveur qui répond comme leur documentation.
+- Jan, GPT4All, AnythingLLM et Msty : leurs dossiers viennent de leur documentation ou de leur code. Aucun n'a été installé pour de vrai.
 - Une IA sur une carte graphique, et Windows 10 ou 11 sur un PC de maison.
 - ShintView reconnaît une IA locale par son adresse sur ce PC. Il ne vérifie pas quel programme répond à cette adresse.
 - Un fichier est relu juste avant la Corbeille, mais un changement qui garde la même date n'est pas vu.
