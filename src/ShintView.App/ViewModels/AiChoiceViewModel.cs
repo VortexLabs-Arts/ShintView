@@ -29,7 +29,7 @@ public sealed partial class AiCard(LocalModel model, long totalMemory) : Observa
 
     public string? State => !IsUsable ? null : Texts.Current[Model.IsLoaded ? "ai.state.loaded" : "ai.state.ready"];
 
-    public string Opinion => !IsUsable ? ReasonOf(Model.Problem) : Texts.Current[Fit switch
+    public string Opinion => !IsUsable ? ReasonOf() : Texts.Current[Fit switch
     {
         AiFit.Good => "ai.fit.good",
         AiFit.Heavy => "ai.fit.heavy",
@@ -50,13 +50,15 @@ public sealed partial class AiCard(LocalModel model, long totalMemory) : Observa
 
     public override string ToString() => string.Join(", ", new[] { Name, Facts, Opinion, State }.Where(text => text is not null));
 
-    private static string ReasonOf(AiProblem problem) => Texts.Current[problem switch
+    private string ReasonOf() => Texts.Current.Format(Model.Problem switch
     {
         AiProblem.Online => "ai.problem.online",
         AiProblem.NotProvenLocal => "ai.problem.unproven",
         AiProblem.NoTools => "ai.problem.tools",
+        AiProblem.SoftwareClosed => "ai.problem.closed",
+        AiProblem.SoftwareUnused => "ai.problem.unused",
         _ => "ai.problem.text",
-    }];
+    }, ("software", Software));
 }
 
 public sealed record SoftwareRow(AiSoftware Software, SoftwareState State)
@@ -68,6 +70,7 @@ public sealed record SoftwareRow(AiSoftware Software, SoftwareState State)
         SoftwareState.Running => "ai.software.running",
         SoftwareState.Closed => "ai.software.closed",
         SoftwareState.Locked => "ai.software.locked",
+        SoftwareState.Unused => "ai.software.unused",
         _ => "ai.software.missing",
     }];
 
@@ -122,7 +125,7 @@ public sealed partial class AiChoiceViewModel : PageViewModel
     public partial bool IsSearching { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FindsNothing), nameof(FindsModels), nameof(NeedsSuggestion))]
+    [NotifyPropertyChangedFor(nameof(FindsNothing), nameof(FindsModels), nameof(CanChoose), nameof(NeedsSuggestion), nameof(NothingTitle), nameof(NothingText))]
     public partial IReadOnlyList<AiCard> Cards { get; private set; } = [];
 
     [ObservableProperty]
@@ -158,15 +161,18 @@ public sealed partial class AiChoiceViewModel : PageViewModel
 
     public bool FindsModels => Cards.Count > 0;
 
-    public bool FindsNothing => Cards.Count == 0 && !IsSearching;
+    public bool CanChoose => UsableCount > 0;
+
+    public bool FindsNothing => !IsSearching && (Cards.Count == 0 || (!CanChoose && !_search.HasOpenSoftware));
 
     public bool HasOnlyClosedSoftware => _search.HasOnlyClosedSoftware;
 
     public bool NeedsSuggestion => FindsNothing && !HasOnlyClosedSoftware;
 
-    public string NothingTitle => Text[HasOnlyClosedSoftware ? "ai.closed.title" : "ai.none.title"];
+    public string NothingTitle => Text[HasOnlyClosedSoftware ? "ai.closed.title" : FindsModels ? "ai.unusable.title" : "ai.none.title"];
 
-    public string NothingText => Text[HasOnlyClosedSoftware ? "ai.closed.text" : HasSuggestion ? "ai.none.text" : "ai.none.how"];
+    public string NothingText => Text[
+        HasOnlyClosedSoftware ? "ai.closed.text" : FindsModels ? "ai.unusable.text" : HasSuggestion ? "ai.none.text" : "ai.none.how"];
 
     public bool IsTrying => Trial == TrialState.Running;
 
@@ -186,11 +192,17 @@ public sealed partial class AiChoiceViewModel : PageViewModel
         ? Text.Format("ai.lone", ("file", first))
         : "";
 
-    public bool NeedsStudioHelp => _search.Software.Any(found => found is { Software: AiSoftware.LmStudio, State: SoftwareState.Closed });
+    public bool NeedsStudioHelp => StateOf(AiSoftware.LmStudio) == SoftwareState.Closed;
+
+    public bool NeedsBionicHelp => StateOf(AiSoftware.Bionic) == SoftwareState.Closed;
+
+    public bool HasTwoStudios => StateOf(AiSoftware.LmStudio) == SoftwareState.Running && StateOf(AiSoftware.Bionic) == SoftwareState.Running;
 
     public bool HasLockedSoftware => LockedSoftware is not null;
 
     public string LockedText => Text.Format("ai.locked", ("software", LockedSoftware is { } locked ? NameOf(locked.Software) : ""));
+
+    private SoftwareState? StateOf(AiSoftware software) => _search.Software.FirstOrDefault(found => found.Software == software)?.State;
 
     private SoftwareFound? LockedSoftware => _search.Software.FirstOrDefault(found => found.State == SoftwareState.Locked);
 
@@ -198,6 +210,11 @@ public sealed partial class AiChoiceViewModel : PageViewModel
     {
         AiSoftware.Ollama => "Ollama",
         AiSoftware.LmStudio => "LM Studio",
+        AiSoftware.Bionic => "Bionic",
+        AiSoftware.Jan => "Jan",
+        AiSoftware.Gpt4All => "GPT4All",
+        AiSoftware.AnythingLlm => "AnythingLLM",
+        AiSoftware.Msty => "Msty",
         _ => Text["ai.software.other"],
     };
 
@@ -258,6 +275,8 @@ public sealed partial class AiChoiceViewModel : PageViewModel
         OnPropertyChanged(nameof(HasLoneFiles));
         OnPropertyChanged(nameof(LoneFilesText));
         OnPropertyChanged(nameof(NeedsStudioHelp));
+        OnPropertyChanged(nameof(NeedsBionicHelp));
+        OnPropertyChanged(nameof(HasTwoStudios));
         OnPropertyChanged(nameof(HasLockedSoftware));
         OnPropertyChanged(nameof(LockedText));
         ConnectCommand.NotifyCanExecuteChanged();

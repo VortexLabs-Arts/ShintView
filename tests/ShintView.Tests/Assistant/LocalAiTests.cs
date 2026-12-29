@@ -426,6 +426,105 @@ public sealed class LocalAiTests : IAsyncDisposable
     }
 
     [Theory]
+    [InlineData(true, AiSoftware.LmStudio)]
+    [InlineData(false, AiSoftware.Bionic)]
+    public async Task InstalledAisAreShownWhileTheirAppIsClosed(bool hasStudio, AiSoftware owner)
+    {
+        _places.Installed.Add(AiSoftware.Bionic);
+        if (hasStudio)
+        {
+            _places.Installed.Add(AiSoftware.LmStudio);
+        }
+
+        _places.Files[owner] =
+        [
+            new(@"C:\models\maker\Qwen4-4B-GGUF\Qwen4-4B-Q4_K_M.gguf", 3000),
+            new(@"C:\models\maker\Muse-30B-GGUF\Muse-Glimmer-30B-IQ4_XS-00001-of-00002.gguf", 2000),
+            new(@"C:\models\maker\Muse-30B-GGUF\Muse-Glimmer-30B-IQ4_XS-00002-of-00002.gguf", 1000),
+            new(@"C:\models\maker\Nomic\nomic-embed-text-v2.f16.gguf", 10),
+        ];
+        using var ai = new LocalAi(_places, null, Nobody, Nobody);
+        var search = await ai.FindAsync(null, Cancellation);
+        Assert.Equal(
+            [(AiSoftware.LmStudio, hasStudio ? SoftwareState.Closed : SoftwareState.Missing), (AiSoftware.Bionic, SoftwareState.Closed)],
+            search.Software.Skip(1).Select(found => (found.Software, found.State)));
+        Assert.True(search.HasOnlyClosedSoftware);
+        Assert.Equal(
+            [("Muse Glimmer 30B", 3000, AiProblem.SoftwareClosed), ("Nomic Embed Text V2", 10, AiProblem.NotForText), ("Qwen4 4B", 3000, AiProblem.SoftwareClosed)],
+            search.Models.Select(model => (model.Name, model.Size, model.Problem)));
+        Assert.All(search.Models, model => Assert.Equal(owner, model.Software));
+        Assert.Null(await ai.AskAsync(search.Models[0] with { Problem = AiProblem.None }, Question("ram"), Cancellation));
+    }
+
+    [Theory]
+    [InlineData(false, true, true, AiSoftware.Bionic, SoftwareState.Missing, SoftwareState.Running)]
+    [InlineData(true, true, false, AiSoftware.LmStudio, SoftwareState.Running, SoftwareState.Unused)]
+    [InlineData(true, false, true, AiSoftware.Bionic, SoftwareState.Unused, SoftwareState.Running)]
+    [InlineData(true, true, true, AiSoftware.LmStudio, SoftwareState.Running, SoftwareState.Running)]
+    public async Task BionicAndLmStudioShareOneAddress(
+        bool hasStudio, bool isStudioOpen, bool isBionicOpen, AiSoftware owner, SoftwareState studio, SoftwareState bionic)
+    {
+        _places.Installed.Add(AiSoftware.Bionic);
+        if (hasStudio)
+        {
+            _places.Installed.Add(AiSoftware.LmStudio);
+        }
+
+        if (hasStudio && isStudioOpen)
+        {
+            _places.Running.Add(AiSoftware.LmStudio);
+        }
+
+        if (isBionicOpen)
+        {
+            _places.Running.Add(AiSoftware.Bionic);
+        }
+
+        AnswerLikeLmStudio();
+        using var ai = new LocalAi(_places, SuggestedAi.Tested, Nobody, _server.Address);
+        var search = await ai.FindAsync(null, Cancellation);
+        Assert.Equal(
+            [(AiSoftware.LmStudio, studio), (AiSoftware.Bionic, bionic)], search.Software.Skip(1).Select(found => (found.Software, found.State)));
+        var model = Assert.Single(search.Models);
+        Assert.Equal((owner, "Ministral 3 3B", AiProblem.None), (model.Software, model.Name, model.Problem));
+    }
+
+    [Fact]
+    public async Task AnAiOfBionicIsAskedOnlyWhileItStaysOnThisPc()
+    {
+        _places.Installed.Add(AiSoftware.Bionic);
+        _places.Running.Add(AiSoftware.Bionic);
+        AnswerLikeLmStudio();
+        _server.Answers["/v1/chat/completions"] = """
+            {"choices":[{"message":{"role":"assistant","tool_calls":[{"id":"7","type":"function","function":{"name":"close_program","arguments":"{\"number\":101}"}}]}}]}
+            """;
+        using var ai = new LocalAi(_places, null, Nobody, _server.Address);
+        var model = Assert.Single((await ai.FindAsync(null, Cancellation)).Models);
+        Assert.Equal(Chrome, (await ai.AskAsync(model, Question("ferme chrome"), Cancellation))!.Subject);
+
+        _places.IsLmStudioAlone = false;
+        var asked = _server.Asked.Count(one => one.Path == "/v1/chat/completions");
+        Assert.Null(await ai.AskAsync(model, Question("ferme chrome"), Cancellation));
+        Assert.Equal(asked, _server.Asked.Count(one => one.Path == "/v1/chat/completions"));
+        Assert.Equal(AiProblem.NotProvenLocal, Assert.Single((await ai.FindAsync(null, Cancellation)).Models).Problem);
+    }
+
+    [Fact]
+    public async Task OtherKnownAppsAreRecognizedButNeverConnected()
+    {
+        AiSoftware[] others = [AiSoftware.Jan, AiSoftware.Gpt4All, AiSoftware.AnythingLlm, AiSoftware.Msty];
+        _places.Installed.UnionWith(others);
+        _places.Files[AiSoftware.Jan] = [new(@"C:\Jan\data\llamacpp\models\maker\Jan-v4-4B\model.gguf", 2000)];
+        using var ai = new LocalAi(_places, null, Nobody, Nobody);
+        var search = await ai.FindAsync(null, Cancellation);
+        Assert.Equal(others, search.Software.Where(found => found.State == SoftwareState.Unused).Select(found => found.Software));
+        Assert.False(search.HasOnlyClosedSoftware);
+        var model = Assert.Single(search.Models);
+        Assert.Equal(("Jan V4 4B", AiProblem.SoftwareUnused), (model.Name, model.Problem));
+        Assert.Null(await ai.AskAsync(model with { Problem = AiProblem.None }, Question("ram"), Cancellation));
+    }
+
+    [Theory]
     [InlineData("""{"model_path":"D:\\AI\\small.gguf"}""", AiProblem.None)]
     [InlineData("""{"model_path":"D:\\AI\\other.gguf"}""", AiProblem.NotProvenLocal)]
     [InlineData("{}", AiProblem.NotProvenLocal)]
@@ -449,6 +548,10 @@ public sealed class LocalAiTests : IAsyncDisposable
         Assert.False(neighbour.Pending());
         Assert.Equal(["/api/ps", "/api/show", "/api/tags", "/api/version"], _server.Asked.Select(asked => asked.Path).Distinct().Order());
     }
+
+    private void AnswerLikeLmStudio() => _server.Answers["/api/v1/models"] = """
+        {"models":[{"type":"llm","key":"mistralai/ministral-3-3b","display_name":"Ministral","size_bytes":2000,"format":"gguf","loaded_instances":[],"capabilities":{"trained_for_tool_use":true}}]}
+        """;
 
     private static AiQuestion Question(string text) => new(text, Localizer.French, [Chrome]);
 

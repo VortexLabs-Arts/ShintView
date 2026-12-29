@@ -40,9 +40,9 @@ internal abstract partial class AiConnection(LocalServer server) : IDisposable
 
     public void Dispose() => Server.Dispose();
 
-    protected static long MemoryFor(long size) => (long)(size * WeightInMemory) + MemoryForAnswers;
+    internal static long MemoryFor(long size) => (long)(size * WeightInMemory) + MemoryForAnswers;
 
-    protected static string ReadableName(string id)
+    internal static string ReadableName(string id)
     {
         var name = id[(id.LastIndexOf('/') + 1)..];
         name = name.EndsWith(":latest", StringComparison.Ordinal) ? name[..^7] : name;

@@ -714,6 +714,16 @@ public sealed class CaptureTests
         choice.ShowsAdvanced = false;
         choice.Address = "";
 
+        scene.Ai.Search = SampleAi.BionicClosed;
+        choice.SearchAgainCommand.Execute(null);
+        Save(scene, "13-ia-17-bionic-ferme", theme, language, height: 900);
+        scene.Ai.Search = SampleAi.OnlyJan;
+        choice.SearchAgainCommand.Execute(null);
+        Save(scene, "13-ia-18-autre-logiciel", theme, language, height: 860);
+        scene.Ai.Search = SampleAi.BothOpen;
+        choice.SearchAgainCommand.Execute(null);
+        Save(scene, "13-ia-19-deux-ouverts", theme, language);
+
         scene.Ai.Search = SampleAi.OnlySoftware;
         choice.SearchAgainCommand.Execute(null);
         Scene.Settle();

@@ -35,11 +35,11 @@ Windows 10 (1809 or later) or Windows 11, 64-bit. To remove ShintView, use Windo
 ## Your files and your privacy
 
 - Nothing about you or your PC is ever sent. The only internet connection looks for new versions on GitHub, and you can refuse it.
-- The AI is optional. ShintView does not contain one: it connects to Ollama or LM Studio, on your PC only, and refuses AIs that answer over the internet. If you ask to install one, that app downloads it.
+- The AI is optional. ShintView does not contain one: it connects to Ollama, LM Studio or Bionic, on your PC only, and refuses AIs that answer over the internet or from another PC. It also recognizes Jan, GPT4All, AnythingLLM and Msty, without connecting to them. If you ask to install one, that app downloads it.
 - The AI picks from a closed list of functions. It cannot delete, close or change anything unless you press a button in ShintView.
 - ShintView never erases a file for good. It moves it to the Recycle Bin, after asking. If that is impossible, it refuses.
 - Windows and program folders are locked.
-- Only "Read everything" asks for administrator rights, when you click it. It only reads names and sizes, then stops.
+- Only "Fast analysis" and "Read everything" ask for administrator rights, when you click them. They only read names and sizes, then stop.
 
 ## Not tested yet
 
@@ -49,7 +49,7 @@ Every change is tested on a real Windows machine at GitHub (Windows Server 2025)
 - the widget above a real game;
 - a PC that really goes to sleep, several screens, a real OneDrive folder;
 - a real restart after turning off a program at startup;
-- the assistant with LM Studio, and an AI on a graphics card.
+- the assistant with LM Studio or Bionic, and an AI on a graphics card.
 
 ## Build
 

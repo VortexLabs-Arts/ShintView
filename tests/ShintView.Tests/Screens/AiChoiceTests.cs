@@ -267,6 +267,45 @@ public sealed class AiChoiceTests
     }
 
     [AvaloniaFact]
+    public void TheAisOfBionicAreShownWhileItIsClosed()
+    {
+        using var scene = Choose(SampleAi.BionicClosed, out var choice);
+        Assert.Equal(2, choice.Cards.Count);
+        Assert.All(choice.Cards, card => Assert.Equal("Installed. Bionic is not ready yet: follow the help below.", card.Opinion));
+        Assert.False(choice.CanChoose);
+        Assert.Equal("Your AI app is not ready", choice.NothingTitle);
+        Assert.True(choice.FindsNothing);
+        Assert.True(choice.NeedsBionicHelp);
+        Assert.False(choice.NeedsStudioHelp);
+        Assert.Equal("Bionic, Installed, but not ready", choice.Software[^1].ToString());
+        Assert.True(choice.Software[^1].CanOpen);
+
+        choice.Suggestion!.InstallCommand.Execute(null);
+        Assert.True(choice.Suggestion.NeedsSoftware);
+        Assert.Null(scene.Shell.Dialog);
+    }
+
+    [AvaloniaFact]
+    public void OtherAppsAreRecognizedAndOllamaOrLmStudioIsAdvised()
+    {
+        using var scene = Choose(SampleAi.OnlyJan, out var choice);
+        Assert.Equal("Installed with Jan. ShintView cannot connect to it.", Assert.Single(choice.Cards).Opinion);
+        Assert.StartsWith("To use one in ShintView, install Ollama or LM Studio", choice.NothingText, StringComparison.Ordinal);
+        Assert.True(choice.NeedsSuggestion);
+        Assert.False(choice.Software[^1].CanOpen);
+        Assert.False(choice.ConnectCommand.CanExecute(null));
+    }
+
+    [AvaloniaFact]
+    public void LmStudioAndBionicOpenTogetherAreExplained()
+    {
+        using var scene = Choose(SampleAi.BothOpen, out var choice);
+        Assert.True(choice.HasTwoStudios);
+        Assert.False(choice.CanChoose);
+        Assert.False(choice.NeedsBionicHelp);
+    }
+
+    [AvaloniaFact]
     public void APasswordIsExplained()
     {
         using var scene = Choose(SampleAi.Nothing with { Software = [new(AiSoftware.LmStudio, SoftwareState.Locked)] }, out var choice);

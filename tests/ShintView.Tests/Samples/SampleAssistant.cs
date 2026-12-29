@@ -37,6 +37,24 @@ public sealed class SampleAi : ILocalAi
 
     public static AiSearch Closed { get; } = Found(SoftwareState.Closed, SoftwareState.Closed) with { LoneFiles = ["Mistral-7B-Instruct-Q4.gguf"] };
 
+    public static AiSearch BionicClosed { get; } = new(
+        [new(AiSoftware.Ollama, SoftwareState.Missing), new(AiSoftware.LmStudio, SoftwareState.Missing), new(AiSoftware.Bionic, SoftwareState.Closed)],
+        [
+            new("muse", "Muse Glimmer 30B", AiSoftware.Bionic, 18 * Gigabyte, 21 * Gigabyte) { Problem = AiProblem.SoftwareClosed },
+            new("qwen", "Qwen4 4B", AiSoftware.Bionic, (long)(2.7 * Gigabyte), 4 * Gigabyte) { Problem = AiProblem.SoftwareClosed },
+        ],
+        []);
+
+    public static AiSearch OnlyJan { get; } = new(
+        [new(AiSoftware.Ollama, SoftwareState.Missing), new(AiSoftware.LmStudio, SoftwareState.Missing), new(AiSoftware.Jan, SoftwareState.Unused)],
+        [new("jan", "Jan V4 4B", AiSoftware.Jan, (long)(2.6 * Gigabyte), 4 * Gigabyte) { Problem = AiProblem.SoftwareUnused }],
+        []);
+
+    public static AiSearch BothOpen { get; } = new(
+        [new(AiSoftware.Ollama, SoftwareState.Missing), new(AiSoftware.LmStudio, SoftwareState.Running), new(AiSoftware.Bionic, SoftwareState.Running)],
+        [Qwen with { Problem = AiProblem.NotProvenLocal }],
+        []);
+
     public AiSearch Search { get; set; } = Nothing;
 
     public AiSearch? SearchOnceOpened { get; set; }

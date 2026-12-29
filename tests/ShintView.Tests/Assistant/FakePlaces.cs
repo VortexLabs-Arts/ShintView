@@ -6,6 +6,10 @@ internal sealed class FakePlaces : IAiPlaces
 {
     public HashSet<AiSoftware> Installed { get; } = [];
 
+    public HashSet<AiSoftware> Running { get; } = [];
+
+    public Dictionary<AiSoftware, ModelFile[]> Files { get; } = [];
+
     public bool IsLmStudioAlone { get; set; } = true;
 
     public string[] LoneFiles { get; set; } = [];
@@ -13,6 +17,10 @@ internal sealed class FakePlaces : IAiPlaces
     public Dictionary<string, long> ModelFiles { get; } = [];
 
     public bool IsInstalled(AiSoftware software) => Installed.Contains(software);
+
+    public bool IsRunning(AiSoftware software) => Running.Contains(software);
+
+    public IReadOnlyList<ModelFile> FindModelFiles(AiSoftware software) => Files.GetValueOrDefault(software) ?? [];
 
     public bool Open(AiSoftware software) => Installed.Contains(software);
 

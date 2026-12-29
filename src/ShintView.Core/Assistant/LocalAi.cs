@@ -9,6 +9,8 @@ public sealed class LocalAi : ILocalAi, IDisposable
     public static readonly Uri OllamaAddress = new("http://127.0.0.1:11434");
     public static readonly Uri LmStudioAddress = new("http://127.0.0.1:1234");
 
+    private static readonly AiSoftware[] OnlyRecognized = [AiSoftware.Jan, AiSoftware.Gpt4All, AiSoftware.AnythingLlm, AiSoftware.Msty];
+
     private const int LooksAfterOpening = 20;
     private static readonly TimeSpan OpeningPace = TimeSpan.FromMilliseconds(500);
 
@@ -54,11 +56,11 @@ public sealed class LocalAi : ILocalAi, IDisposable
     public async Task<AiSearch> FindAsync(string? address, CancellationToken cancellation)
     {
         var lone = Task.Run(_places.FindLoneFiles, cancellation);
-        List<(AiSoftware Software, Task<AiFound> Found)> looks =
-        [
-            (AiSoftware.Ollama, _ollama.FindAsync(cancellation)),
-            (AiSoftware.LmStudio, _lmStudio.FindAsync(cancellation)),
-        ];
+        var recognized = Task.Run(() => OnlyRecognized.Where(_places.IsInstalled)
+            .Select(software => (Software: software, Models: FilesOf(software, AiProblem.SoftwareUnused))).ToArray(), cancellation);
+        var ollama = _ollama.FindAsync(cancellation);
+        var studio = _lmStudio.FindAsync(cancellation);
+        Task<AiFound>? other = null;
         if (address is not null && LocalAddress.TryRead(address, out var local))
         {
             if (_other?.Address != local)
@@ -67,21 +69,61 @@ public sealed class LocalAi : ILocalAi, IDisposable
                 _other = new OpenAiConnection(new LocalServer(local), _places);
             }
 
-            looks.Add((AiSoftware.Other, _other.FindAsync(cancellation)));
+            other = _other.FindAsync(cancellation);
         }
 
-        var software = new List<SoftwareFound>();
-        var models = new List<LocalModel>();
-        foreach (var (kind, look) in looks)
+        var (ollamaState, models) = await ollama.ConfigureAwait(false);
+        List<SoftwareFound> software =
+        [
+            new(AiSoftware.Ollama, ollamaState == SoftwareState.Missing && _places.IsInstalled(AiSoftware.Ollama) ? SoftwareState.Closed : ollamaState),
+        ];
+        var (studios, studioModels) = ShareStudio(await studio.ConfigureAwait(false));
+        software.AddRange(studios);
+        models = [.. models, .. studioModels];
+        foreach (var (kind, files) in await recognized.ConfigureAwait(false))
         {
-            var found = await look.ConfigureAwait(false);
-            models.AddRange(found.Models.Select(model => Suggestion?.Is(model) == true ? model with { Name = Suggestion.Model.Name } : model));
-            software.Add(new SoftwareFound(
-                kind, found.State == SoftwareState.Missing && kind != AiSoftware.Other && _places.IsInstalled(kind) ? SoftwareState.Closed : found.State));
+            software.Add(new SoftwareFound(kind, SoftwareState.Unused));
+            models = [.. models, .. files];
         }
 
-        return new AiSearch(software, models, await lone.ConfigureAwait(false));
+        if (other is not null)
+        {
+            var found = await other.ConfigureAwait(false);
+            software.Add(new SoftwareFound(AiSoftware.Other, found.State));
+            models = [.. models, .. found.Models];
+        }
+
+        return new AiSearch(
+            software,
+            [.. models.Select(model => Suggestion?.Is(model) == true ? model with { Name = Suggestion.Model.Name } : model)],
+            await lone.ConfigureAwait(false));
     }
+
+    // LM Studio and Bionic share one address and one folder. When both are open, LM Studio answers first.
+    private (IReadOnlyList<SoftwareFound> Software, IReadOnlyList<LocalModel> Models) ShareStudio(AiFound found)
+    {
+        var hasStudio = _places.IsInstalled(AiSoftware.LmStudio);
+        var hasBionic = _places.IsInstalled(AiSoftware.Bionic);
+        if (found.State == SoftwareState.Missing)
+        {
+            var owner = hasStudio || !hasBionic ? AiSoftware.LmStudio : AiSoftware.Bionic;
+            SoftwareFound studio = new(AiSoftware.LmStudio, hasStudio ? SoftwareState.Closed : SoftwareState.Missing);
+            return (
+                hasBionic ? [studio, new(AiSoftware.Bionic, SoftwareState.Closed)] : [studio],
+                hasStudio || hasBionic ? FilesOf(owner, AiProblem.SoftwareClosed) : []);
+        }
+
+        var isStudioOpen = _places.IsRunning(AiSoftware.LmStudio);
+        var isBionicOpen = _places.IsRunning(AiSoftware.Bionic);
+        var isBionic = isBionicOpen && !isStudioOpen;
+        SoftwareFound first = new(AiSoftware.LmStudio, !isBionic ? found.State : hasStudio ? SoftwareState.Unused : SoftwareState.Missing);
+        return (
+            isBionicOpen || hasBionic ? [first, new(AiSoftware.Bionic, isBionicOpen ? found.State : SoftwareState.Unused)] : [first],
+            isBionic ? [.. found.Models.Select(model => model with { Software = AiSoftware.Bionic })] : found.Models);
+    }
+
+    private IReadOnlyList<LocalModel> FilesOf(AiSoftware software, AiProblem problem) =>
+        ModelFile.Read(_places.FindModelFiles(software), software, problem);
 
     public async Task<bool> OpenAsync(AiSoftware software)
     {
@@ -184,8 +226,9 @@ public sealed class LocalAi : ILocalAi, IDisposable
     private AiConnection? ConnectionOf(LocalModel model) => model.Software switch
     {
         AiSoftware.Ollama => _ollama,
-        AiSoftware.LmStudio => _lmStudio,
-        _ => _other?.Address == model.Address ? _other : null,
+        AiSoftware.LmStudio or AiSoftware.Bionic => _lmStudio,
+        AiSoftware.Other when _other?.Address == model.Address => _other,
+        _ => null,
     };
 
     private async Task<Turn?> SendAsync(LocalModel model, AiQuestion question, TimeSpan patience, CancellationToken cancellation)

@@ -86,7 +86,7 @@
       <c:PageMessage Title="{t:Tr disk.empty.title}" Text="{t:Tr disk.empty.text}" Icon="{StaticResource Icon.Disk}" />
       <StackPanel Width="440" IsVisible="{Binding OffersFastScan}" Spacing="16">
         <Button Classes="primary" HorizontalAlignment="Center" Command="{Binding AnalyzeFastCommand}" Content="{t:Tr disk.fast}" />
-        <TextBlock Classes="soft" Text="{t:Tr disk.fast.text}" TextAlignment="Center" TextWrapping="Wrap" />
+        <TextBlock Classes="body soft" Text="{t:Tr disk.fast.text}" TextAlignment="Center" TextWrapping="Wrap" />
       </StackPanel>
     </StackPanel>
     <c:PageMessage Grid.Row="2"

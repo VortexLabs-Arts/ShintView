@@ -35,11 +35,11 @@ Windows 10 (1809 ou plus récent) ou Windows 11, 64 bits. Pour retirer ShintView
 ## Vos fichiers et votre vie privée
 
 - Rien sur vous ni sur votre PC n'est jamais envoyé. La seule connexion à internet cherche les nouvelles versions sur GitHub, et vous pouvez la refuser.
-- L'IA est facultative. ShintView n'en contient pas : il se connecte à Ollama ou LM Studio, sur votre PC seulement, et refuse les IA qui répondent par internet. Si vous demandez à en installer une, c'est ce logiciel qui la télécharge.
+- L'IA est facultative. ShintView n'en contient pas : il se connecte à Ollama, LM Studio ou Bionic, sur votre PC seulement, et refuse les IA qui répondent par internet ou depuis un autre PC. Il reconnaît aussi Jan, GPT4All, AnythingLLM et Msty, sans s'y connecter. Si vous demandez à en installer une, c'est ce logiciel qui la télécharge.
 - L'IA choisit dans une liste fermée de fonctions. Elle ne peut rien effacer, fermer ou changer sans votre appui sur un bouton de ShintView.
 - ShintView n'efface jamais un fichier pour toujours. Il le met à la Corbeille, après avoir demandé. Si c'est impossible, il refuse.
 - Les dossiers de Windows et des programmes sont verrouillés.
-- Seul « Tout lire » demande les droits administrateur, quand vous cliquez. Il lit seulement les noms et les tailles, puis s'arrête.
+- Seuls « Analyse rapide » et « Tout lire » demandent les droits administrateur, quand vous cliquez. Ils lisent seulement les noms et les tailles, puis s'arrêtent.
 
 ## Pas encore testé
 
@@ -49,7 +49,7 @@ Chaque changement est testé sur une vraie machine Windows chez GitHub (Windows 
 - le widget au-dessus d'un vrai jeu ;
 - un PC qui se met vraiment en veille, plusieurs écrans, un vrai dossier OneDrive ;
 - un vrai redémarrage après avoir désactivé un programme au démarrage ;
-- l'assistant avec LM Studio, et une IA sur une carte graphique.
+- l'assistant avec LM Studio ou Bionic, et une IA sur une carte graphique.
 
 ## Construire
 
