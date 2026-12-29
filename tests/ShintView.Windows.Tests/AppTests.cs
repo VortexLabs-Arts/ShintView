@@ -79,6 +79,7 @@ public sealed class AppTests(ITestOutputHelper output)
         _ = app.Window;
         output.WriteLine($"Window after {app.Watch.ElapsedMilliseconds} ms");
         RunningApp.WaitFor("the end of the small window", () => RunningApp.StartingWindow == 0 ? "gone" : null);
+        app.WaitUntilInFront();
         app.Find("Accueil");
         output.WriteLine($"Home readable after {app.Watch.ElapsedMilliseconds} ms");
         app.Quit("Quitter ShintView");

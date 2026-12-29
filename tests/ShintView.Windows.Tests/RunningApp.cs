@@ -65,6 +65,9 @@ public sealed partial class RunningApp : IDisposable
 
     public bool HasWindow => FindWindow() is not null;
 
+    public void WaitUntilInFront() => WaitFor(
+        "the window in front of the others", () => Window.Properties.NativeWindowHandle.Value == GetForegroundWindow() ? "front" : null);
+
     public static T WaitFor<T>(string what, Func<T?> find, int seconds = 20)
         where T : class
     {
@@ -256,6 +259,9 @@ public sealed partial class RunningApp : IDisposable
     [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool PostMessage(nint window, uint message, nint first, nint second);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetForegroundWindow();
 
     [LibraryImport("shell32.dll")]
     private static partial int SHQueryUserNotificationState(out int state);

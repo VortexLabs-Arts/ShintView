@@ -61,7 +61,7 @@ public sealed class StartingWindow : IDisposable
             _ = PInvoke.RegisterClassEx(kind);
             var (width, height) = (Scale(Width), Scale(Height));
             _window = PInvoke.CreateWindowEx(
-                WINDOW_EX_STYLE.WS_EX_TOOLWINDOW | WINDOW_EX_STYLE.WS_EX_NOACTIVATE | WINDOW_EX_STYLE.WS_EX_TOPMOST,
+                WINDOW_EX_STYLE.WS_EX_TOOLWINDOW | WINDOW_EX_STYLE.WS_EX_TOPMOST,
                 name,
                 title,
                 WINDOW_STYLE.WS_POPUP | WINDOW_STYLE.WS_BORDER | WINDOW_STYLE.WS_VISIBLE,
@@ -75,6 +75,8 @@ public sealed class StartingWindow : IDisposable
                 null);
         }
 
+        // The front belongs to the first window of a starting program: this one takes it so that the real window can have it next.
+        PInvoke.SetForegroundWindow(_window);
         _isShown.Set();
         while (!_window.IsNull && PInvoke.GetMessage(out var message, HWND.Null, 0, 0).Value > 0)
         {
