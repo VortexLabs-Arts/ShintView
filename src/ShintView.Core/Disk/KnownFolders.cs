@@ -1,5 +1,12 @@
 namespace ShintView.Core.Disk;
 
+public enum DeletionAdvice
+{
+    Keep,
+    WindowsCanClean,
+    Check,
+}
+
 public static class KnownFolders
 {
     private static readonly Dictionary<string, string> Keys = new(StringComparer.OrdinalIgnoreCase)
@@ -40,9 +47,36 @@ public static class KnownFolders
     private static readonly string[] GameStores =
         ["steamapps", "Epic Games", "XboxGames", "WindowsApps", "Riot Games", "GOG Games"];
 
+    private static readonly string[] CleanedByWindows =
+        [@"Windows\Temp", @"Windows\SoftwareDistribution\Download", @"Windows.old"];
+
+    private static readonly string[] CleanedByWindowsForEachUser =
+        [@"AppData\Local\Temp", @"AppData\Local\Microsoft\Windows\INetCache"];
+
     public static IReadOnlyCollection<string> TextKeys => Keys.Values;
 
     public static string? TextKeyOf(string path) => Keys.GetValueOrDefault(WithoutDrive(path));
+
+    public static DeletionAdvice AdviceFor(string path) =>
+        IsCleanedByWindows(path) ? DeletionAdvice.WindowsCanClean
+        : IsLocked(path) ? DeletionAdvice.Keep
+        : DeletionAdvice.Check;
+
+    // Windows cleans the temporary files of its own drive only. Any other place gets no promise.
+    private static bool IsCleanedByWindows(string path)
+    {
+        var relative = WithoutDrive(path);
+        if (FolderPath.IsSameOrInside(relative, "$Recycle.Bin"))
+        {
+            return true;
+        }
+
+        return path.StartsWith(@"C:\", StringComparison.OrdinalIgnoreCase)
+            && (CleanedByWindows.Any(folder => FolderPath.IsSameOrInside(relative, folder))
+                || (relative.Split('\\', 3) is [var users, _, var inside]
+                    && users.Equals("Users", StringComparison.OrdinalIgnoreCase)
+                    && CleanedByWindowsForEachUser.Any(folder => FolderPath.IsSameOrInside(inside, folder))));
+    }
 
     public static bool IsLocked(string path)
     {

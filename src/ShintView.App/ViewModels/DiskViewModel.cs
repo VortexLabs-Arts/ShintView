@@ -30,7 +30,7 @@ public sealed record SortHeader(DiskSort Sort, string Text, string Order, bool I
 
 public sealed record Legend(string BrushKey, LiveText Text);
 
-public sealed record DiskSelection(string Name, string Size, string Facts, string Path, string? Explanation, bool IsLocked);
+public sealed record DiskSelection(string Name, string Size, string Facts, string Path, string? Explanation, string Advice, string AdviceReason, bool IsLocked);
 
 internal sealed record DiskResult(DiskDrive Drive, DiskTree Tree, bool HasReadProtected, long Unread);
 
@@ -586,6 +586,12 @@ public sealed partial class DiskViewModel : PageViewModel
         }
 
         var path = tree.FullPath(node);
+        var (advice, reason) = KnownFolders.AdviceFor(path) switch
+        {
+            DeletionAdvice.Keep => ("delete.keep.title", "delete.keep.text"),
+            DeletionAdvice.WindowsCanClean => ("delete.windows.title", "delete.windows.text"),
+            _ => ("delete.check.title", "delete.check.text"),
+        };
         Selection = new DiskSelection(
             tree.Name(node),
             Format.Size(tree.Size(node)),
@@ -596,6 +602,8 @@ public sealed partial class DiskViewModel : PageViewModel
                 Text.Format("disk.modified", ("date", Format.Date(tree.Modified(node))))),
             tree.FolderPath(node),
             KnownFolders.TextKeyOf(path) is { } key ? Text[key] : null,
+            Text[advice],
+            Text[reason],
             KnownFolders.IsLocked(path));
     }
 

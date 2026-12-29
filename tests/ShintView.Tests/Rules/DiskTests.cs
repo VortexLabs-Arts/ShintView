@@ -282,6 +282,31 @@ public sealed class DiskTests
     public void WindowsAndProgramsAreLocked(string path) => Assert.True(KnownFolders.IsLocked(path));
 
     [Theory]
+    [InlineData(@"C:\Windows", DeletionAdvice.Keep)]
+    [InlineData(@"C:\Windows\System32\a.dll", DeletionAdvice.Keep)]
+    [InlineData(@"C:\Windows\SoftwareDistribution", DeletionAdvice.Keep)]
+    [InlineData(@"C:\Program Files\Blender", DeletionAdvice.Keep)]
+    [InlineData(@"D:\SteamLibrary\steamapps\common\Game", DeletionAdvice.Keep)]
+    [InlineData(@"C:\Users\Camille\Documents", DeletionAdvice.Keep)]
+    [InlineData(@"C:\hiberfil.sys", DeletionAdvice.Keep)]
+    [InlineData(@"C:\Windows\Temp", DeletionAdvice.WindowsCanClean)]
+    [InlineData(@"c:\windows\temp\log.txt", DeletionAdvice.WindowsCanClean)]
+    [InlineData(@"C:\Windows\SoftwareDistribution\Download\a", DeletionAdvice.WindowsCanClean)]
+    [InlineData(@"C:\Windows.old\Users", DeletionAdvice.WindowsCanClean)]
+    [InlineData(@"C:\Users\Camille\AppData\Local\Temp\setup", DeletionAdvice.WindowsCanClean)]
+    [InlineData(@"C:\Users\Camille\AppData\Local\Microsoft\Windows\INetCache", DeletionAdvice.WindowsCanClean)]
+    [InlineData(@"D:\$Recycle.Bin", DeletionAdvice.WindowsCanClean)]
+    [InlineData(@"D:\Windows\Temp", DeletionAdvice.Keep)]
+    [InlineData(@"D:\Windows.old", DeletionAdvice.Check)]
+    [InlineData(@"C:\Windows.old.zip", DeletionAdvice.Check)]
+    [InlineData(@"C:\Temp", DeletionAdvice.Check)]
+    [InlineData(@"C:\Users\Camille\AppData\Local\Temporary", DeletionAdvice.Check)]
+    [InlineData(@"C:\Users\Camille\AppData\Local\OldTool\cache.bin", DeletionAdvice.Check)]
+    [InlineData(@"C:\Users\Camille\Downloads\setup.exe", DeletionAdvice.Check)]
+    public void WhatCanBeDeletedHasThreeAnswersAndDoubtMeansCheck(string path, DeletionAdvice advice) =>
+        Assert.Equal(advice, KnownFolders.AdviceFor(path));
+
+    [Theory]
     [InlineData(@"C:\Users\Camille\Videos\Holidays")]
     [InlineData(@"C:\Windows.old.zip")]
     [InlineData(@"C:\Backup\Windows")]

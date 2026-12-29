@@ -263,6 +263,21 @@ public sealed class InteractionTests
     }
 
     [AvaloniaFact]
+    public void TheSheetSaysIfAnItemCanBeDeletedAndNeverPromisesIt()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        disk.Selected = SampleDisk.Find(disk.Tree!, "Windows");
+        Assert.Equal(("Do not delete.", "Windows or a program needs it."), (disk.Selection!.Advice, disk.Selection.AdviceReason));
+        disk.Selected = SampleDisk.Find(disk.Tree!, "Users", "Camille", "Downloads", "Sauvegarde telephone.zip");
+        Assert.Equal(("Check it yourself.", "ShintView does not know if you need it."), (disk.Selection!.Advice, disk.Selection.AdviceReason));
+        var texts = Directory.EnumerateFiles(Path.Combine(Repository.Root, "src/ShintView.Core/Languages"), "*.json").SelectMany(File.ReadLines).Where(line => line.Contains("\"delete.", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(14, texts.Length);
+        Assert.All(texts, text => Assert.DoesNotMatch("(?i)sans danger|inutile|safe|useless", text));
+    }
+
+    [AvaloniaFact]
     public void NothingGoesToTheRecycleBinWithoutAYes()
     {
         using var scene = new Scene();

@@ -252,6 +252,11 @@
                   <TextBlock Classes="heading" Text="{Binding Selection.Size}" />
                 </StackPanel>
                 <TextBlock Classes="soft trim" Text="{Binding Selection.Facts}" />
+                <TextBlock Classes="body">
+                  <Run Foreground="{DynamicResource InkSoft}" Text="{t:Tr delete.question}" />
+                  <Run FontWeight="SemiBold" Text="{Binding Selection.Advice, Mode=OneWay}" />
+                  <Run Text="{Binding Selection.AdviceReason, Mode=OneWay}" />
+                </TextBlock>
                 <TextBlock Classes="body" Text="{Binding Selection.Explanation}" IsVisible="{Binding Selection.Explanation, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Classes="soft trim" Text="{Binding Selection.Path}" IsVisible="{Binding Selection.Explanation, Converter={x:Static ObjectConverters.IsNull}}" />
               </StackPanel>
@@ -261,9 +266,9 @@
                       Command="{Binding RecycleCommand}"
                       Content="{t:Tr disk.recycle}"
                       IsVisible="{Binding !Selection.IsLocked}" />
-              <StackPanel Grid.Column="2" Margin="16,0,0,0" MaxWidth="200" Orientation="Horizontal" Spacing="8" IsVisible="{Binding Selection.IsLocked}">
+              <StackPanel Grid.Column="2" Margin="16,0,0,0" Orientation="Horizontal" Spacing="8" IsVisible="{Binding Selection.IsLocked}">
                 <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Lock}" Foreground="{DynamicResource InkSoft}" />
-                <TextBlock Classes="small soft" Width="168" Text="{t:Tr disk.locked}" TextWrapping="Wrap" />
+                <TextBlock Classes="soft" Text="{t:Tr programs.locked}" />
               </StackPanel>
             </Grid>
           </Panel>
