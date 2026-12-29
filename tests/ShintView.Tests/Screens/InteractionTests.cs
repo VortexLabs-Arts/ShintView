@@ -637,7 +637,7 @@ public sealed class InteractionTests
 
         disk.SelectedDrive = disk.Drives[1];
         Scene.Settle();
-        Assert.True(disk is { IsEmpty: true, IsFirstScan: true, HasSelection: false, HasFound: false, FilterIndex: 0, CanReadProtected: false });
+        Assert.True(disk is { IsEmpty: true, Tree: null, OffersFastScan: true, HasSelection: false, HasFound: false, FilterIndex: 0, CanReadProtected: false });
         Assert.Contains("Analyze", TextsOf(scene));
         Assert.DoesNotContain("Analyze again", TextsOf(scene));
         ShintView.App.Theme.Texts.Current.Use("fr");

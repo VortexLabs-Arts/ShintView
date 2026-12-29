@@ -181,12 +181,17 @@ public sealed partial class RunningApp : IDisposable
 
     public void AnalyzeDrive(string root)
     {
+        ChooseDrive(root);
+        Click("Analyze", ControlType.Button);
+        Find("Analyze again", ControlType.Button);
+    }
+
+    public void ChooseDrive(string root)
+    {
         Click("Disk", ControlType.ListItem);
         Click("Choose a disk", ControlType.ComboBox);
         WaitFor("the drive", () => Window.FindAllDescendants(condition => condition.ByControlType(ControlType.ListItem))
             .FirstOrDefault(item => item.Name.Contains($"({root[..2]})", StringComparison.Ordinal))).Click();
-        Click("Analyze", ControlType.Button);
-        Find("Analyze again", ControlType.Button);
     }
 
     public void SkipWelcome()

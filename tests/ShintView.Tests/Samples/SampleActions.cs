@@ -76,7 +76,7 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
     {
         if (readsProtected && !CanReadProtected)
         {
-            throw new IOException();
+            throw RefusesRights ? new OperationCanceledException() : new IOException();
         }
 
         if (Progress is { } reached)
@@ -98,6 +98,8 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
     public RecycleResult RecycleResult { get; set; }
 
     public bool CanReadProtected { get; set; } = true;
+
+    public bool RefusesRights { get; set; }
 
     public UninstallResult UninstallResult { get; set; }
 

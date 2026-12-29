@@ -59,7 +59,7 @@
         </ComboBox.ItemTemplate>
       </ComboBox>
       <Panel Grid.Column="2">
-        <Button Classes.primary="{Binding IsFirstScan}"
+        <Button Classes.primary="{Binding IsAnalyzeMain}"
                 Command="{Binding AnalyzeCommand}"
                 Content="{Binding AnalyzeText}"
                 IsVisible="{Binding !IsLoading}" />
@@ -82,11 +82,13 @@
       <Button Classes="small" Margin="0,0,8,0" Command="{Binding UseLastResultCommand}" Content="{t:Tr disk.suggest.use}" />
     </c:Notice>
 
-    <c:PageMessage Grid.Row="2"
-                   Title="{t:Tr disk.empty.title}"
-                   Text="{t:Tr disk.empty.text}"
-                   Icon="{StaticResource Icon.Disk}"
-                   IsVisible="{Binding IsEmpty}" />
+    <StackPanel Grid.Row="2" VerticalAlignment="Center" IsVisible="{Binding IsEmpty}" Spacing="16">
+      <c:PageMessage Title="{t:Tr disk.empty.title}" Text="{t:Tr disk.empty.text}" Icon="{StaticResource Icon.Disk}" />
+      <StackPanel Width="440" IsVisible="{Binding OffersFastScan}" Spacing="16">
+        <Button Classes="primary" HorizontalAlignment="Center" Command="{Binding AnalyzeFastCommand}" Content="{t:Tr disk.fast}" />
+        <TextBlock Classes="soft" Text="{t:Tr disk.fast.text}" TextAlignment="Center" TextWrapping="Wrap" />
+      </StackPanel>
+    </StackPanel>
     <c:PageMessage Grid.Row="2"
                    Title="{t:Tr disk.failed.title}"
                    Text="{t:Tr disk.failed.text}"
@@ -96,6 +98,8 @@
       <TextBlock Classes="title" HorizontalAlignment="Center" Text="{t:Tr disk.scanning}" />
       <c:MeterBar Percent="{Binding ProgressPercent}" />
       <TextBlock Classes="soft" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite" Text="{Binding ProgressText}" />
+      <TextBlock Classes="soft" HorizontalAlignment="Center" Text="{Binding ElapsedText}" />
+      <TextBlock Classes="body" HorizontalAlignment="Center" Text="{t:Tr disk.scanning.meanwhile}" />
     </StackPanel>
 
     <Grid Grid.Row="2" Margin="0,8,0,0" RowDefinitions="Auto,*" IsVisible="{Binding IsReady}">

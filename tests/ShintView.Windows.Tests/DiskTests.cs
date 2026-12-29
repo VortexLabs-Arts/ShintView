@@ -200,6 +200,23 @@ public sealed class DiskTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
+    public void TheRealWindowOffersTheFastAnalysisFirst()
+    {
+        using var drive = new TestDrive();
+        drive.Reserve(@"Archives\Backup.zip", 700L * Megabyte, DateTime.UtcNow);
+        drive.Reserve(@"Closed\hidden.bin", 1200L * Megabyte, DateTime.UtcNow);
+        Close(drive.Root + "Closed");
+        using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, Language = "en" });
+        app.ChooseDrive(drive.Root);
+        app.Find("Fast analysis", ControlType.Button);
+        RunningApp.Capture("19 disque analyse rapide");
+        app.Click("Fast analysis", ControlType.Button);
+        app.Find("Analyze again", ControlType.Button);
+        app.Find("Closed, 1.2\u00A0GB");
+        app.Quit();
+    }
+
+    [Fact]
     public void TheRealWindowFollowsTheBinEmptiedByWindows()
     {
         using var drive = new TestDrive();

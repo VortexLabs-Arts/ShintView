@@ -55,9 +55,24 @@ public sealed class SystemDriveTests(ITestOutputHelper output) : IDisposable
         async Task<DiskTree> Scan(string name, bool readsProtected)
         {
             var watch = Stopwatch.StartNew();
-            var tree = await disk.ScanAsync(drive, readsProtected, new Progress<ScanProgress>(), TestContext.Current.CancellationToken);
+            var steps = new Steps(watch);
+            var tree = await disk.ScanAsync(drive, readsProtected, steps, TestContext.Current.CancellationToken);
             output.WriteLine($"{name}: {tree.Count:N0} elements in {watch.Elapsed.TotalSeconds:0.0} s, {tree.Size(DiskTree.Root) / 1e9:0.0} GB seen");
+            output.WriteLine($"   first news after {steps.First.TotalSeconds:0.0} s, reading until {steps.Last.TotalSeconds:0.0} s, then sorting and remembering");
             return tree;
+        }
+    }
+
+    private sealed class Steps(Stopwatch watch) : IProgress<ScanProgress>
+    {
+        public TimeSpan First { get; private set; }
+
+        public TimeSpan Last { get; private set; }
+
+        public void Report(ScanProgress value)
+        {
+            Last = watch.Elapsed;
+            First = First == TimeSpan.Zero ? Last : First;
         }
     }
 }
