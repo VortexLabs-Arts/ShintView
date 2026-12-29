@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using ShintView.App.ViewModels;
+using ShintView.App.Views;
 using ShintView.Core.Services;
 using ShintView.Core.Disk;
 using ShintView.Tests.Samples;
@@ -286,6 +287,47 @@ public sealed class SmallFeatureTests
     }
 
     private static StartupRow Row(StartupViewModel startup, string name) => startup.Rows.Single(row => row.Entry.Name == name);
+
+    [AvaloniaFact]
+    public void TheBinAndThePlaceUsedFollowWindowsWhenTheWindowComesBack()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        var tree = disk.Tree;
+        Assert.Equal("Recycle Bin: 2.4\u00A0GB", disk.BinText);
+        Assert.Equal("395\u00A0GB of 476\u00A0GB", disk.SelectedDrive!.Usage);
+
+        EmptyTheBin(scene);
+        scene.Window.Activate();
+        Scene.Settle();
+
+        Assert.Equal("Recycle Bin empty", disk.BinText);
+        Assert.Equal("390\u00A0GB of 476\u00A0GB", disk.SelectedDrive!.Usage);
+        Assert.Same(tree, disk.Tree);
+        Assert.Single(scene.Disk.Scans);
+    }
+
+    [AvaloniaFact]
+    public async Task TheBinIsReadAgainRegularlyOnlyWhileTheDiskPageIsShown()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Disk);
+        EmptyTheBin(scene);
+        await Task.Delay(DiskView.Pace * 1.5, TestContext.Current.CancellationToken);
+        Assert.Equal(0, scene.Shell.Disk.BinSize);
+
+        scene.GoTo(scene.Shell.Home);
+        scene.Bin.Size = 1000;
+        await Task.Delay(DiskView.Pace * 1.5, TestContext.Current.CancellationToken);
+        Assert.Equal(0, scene.Shell.Disk.BinSize);
+    }
+
+    private static void EmptyTheBin(Scene scene)
+    {
+        scene.Bin.Size = 0;
+        scene.Disk.Drives = [SampleDisk.Main with { Used = 390L << 30 }];
+    }
 
     private static void Click(Scene scene, Control control)
     {

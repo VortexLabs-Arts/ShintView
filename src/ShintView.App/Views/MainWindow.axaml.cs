@@ -14,6 +14,7 @@ public sealed partial class MainWindow : Window
         {
             if (DataContext is ShellViewModel shell)
             {
+                _ = shell.Disk.RefreshPlaceAsync();
                 _ = shell.Disk.ForgetUninstalledAsync();
                 _ = shell.Programs.RefreshStartupAsync();
             }

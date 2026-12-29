@@ -65,6 +65,7 @@ public sealed partial class DiskViewModel : PageViewModel
     private double _searchPercent;
     private bool _isTranslating;
     private bool _isListingDrives;
+    private bool _isRefreshingPlace;
 
     public DiskViewModel(IDiskActions actions, Func<DialogViewModel, Task<bool>> ask, TimeProvider? clock = null, IRecycleBin? bin = null)
     {
@@ -316,6 +317,22 @@ public sealed partial class DiskViewModel : PageViewModel
         if (!drives.SequenceEqual(Drives.Select(choice => choice.Drive)))
         {
             ShowDrives(drives);
+        }
+    }
+
+    public async Task RefreshPlaceAsync()
+    {
+        if (!_isRefreshingPlace)
+        {
+            _isRefreshingPlace = true;
+            try
+            {
+                await Task.WhenAll(RefreshDrivesAsync(), RefreshBinAsync());
+            }
+            finally
+            {
+                _isRefreshingPlace = false;
+            }
         }
     }
 

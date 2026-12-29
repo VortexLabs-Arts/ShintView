@@ -1,13 +1,20 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Threading;
 using ShintView.App.ViewModels;
 
 namespace ShintView.App.Views;
 
 public sealed partial class DiskView : UserControl
 {
+    public static readonly TimeSpan Pace = TimeSpan.FromSeconds(5);
+
+    private readonly DispatcherTimer _following;
+
     public DiskView()
     {
+        _following = new DispatcherTimer(Pace, DispatcherPriority.Background, (_, _) => FollowPlace()) { IsEnabled = false };
         InitializeComponent();
         Map.Entered += (_, node) => Page?.OpenCommand.Execute(node);
         Map.Left += (_, _) => Page?.OpenParentCommand.Execute(null);
@@ -16,6 +23,27 @@ public sealed partial class DiskView : UserControl
     }
 
     private DiskViewModel? Page => DataContext as DiskViewModel;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _following.Start();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _following.Stop();
+    }
+
+    // A new list of drives would close the one the user has open.
+    private void FollowPlace()
+    {
+        if (!Chooser.IsDropDownOpen && TopLevel.GetTopLevel(this) is not Window { WindowState: WindowState.Minimized })
+        {
+            _ = Page?.RefreshPlaceAsync();
+        }
+    }
 
     private void OpenSelected()
     {

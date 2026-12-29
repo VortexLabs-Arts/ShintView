@@ -147,8 +147,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Assistant?.IsShown = value.Page == Assistant;
         if (value.Page == Disk)
         {
-            _ = Disk.RefreshDrivesAsync();
-            _ = Disk.RefreshBinAsync();
+            _ = Disk.RefreshPlaceAsync();
         }
         else if (value.Page == Programs)
         {

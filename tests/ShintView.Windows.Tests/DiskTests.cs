@@ -199,6 +199,37 @@ public sealed class DiskTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
+    public void TheRealWindowFollowsTheBinEmptiedByWindows()
+    {
+        using var drive = new TestDrive();
+        var file = drive.Write(@"Work\big.bin", 300 * Megabyte, 1);
+        using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, Language = "en" });
+        app.AnalyzeDrive(drive.Root);
+        PowerShell.Run($"Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('{file}', 'OnlyErrorDialogs', 'SendToRecycleBin')");
+        Assert.False(File.Exists(file));
+        var total = Format(drive.Drive.Total);
+        var full = Wait("the full bin", $"Recycle Bin: {Format(BinSize())}");
+        var usedBefore = Wait("the place used", $"{Format(drive.Drive.Used)} of {total}");
+        RunningApp.Capture("15 corbeille pleine");
+
+        PowerShell.Run($"Clear-RecycleBin -DriveLetter {drive.Root[0]} -Force");
+        var now = BinSize();
+        var empty = Wait("the emptied bin", now == 0 ? "Recycle Bin empty" : $"Recycle Bin: {Format(now)}");
+        var usedAfter = Wait("the place freed", $"{Format(drive.Drive.Used)} of {total}");
+        RunningApp.Capture("16 corbeille videe par Windows");
+        output.WriteLine($"{full}, {usedBefore}, then {empty}, {usedAfter}");
+        Assert.NotEqual(full, empty);
+        Assert.NotEqual(usedBefore, usedAfter);
+        app.Quit();
+
+        static long BinSize() => new WindowsBin().MeasureAsync().Result!.Value;
+
+        static string Format(long size) => new Core.Languages.Formatter(new Core.Languages.Localizer()).Size(size);
+
+        string Wait(string what, string text) => RunningApp.WaitFor(what, () => app.Shows(text) ? text : null, seconds: 15);
+    }
+
+    [Fact]
     public async Task ReadingEverythingGivesTheSameSizesAndSeesClosedFolders()
     {
         using var drive = new TestDrive();

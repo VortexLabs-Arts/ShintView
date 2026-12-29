@@ -20,7 +20,8 @@
   <Grid Margin="32,44,32,24" RowDefinitions="Auto,Auto,*">
     <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
       <TextBlock Classes="display" Text="{t:Tr disk.title}" />
-      <ComboBox Grid.Column="1"
+      <ComboBox Name="Chooser"
+                Grid.Column="1"
                 Width="336"
                 Margin="20,0,0,0"
                 AutomationProperties.Name="{t:Tr disk.choose}"
