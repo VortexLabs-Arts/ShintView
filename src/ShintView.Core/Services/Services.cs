@@ -188,6 +188,12 @@ public interface IStartupPrograms
 
     Task ChangeAsync(StartupEntry entry, bool isEnabled);
 
+    Task<IReadOnlyList<StartupApplication>> FindApplicationsAsync();
+
+    Task AddAsync(StartupApplication application);
+
+    Task<RecycleResult> RemoveAsync(StartupEntry entry);
+
     void OpenWindowsSettings();
 }
 

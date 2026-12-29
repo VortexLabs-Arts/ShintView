@@ -85,6 +85,42 @@ public sealed class AppTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void AnApplicationIsAddedToStartupAndRemovedFromTheRealWindow()
+    {
+        using var menu = new StartMenu();
+        StartMenu.Write(StartMenu.Mine, Places.TestProgram);
+        using var app = new RunningApp();
+        app.SkipWelcome();
+        app.Click("Programs");
+        app.Window.SetForeground();
+        RunningApp.WaitFor("the startup tab", () => app.Window.FindAllDescendants(condition => condition.ByControlType(ControlType.ListItem))
+            .FirstOrDefault(tab => tab.Name.StartsWith("At startup", StringComparison.Ordinal))).Click();
+        app.Click("Add an app", ControlType.Button);
+        RunningApp.WaitFor("the applications of this PC", () => app.Find("Your apps").FindFirstDescendant(condition => condition.ByControlType(ControlType.ListItem)));
+        Thread.Sleep(1000);
+        RunningApp.Capture("7 ajouter au demarrage, liste");
+        app.Find("Search for an app", ControlType.Edit).AsTextBox().Enter(StartMenu.Name);
+        app.Click(StartMenu.Name, ControlType.ListItem);
+        app.Click("Choose", ControlType.Button);
+        app.Find($"Add {StartMenu.Name} to startup?");
+        RunningApp.Capture("8 ajouter au demarrage, confirmation");
+        Assert.False(File.Exists(StartMenu.Added));
+        app.Click("Add to startup", ControlType.Button);
+
+        app.Click("Disable ShintView.TestProgram at startup", ControlType.Button);
+        RunningApp.Capture("9 ajouter au demarrage, desactiver");
+        app.Click("Disable", ControlType.Button);
+        app.Find("Enable ShintView.TestProgram at startup", ControlType.Button);
+        app.Click("Remove ShintView.TestProgram from startup", ControlType.Button);
+        RunningApp.Capture("10 ajouter au demarrage, retirer");
+        app.Click("Remove from startup", ControlType.Button);
+        app.WaitUntilGone("Enable ShintView.TestProgram at startup");
+        Assert.True(File.Exists(StartMenu.InBin(StartMenu.Added)));
+        menu.CheckNothingIsLeft();
+        app.Quit();
+    }
+
+    [Fact]
     public void SettingsSurviveARestart()
     {
         using (var app = new RunningApp())

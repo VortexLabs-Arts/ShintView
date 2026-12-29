@@ -65,6 +65,18 @@ public sealed partial class DialogViewModel(string title, string text, string co
 
     public bool HasChoices => Choices.Count > 0;
 
+    public ApplicationPicker? Picker
+    {
+        get;
+        init
+        {
+            field = value;
+            value?.PropertyChanged += (_, _) => ConfirmCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    public bool HasPicker => Picker is not null;
+
     public IReadOnlyList<DialogChoice> Checked => [.. Choices.Where(choice => choice.IsChecked)];
 
     public string ChoiceTotal => Texts.Current.Format(
@@ -130,7 +142,7 @@ public sealed partial class DialogViewModel(string title, string text, string co
 
     public void Expire() => IsExpired = !_answer.Task.IsCompleted;
 
-    private bool CanConfirm() => !IsExpired && (!HasChoices || Choices.Any(choice => choice.IsChecked));
+    private bool CanConfirm() => !IsExpired && (!HasChoices || Choices.Any(choice => choice.IsChecked)) && Picker is null or { Selected: not null };
 
     [RelayCommand(CanExecute = nameof(CanConfirm))]
     private void Confirm()

@@ -83,6 +83,7 @@ public enum AcceptedKind
     Uninstalled,
     Setting,
     ReadEverything,
+    StartupAdded,
 }
 
 public sealed record AcceptedAction(DateTime Time, AcceptedKind Kind, string Name, long? Size = null);

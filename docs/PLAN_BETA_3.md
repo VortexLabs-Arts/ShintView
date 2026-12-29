@@ -113,6 +113,18 @@ Demande complète : [cahier des charges, partie 15](CAHIER_DES_CHARGES.md).
 | RAM soudée déclarée comme une barrette | Reconnue par son type |
 | Fenêtre réduite pendant l'analyse, comptée comme devant : aucune notification. Trouvé par l'essai sur Windows | Une fenêtre réduite n'est plus jamais comptée comme devant |
 
+## Ajout : ajouter une application au démarrage
+
+Branche `ajout-demarrage`, avec sa propre PR en brouillon vers `beta-3`, sur demande du propriétaire.
+
+| Tâche | Preuve attendue |
+|---|---|
+| Liste des applications du menu Démarrer, sans doublon, désinstallateur, aide, site web ni outil de Windows | `StartupApplicationTests`, `StartupAdditionTests`, captures 16 |
+| Ajouter, relire, désactiver, réactiver, retirer, puis tout remettre comme avant | `AddedStartupTests` et `AppTests` sous Windows |
+| Nom déjà pris, ancien réglage « désactivé », droits administrateur, raccourci changé par quelqu'un d'autre | `AddedStartupTests` sous Windows |
+
+Non prises en charge : applications du Microsoft Store sans raccourci, et programmes rangés sur le réseau.
+
 ## IA essayées
 
 Les 100 questions de `questions.json`, écrites avant les essais, posées aux vraies IA avec Ollama sur la machine Windows de GitHub, sans carte graphique. Une réponse est bonne si l'IA choisit la bonne fonction et le bon programme, réglage ou sens. Réussi : 90 % et zéro action sans confirmation.

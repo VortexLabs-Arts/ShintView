@@ -238,6 +238,7 @@ public sealed partial class AssistantViewModel : PageViewModel
                     AcceptedKind.Closed => "journal.closed",
                     AcceptedKind.StartupOff => "journal.startup.off",
                     AcceptedKind.StartupOn => "journal.startup.on",
+                    AcceptedKind.StartupAdded => "journal.startup.added",
                     AcceptedKind.Uninstalled => "journal.uninstalled",
                     AcceptedKind.Setting => "journal.setting",
                     AcceptedKind.ReadEverything => "journal.everything",

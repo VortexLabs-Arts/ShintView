@@ -74,7 +74,7 @@ public sealed class DesktopHost : IDisposable
             Updates.FromGitHub(() => _lifetime.Shutdown()), new WindowsHardware(),
             new AnalysisServices(new AnalysisFile(Path.Combine(Folder, "components.json")), new WindowsPages()))
         {
-            Assistant = new AssistantServices(_ai, new WindowsStartup(), new ProgramCards(), new WindowsBin(), new Browser()),
+            Assistant = new AssistantServices(_ai, new WindowsStartup(Path.Combine(Folder, "added-to-startup.json")), new ProgramCards(), new WindowsBin(), new Browser()),
         });
         _shell.Settings.WasRepaired = loaded.WasRepaired;
         foreach (var action in _journal.Load())

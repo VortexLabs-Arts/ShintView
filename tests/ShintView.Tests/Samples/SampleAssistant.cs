@@ -212,7 +212,30 @@ public sealed class SampleStartup : IStartupPrograms
         new("astrohelper", "AstroHelper", null, true) { ProgramId = "astrohelper" },
     ];
 
+    public List<StartupApplication> Installed { get; } =
+    [
+        App("Mozilla Firefox", @"C:\Program Files\Mozilla Firefox\firefox.exe", "Mozilla Corporation"),
+        App("VLC media player", @"C:\Program Files\VideoLAN\VLC\vlc.exe", "VideoLAN"),
+        App("VLC media player skinned", @"C:\Program Files\VideoLAN\VLC\vlc.exe", "VideoLAN") with { Arguments = "-Iskins" },
+        App("Uninstall VLC", @"C:\Program Files\VideoLAN\VLC\uninstall.exe", "VideoLAN"),
+        App("Audacity", @"C:\Program Files\Audacity\Audacity.exe", "Audacity Team"),
+        App("GIMP", @"C:\Program Files\GIMP 3\bin\gimp-3.exe", "Spencer Kimball, Peter Mattis and the GIMP Development Team"),
+        App("GIMP Help", @"C:\Program Files\GIMP 3\bin\gimp-help.exe", null),
+        App("Thunderbird", @"C:\Program Files\Mozilla Thunderbird\thunderbird.exe", "Mozilla Corporation"),
+        App("Notepad++", @"C:\Program Files\Notepad++\notepad++.exe", "Don HO don.h@free.fr"),
+        App("CPU-Z", @"C:\Program Files\CPUID\CPU-Z\cpuz.exe", "CPUID") with { NeedsAdministrator = true },
+        App("Steam", @"C:\Program Files (x86)\Steam\steam.exe", "Valve Corporation"),
+        App("Spotify", @"C:\Users\Camille\AppData\Roaming\Spotify\Spotify.exe", "Spotify AB"),
+        App("Snipping Tool", @"C:\Windows\System32\SnippingTool.exe", "Microsoft Corporation"),
+        App("ShintView", @"C:\Users\Camille\AppData\Local\ShintView\current\ShintView.exe", "VortexLabs-Arts"),
+        App("Zoom", @"C:\Users\Camille\AppData\Roaming\Zoom\bin\Zoom.exe", "Zoom Communications, Inc."),
+    ];
+
     public bool Accepts { get; set; } = true;
+
+    public bool IsMenuUnreadable { get; set; }
+
+    public RecycleResult RemoveResult { get; set; }
 
     public int SettingsOpened { get; private set; }
 
@@ -233,6 +256,37 @@ public sealed class SampleStartup : IStartupPrograms
 
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyList<StartupApplication>> FindApplicationsAsync() => IsMenuUnreadable
+        ? Task.FromException<IReadOnlyList<StartupApplication>>(new IOException())
+        : Task.FromResult(StartupApplications.Offer(Installed, Entries, @"C:\Windows"));
+
+    public Task AddAsync(StartupApplication application)
+    {
+        if (!Accepts)
+        {
+            return Task.FromException(new UnauthorizedAccessException());
+        }
+
+        Entries.Add(new($"added {application.Name}", application.Name, application.Publisher, true)
+        {
+            ProgramId = application.ProgramId, IsAddedByShintView = true,
+        });
+        return Task.CompletedTask;
+    }
+
+    public Task<RecycleResult> RemoveAsync(StartupEntry entry)
+    {
+        if (RemoveResult == RecycleResult.Done)
+        {
+            Entries.RemoveAll(other => other.Id == entry.Id);
+        }
+
+        return Task.FromResult(RemoveResult);
+    }
+
+    private static StartupApplication App(string name, string program, string? publisher) =>
+        new($@"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\{name}.lnk", name, program, publisher);
 
     public void OpenWindowsSettings()
     {

@@ -809,6 +809,7 @@ public sealed class CaptureTests
         scene.Shell.Programs.Startup!.ChangeCommand.Execute(scene.Shell.Programs.Startup.Rows[2]);
         Save(scene, "15-petites-fonctions-5-arreter-au-demarrage", theme, language);
         scene.Shell.Dialog!.CancelCommand.Execute(null);
+        AddToStartup(scene, theme, language);
 
         scene.GoTo(scene.Shell.Home);
         Save(scene, "15-petites-fonctions-6-que-s-est-il-passe", theme, language, height: 1000);
@@ -857,9 +858,41 @@ public sealed class CaptureTests
         scene.GoTo(scene.Shell.Programs);
         scene.Shell.Programs.TabIndex = 1;
         Save(scene, "08-petite-fenetre-10-au-demarrage", theme, language);
+        scene.Shell.Programs.Startup!.AddCommand.Execute(null);
+        Save(scene, "08-petite-fenetre-12-ajouter-au-demarrage", theme, language);
+        scene.Shell.Dialog!.CancelCommand.Execute(null);
         scene.Shell.Programs.TabIndex = 0;
         _ = scene.Shell.Programs.OpenSheetAsync("chrome");
         Save(scene, "08-petite-fenetre-11-fiche", theme, language);
+    }
+
+    private static void AddToStartup(Scene scene, string theme, string language)
+    {
+        var startup = scene.Shell.Programs.Startup!;
+        startup.AddCommand.Execute(null);
+        Scene.Settle();
+        var picker = scene.Shell.Dialog!.Picker!;
+        picker.Selected = picker.Rows.Single(row => row.Application.Name == "Mozilla Firefox");
+        Save(scene, "16-ajouter-au-demarrage-1-liste", theme, language);
+        scene.Shell.Dialog.ConfirmCommand.Execute(null);
+        Save(scene, "16-ajouter-au-demarrage-2-confirmation", theme, language);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Save(scene, "16-ajouter-au-demarrage-3-ajoutee", theme, language);
+        startup.RemoveCommand.Execute(startup.Rows.Single(row => row.CanRemove));
+        Save(scene, "16-ajouter-au-demarrage-4-retirer", theme, language);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        startup.AddCommand.Execute(null);
+        Scene.Settle();
+        picker = scene.Shell.Dialog!.Picker!;
+        picker.Selected = picker.Rows.Single(row => row.Application.NeedsAdministrator);
+        scene.Shell.Dialog.ConfirmCommand.Execute(null);
+        Save(scene, "16-ajouter-au-demarrage-5-droits-administrateur", theme, language);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        scene.Startup.Entries.Clear();
+        _ = startup.LoadAsync();
+        Save(scene, "16-ajouter-au-demarrage-6-liste-vide", theme, language);
     }
 
     private static void Ask(Scene scene, AssistantTopic topic)

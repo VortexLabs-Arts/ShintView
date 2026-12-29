@@ -164,3 +164,10 @@ EFFECTIVE_POWER_MODE
 LocalFree
 WscGetSecurityProviderHealth
 WSC_SECURITY_PROVIDER
+IShellLinkDataList
+SHELL_LINK_DATA_FLAGS
+LoadLibraryEx
+FindResource
+LoadResource
+LockResource
+SizeofResource

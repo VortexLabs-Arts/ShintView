@@ -9,11 +9,13 @@ using ShintView.Core.Services;
 
 namespace ShintView.App.ViewModels;
 
-public sealed record StartupRow(StartupEntry Entry, Bitmap? Picture, string Origin, string State, string Action, string ActionLabel, string SettingsLabel, string SheetLabel)
+public sealed record StartupRow(StartupEntry Entry, Bitmap? Picture, string Origin, string State, string Action, string ActionLabel, string SettingsLabel, string SheetLabel, string RemoveLabel)
 {
     public string Initial => Entry.Name[..1];
 
     public bool CanChange => !Entry.IsManagedByWindows;
+
+    public bool CanRemove => Entry.IsAddedByShintView;
 
     public override string ToString() => $"{Entry.Name}, {State}";
 }
@@ -79,7 +81,7 @@ public sealed partial class StartupViewModel(
             Text.Format("startup.start.title", ("program", entry.Name)),
             Text.Format("startup.start.text", ("program", entry.Name)),
             Text["startup.start"],
-            Text["dialog.cancel"]) { Facts = FactsOf(entry) }))
+            Text["dialog.cancel"]) { Facts = FactsOf(entry.Publisher, entry.ProgramId) }))
         {
             return false;
         }
@@ -88,20 +90,12 @@ public sealed partial class StartupViewModel(
             Text.Format("startup.stop.title", ("program", entry.Name)),
             Text.Format("startup.stop.text", ("program", entry.Name)),
             Text["startup.stop"],
-            Text["dialog.cancel"]) { Facts = FactsOf(entry), Warning = CautionOf(entry.Caution) ?? warning }))
+            Text["dialog.cancel"]) { Facts = FactsOf(entry.Publisher, entry.ProgramId), Warning = CautionOf(entry.Caution) ?? warning }))
         {
             return false;
         }
 
-        try
-        {
-            await programs.ChangeAsync(entry, isWanted);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            Trace.TraceWarning("Windows did not change the startup of {0}: {1}", entry.Name, error.Message);
-        }
-
+        await AttemptAsync(entry.Name, () => programs.ChangeAsync(entry, isWanted));
         var seen = (await LoadAsync()).FirstOrDefault(other => other.Id == entry.Id);
         if (seen?.IsEnabled == isWanted)
         {
@@ -109,18 +103,31 @@ public sealed partial class StartupViewModel(
             return true;
         }
 
-        var isRefused = !IsFailed && seen is not null;
-        await ask(new DialogViewModel(
-            Text[isRefused ? "startup.refused.title" : "startup.unsure.title"],
-            Text[isRefused ? "startup.refused.text" : "startup.unsure.text"],
-            Text["dialog.understood"]));
+        await ExplainFailureAsync(isRefused: !IsFailed && seen is not null, "startup.refused.text");
         return false;
     }
 
-    private static DialogFact[] FactsOf(StartupEntry entry) =>
+    private static async Task AttemptAsync(string name, Func<Task> change)
+    {
+        try
+        {
+            await change();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            Trace.TraceWarning("Windows did not change the startup of {0}: {1}", name, error.Message);
+        }
+    }
+
+    private Task<bool> ExplainFailureAsync(bool isRefused, string refusal) => TellAsync(
+        Text[isRefused ? "startup.refused.title" : "startup.unsure.title"], Text[isRefused ? refusal : "startup.unsure.text"]);
+
+    private Task<bool> TellAsync(string title, string text) => ask(new DialogViewModel(title, text, Text["dialog.understood"]));
+
+    private static DialogFact[] FactsOf(string? publisher, string? programId) =>
     [
-        new(Text["sheet.publisher"], entry.Publisher ?? Text["sheet.publisher.unknown"]),
-        .. entry.ProgramId?.LastIndexOf('\\') is > 0 and var end ? (DialogFact[])[new(Text["sheet.location"], entry.ProgramId[..end])] : [],
+        new(Text["sheet.publisher"], publisher ?? Text["sheet.publisher.unknown"]),
+        .. programId?.LastIndexOf('\\') is > 0 and var end ? (DialogFact[])[new(Text["sheet.location"], programId[..end])] : [],
     ];
 
     protected override void OnLanguageChanged()
@@ -157,11 +164,81 @@ public sealed partial class StartupViewModel(
             Text[entry.IsEnabled ? "startup.stop" : "startup.start"],
             Text.Format(entry.IsEnabled ? "startup.stop.named" : "startup.start.named", ("program", entry.Name)),
             Text.Format("startup.settings.named", ("program", entry.Name)),
-            Text.Format("startup.sheet", ("program", entry.Name)))),
+            Text.Format("startup.sheet", ("program", entry.Name)),
+            Text.Format("startup.remove.named", ("program", entry.Name)))),
     ];
 
     [RelayCommand]
     private Task<bool> ChangeAsync(StartupRow row) => ChangeAsync(row.Entry, ask, confirmsEverything: false);
+
+    [RelayCommand]
+    private async Task AddAsync()
+    {
+        var picker = new ApplicationPicker(programs, pictures);
+        _ = picker.LoadAsync();
+        if (!await ask(new DialogViewModel(
+            Text["startup.add.title"], Text["startup.add.text"], Text["startup.add.choose"], Text["dialog.cancel"]) { Picker = picker })
+            || picker.Selected?.Application is not { } application)
+        {
+            return;
+        }
+
+        if (application.NeedsAdministrator)
+        {
+            await TellAsync(
+                Text.Format("startup.admin.title", ("program", application.Name)), Text.Format("startup.admin.text", ("program", application.Name)));
+            return;
+        }
+
+        if (!await ask(new DialogViewModel(
+            Text.Format("startup.add.confirm.title", ("program", application.Name)),
+            Text.Format("startup.add.confirm.text", ("program", application.Name)),
+            Text["startup.add.confirm"],
+            Text["dialog.cancel"]) { Facts = FactsOf(application.Publisher, application.ProgramId) }))
+        {
+            return;
+        }
+
+        await AttemptAsync(application.Name, () => programs.AddAsync(application));
+        var seen = (await LoadAsync()).FirstOrDefault(entry => string.Equals(entry.ProgramId, application.ProgramId, StringComparison.OrdinalIgnoreCase));
+        if (seen is { IsEnabled: true })
+        {
+            remember(new AcceptedAction(DateTime.Now, AcceptedKind.StartupAdded, seen.Name));
+            return;
+        }
+
+        await ExplainFailureAsync(isRefused: !IsFailed && seen is null, "startup.refused.again");
+    }
+
+    [RelayCommand]
+    private async Task RemoveAsync(StartupRow row)
+    {
+        var entry = row.Entry;
+        if (!await ask(new DialogViewModel(
+            Text.Format("startup.remove.title", ("program", entry.Name)),
+            Text.Format("startup.remove.text", ("program", entry.Name)),
+            Text["startup.remove"],
+            Text["dialog.cancel"])))
+        {
+            return;
+        }
+
+        var result = RecycleResult.Refused;
+        await AttemptAsync(entry.Name, async () => result = await programs.RemoveAsync(entry));
+        var isGone = (await LoadAsync()).All(other => other.Id != entry.Id) && !IsFailed;
+        if (isGone)
+        {
+            remember(new AcceptedAction(DateTime.Now, AcceptedKind.StartupOff, entry.Name));
+        }
+        else if (result == RecycleResult.Changed)
+        {
+            await TellAsync(Text["startup.changed.title"], Text["startup.changed.text"]);
+        }
+        else
+        {
+            await ExplainFailureAsync(isRefused: !IsFailed, "startup.refused.again");
+        }
+    }
 
     [RelayCommand]
     private void OpenSheet(StartupRow row) => openSheet(row.Entry);

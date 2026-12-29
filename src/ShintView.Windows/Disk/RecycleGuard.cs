@@ -51,7 +51,12 @@ public static class RecycleGuard
             .SelectMany(BothPaths),
     ];
 
-    public static RecycleResult Check(string path, out CheckedItem item)
+    public static RecycleResult Check(string path, out CheckedItem item) => Check(path, isOurs: false, out item);
+
+    // The startup folder is protected like all the folders of Windows. Only a shortcut created by ShintView may leave it.
+    internal static RecycleResult CheckOurs(string path, out CheckedItem item) => Check(path, isOurs: true, out item);
+
+    private static RecycleResult Check(string path, bool isOurs, out CheckedItem item)
     {
         item = new CheckedItem("", 0, 0, 0);
         if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal))
@@ -91,7 +96,7 @@ public static class RecycleGuard
             return RecycleResult.Refused;
         }
 
-        if (IsLocked(real))
+        if (!isOurs && IsLocked(real))
         {
             return RecycleResult.Locked;
         }

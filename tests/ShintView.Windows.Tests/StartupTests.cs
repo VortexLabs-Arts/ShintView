@@ -20,7 +20,7 @@ public sealed class StartupTests : IDisposable
         Environment.GetFolderPath(Environment.SpecialFolder.Startup), $"{Name}.lnk");
 
     private readonly ITestOutputHelper _output;
-    private readonly WindowsStartup _startup = new();
+    private readonly WindowsStartup _startup = new(Path.Combine(Path.GetTempPath(), $"{Name}.json"));
 
     public StartupTests(ITestOutputHelper output)
     {
