@@ -484,7 +484,7 @@
   "about.version": "Version {version}",
   "about.promise": "Comprendre en 10 secondes pourquoi votre PC rame ou est plein.",
   "about.free": "Gratuit, sans publicité et sans compte. Licence MIT.",
-  "about.privacy": "Rien sur vous ni sur votre PC n'est jamais envoyé.",
+  "about.privacy": "ShintView n'envoie rien sur vous ni sur votre PC.",
   "about.source": "Voir le code source",
   "about.licenses": "Licences des éléments utilisés",
   "welcome.step": "Étape {current} sur {total}",

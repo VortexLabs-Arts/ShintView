@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using FlaUI.Core.Definitions;
 using Microsoft.Win32;
 using ShintView.Windows.Desktop;
@@ -105,6 +106,62 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void ThePublishedVersionUpdatesToThisOneAndKeepsTheSettings()
+    {
+        var installer = Environment.GetEnvironmentVariable("SHINTVIEW_INSTALLER");
+        var old = Environment.GetEnvironmentVariable("SHINTVIEW_OLD");
+        Assert.SkipWhen(installer is null || old is null, "The installer is only built by the installer job.");
+        var release = Path.GetDirectoryName(installer)!;
+        using var description = JsonDocument.Parse(File.ReadAllText(Path.Combine(release, "shint.json")));
+        var version = description.RootElement.GetProperty("version").GetString()!;
+        var settings = Path.Combine(Places.Settings, "settings.json");
+
+        Run(old!, "--silent");
+        Assert.Equal("0.1.0-beta.1", Version());
+        foreach (var process in Process.GetProcessesByName("ShintView"))
+        {
+            process.Kill();
+            process.WaitForExit();
+        }
+
+        using (var app = new RunningApp(Process.Start(App)))
+        {
+            app.SkipWelcome("No, never connect to the internet");
+            app.Click("Settings");
+            app.Click("Start with Windows", ControlType.CheckBox);
+            Thread.Sleep(1000);
+            app.Quit();
+        }
+
+        var changed = JsonNode.Parse(File.ReadAllText(settings))!.AsObject();
+        changed["volume"] = 37;
+        File.WriteAllText(settings, changed.ToJsonString());
+        output.WriteLine(changed.ToJsonString());
+
+        Run(Places.TestProgram, "update", Installed, "0.1.0-beta.1", release);
+        Assert.Equal(version, File.ReadAllText(Path.Combine(release, "found.txt")));
+        using (var updated = new RunningApp(RunningApp.WaitFor(
+            "the new version", () => Version() == version ? Process.GetProcessesByName("ShintView").FirstOrDefault() : null, seconds: 60)))
+        {
+            updated.Find("History", ControlType.ListItem);
+            Assert.False(updated.Shows("Choose your language"));
+            updated.Click("Settings");
+            RunningApp.Capture("5 mise a jour depuis la version publiee");
+            updated.Click("Show the widget", ControlType.CheckBox);
+            Thread.Sleep(1000);
+            updated.Quit();
+        }
+
+        var kept = JsonNode.Parse(File.ReadAllText(settings))!.AsObject();
+        output.WriteLine(kept.ToJsonString());
+        Assert.NotEqual(changed["showsWidget"]?.ToJsonString(), kept["showsWidget"]?.ToJsonString());
+        Assert.All(changed.Where(one => one.Key != "showsWidget"), one => Assert.True(JsonNode.DeepEquals(one.Value, kept[one.Key]), one.Key));
+        Assert.Equal($"\"{App}\" --background", Registry.CurrentUser.OpenSubKey(RunKey)?.GetValue("ShintView"));
+        Remove();
+        Assert.False(Directory.Exists(Places.Settings));
+    }
+
+    [Fact]
     public void TheInstallerShowsItsPictureThenTheFirstLaunch()
     {
         var installer = Environment.GetEnvironmentVariable("SHINTVIEW_INSTALLER");
@@ -126,6 +183,11 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
             RunningApp.Capture("0 premier lancement");
         }
 
+        Remove();
+    }
+
+    private static void Remove()
+    {
         var (file, arguments) = InstalledPrograms.Split((string)Registry.CurrentUser.OpenSubKey(UninstallKey)!.GetValue("QuietUninstallString")!)!.Value;
         using var removal = Process.Start(new ProcessStartInfo(file, arguments) { UseShellExecute = true })!;
         Assert.True(removal.WaitForExit(TimeSpan.FromMinutes(1)), "The removal never ended");

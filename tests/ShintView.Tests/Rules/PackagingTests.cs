@@ -29,6 +29,23 @@ public sealed class PackagingTests
         Assert.Empty(leftOut.Intersect(needed));
     }
 
+    [Fact]
+    public void TheSameVersionIsWrittenEverywhere()
+    {
+        var version = Read("Directory.Build.props").Split("<Version>")[1].Split('<')[0];
+        var number = version.Split('-')[0];
+        Assert.All(["README.md", "README.fr.md"], file =>
+        {
+            var links = Read(file).Split("/releases/download/v").Skip(1).Select(link => link.Split('/')[0]).ToArray();
+            Assert.NotEmpty(links);
+            Assert.All(links, link => Assert.Equal(version, link));
+        });
+        Assert.All(["en", "fr"], language => Assert.Contains(number, Read($"docs/images/download-{language}.svg"), StringComparison.Ordinal));
+        Assert.All(["App", "Scanner"], part => Assert.Contains($"version=\"{number}.0\"", Read($"src/ShintView.{part}/app.manifest"), StringComparison.Ordinal));
+
+        static string Read(string file) => File.ReadAllText(Path.Combine(Repository.Root, file));
+    }
+
     private static string? FileOf(string name) =>
         new[] { AppContext.BaseDirectory, Path.GetDirectoryName(typeof(object).Assembly.Location)! }
             .Select(folder => Path.Combine(folder, $"{name}.dll")).FirstOrDefault(File.Exists);

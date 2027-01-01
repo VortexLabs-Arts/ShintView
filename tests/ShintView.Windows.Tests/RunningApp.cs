@@ -210,11 +210,11 @@ public sealed partial class RunningApp : IDisposable
             .FirstOrDefault(item => item.Name.Contains($"({root[..2]})", StringComparison.Ordinal))).Click();
     }
 
-    public void SkipWelcome()
+    public void SkipWelcome(string noUpdates = "No, don't look for them")
     {
         Click("Skip", ControlType.Button);
         Click("Skip", ControlType.Button);
-        Click("No, never connect to the internet", ControlType.RadioButton);
+        Click(noUpdates, ControlType.RadioButton);
         Click("Finish", ControlType.Button);
 
         Find("Home");

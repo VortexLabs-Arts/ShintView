@@ -20,14 +20,16 @@ tools/pack.ps1                          # Windows : installateur, SHA-256, shint
 tools/test-windows.ps1 <filtre>         # Windows : tests, échoue si un résultat manque
 ```
 
-Les captures se font toujours hors du dépôt. `docs/images` garde seulement les images du README, faites avec de fausses données.
+Les captures se font toujours hors du dépôt. `docs/images` garde seulement les images du README, faites avec de fausses données. Le numéro de version est dans `Directory.Build.props`, les deux `app.manifest`, les README et leur bouton : un test échoue s'ils diffèrent.
 
 ## Sécurité de l'utilisateur
 
 - Jamais d'effacement définitif : la Corbeille, après une confirmation. Si elle est impossible, refuser.
 - Les dossiers de Windows et des programmes sont verrouillés dans le code.
 - Seul `ShintView.Scanner` demande les droits administrateur, après un clic. Il lit, puis se ferme.
-- Rien n'est envoyé. La seule connexion cherche une nouvelle version, et se refuse.
+- ShintView n'envoie rien. Sa seule connexion cherche une nouvelle version, et se refuse. winget se connecte aussi, seulement après un clic.
+- winget : source `winget` seulement. Ne jamais couper sa vérification des fichiers, accepter une licence à la place de l'utilisateur ni répondre à Windows.
+- Restes d'une désinstallation : un nom exact, ou rien. Au moindre doute, le dossier n'est pas montré. Jamais le registre.
 - Le bilan de sécurité lit des réglages et n'en change aucun. Ce que Windows ne dit pas est « Pas vérifié », jamais une bonne nouvelle. Ne jamais écrire que le PC est sécurisé ou sans virus.
 - Avant un conseil sur le chiffrement, Secure Boot ou la puce TPM : dire de sauvegarder ses fichiers et sa clé de secours.
 - L'IA est locale et facultative. Elle choisit dans une liste fermée de fonctions. Les refus et les confirmations sont dans le code, jamais dans sa consigne.
@@ -38,6 +40,7 @@ Les captures se font toujours hors du dépôt. `docs/images` garde seulement les
 - Fusionner, publier ou supprimer une branche : seulement si le propriétaire le demande clairement.
 - Ne jamais dire qu'une chose marche sous Windows sans exécution GitHub Actions qui le prouve.
 - Ne jamais affaiblir un test pour qu'il passe. Les 100 questions de `tests/ShintView.Tests/Assistant/questions.json` ne sont jamais adaptées à une IA.
+- Ce qui n'est pas prouvé est dans [docs/DEVELOPPEMENT.md](docs/DEVELOPPEMENT.md) : garder cette liste vraie.
 - Les dates de fin de Windows sont dans `WindowsSupport.cs`. Les relire sur le site de Microsoft à chaque nouvelle version de Windows.
 - Versions figées dans `Directory.Packages.props`, licences dans `THIRD_PARTY_NOTICES.md`. xUnit reste en 3.2.x : Avalonia.Headless.XUnit 12 refuse la version 4. `Avalonia.Controls.TreeDataGrid` est sous licence commerciale : ne pas l'utiliser.
 - Pas de commentaire sauf s'il évite une vraie erreur. Pas de code mort. Avertissements = erreurs.

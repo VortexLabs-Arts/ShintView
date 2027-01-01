@@ -484,7 +484,7 @@
   "about.version": "Version {version}",
   "about.promise": "Understand in 10 seconds why your PC is slow or full.",
   "about.free": "Free, with no ads and no account. MIT license.",
-  "about.privacy": "Nothing about you or your PC is ever sent.",
+  "about.privacy": "ShintView sends nothing about you or your PC.",
   "about.source": "See the source code",
   "about.licenses": "Licenses of the parts used",
   "welcome.step": "Step {current} of {total}",

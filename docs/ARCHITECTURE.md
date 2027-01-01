@@ -24,6 +24,17 @@
 
 Exemple du bilan de sécurité : `SecurityReader` lit, `SecuritySettings`, `WindowsSupport` et `PcChecks` décident, `CheckText` écrit.
 
+## Ce qui est gardé sur le PC
+
+Dans `%APPDATA%\ShintView` : les réglages, `changes.json` (ce qui a changé) et `slowdowns.json` (les lenteurs). Les deux historiques gardent 90 jours et s'effacent d'un bouton.
+
+- Ce qui a changé : `WindowsInventory` lit ce qui est installé, `ChangeFinder` compare avec la dernière fois. Avant la première fois, seules les dates données par Windows comptent.
+- Lenteurs : `SlowdownRecorder` reçoit les mesures déjà faites. Le fichier est écrit au début et à la fin d'une lenteur, et toutes les 5 minutes entre les deux. Une journée coûte environ 70 ms de calcul.
+
+## Devant ou derrière
+
+Quand Windows ferme sa demande d'accord, il met parfois une autre fenêtre devant. `FrontKeeper` ramène ShintView jusqu'à la fin de l'analyse, sauf si l'utilisateur a choisi lui-même une autre application.
+
 ## Vérification sur GitHub
 
 | Fichier | Quand | Rôle |
@@ -41,6 +52,8 @@ Exemple du bilan de sécurité : `SecurityReader` lit, `SecuritySettings`, `Wind
 - Fichiers OneDrive non téléchargés : ne jamais les ouvrir.
 - Doublons : taille, un morceau, puis SHA-256 complet.
 - Corbeille : vérifier le vrai chemin (jonctions, noms courts, casse) juste avant.
+- winget : ses mots changent avec la langue, pas l'ordre de ses colonnes ni ses codes. `WingetAnswer` ne lit que cela, et laisse de côté une ligne douteuse.
+- Temps de démarrage du PC : Windows le garde dans un journal réservé aux administrateurs. Il n'est donc pas affiché.
 - Chiffrement du disque : Windows répond 0 à certains comptes simples. C'est « inconnu », pas « désactivé ».
 - Date des mises à jour : Windows l'écrit à l'américaine dans toutes les langues. La date d'une recherche qui n'a jamais eu lieu est en 1601.
 - Mises à jour en attente : recherche avec `Online = false`, sinon Windows interroge Microsoft. Les définitions de Microsoft Defender sont laissées de côté, elles changent plusieurs fois par jour.
@@ -57,6 +70,7 @@ Rien n'est commencé. Ce tableau est une piste, pas un essai.
 | `IPcMeter`, `IProgramActions`, `IProgramIcons`, `IProgramCards` | Compteurs et programmes de Windows | `/proc`, `/sys`, icônes du bureau |
 | `IDiskActions`, `IRecycleBin` | NTFS, Corbeille de Windows | Parcours des dossiers, corbeille du bureau. Mêmes refus, mêmes tests |
 | `IHardware` | Registre, WMI, Centre de sécurité | Une lecture par `PartKind`. Certains points n'existent que sous Windows |
+| `IPcInventory`, `ISoftwareUpdates` | Registre, historique de Windows Update, winget | Le gestionnaire de paquets |
 | `IStartupPrograms`, `IWindowsPages`, `IBrowser`, `ISoundPlayer` | Démarrage, Paramètres et sons de Windows | Équivalents du bureau |
 | `IAiPlaces` | Dossiers d'Ollama et de LM Studio sous Windows | Leurs dossiers sous Linux. Le dialogue avec l'IA est déjà dans Core |
 | `IUpdates`, installateur | Velopack, `tools/*.ps1` | Le paquet du système visé |
@@ -66,7 +80,4 @@ Ordre conseillé : un nouveau projet à côté de `ShintView.Windows`, `IPcMeter
 
 ## Idées futures
 
-Pas dans cette version :
-
-- mises à jour des autres logiciels ;
-- réparation des fichiers de Windows.
+Pas dans cette version : réparation des fichiers de Windows.
