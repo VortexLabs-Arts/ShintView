@@ -85,6 +85,7 @@ public sealed class SettingsFile(string path)
             Appearance = reader.Get("appearance", normal.Appearance, Enum.IsDefined),
             StartsWithWindows = reader.Get("startsWithWindows", normal.StartsWithWindows),
             ShowsWidget = reader.Get("showsWidget", normal.ShowsWidget),
+            WidgetHiddenUntil = reader.Get("widgetHiddenUntil", normal.WidgetHiddenUntil),
             LooksForUpdates = reader.Get("looksForUpdates", normal.LooksForUpdates),
             Widget = reader.Get("widget", normal.Widget, style => style.IsValid),
             WorkInProgress = reader.Get("workInProgress", normal.WorkInProgress, style => style is { IsValid: true, Design: not null }),

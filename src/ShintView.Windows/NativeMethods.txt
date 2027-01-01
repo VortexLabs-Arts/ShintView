@@ -200,3 +200,10 @@ IUpdateSearcher
 IAutomaticUpdates2
 IShellItem2
 PSGetPropertyKeyFromName
+GetLastInputInfo
+BitBlt
+CreateCompatibleDC
+CreateCompatibleBitmap
+DeleteDC
+DwmFlush
+GetWindow

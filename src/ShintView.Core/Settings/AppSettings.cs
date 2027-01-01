@@ -31,6 +31,8 @@ public sealed record AppSettings
 
     public bool ShowsWidget { get; init; } = true;
 
+    public DateTimeOffset? WidgetHiddenUntil { get; init; }
+
     public bool LooksForUpdates { get; init; }
 
     public WidgetStyle Widget { get; init; } = WidgetStyle.Default;

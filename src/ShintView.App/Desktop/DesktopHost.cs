@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.Versioning;
 using Avalonia;
@@ -55,6 +56,8 @@ public sealed class DesktopHost : IDisposable
     private readonly PcWatcher _watcher;
     private readonly NotificationIcon _tray;
     private readonly WidgetHost _widget;
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private FrontKeeper? _front;
     private MainWindow? _window;
     private bool _isExplainingAnError;
     private bool _isFollowingStartup;
@@ -68,7 +71,8 @@ public sealed class DesktopHost : IDisposable
         _preferences = new Preferences(loaded.Settings);
         _ai = new LocalAi(new AiPlaces(() => _shell?.Disk.Tree), SuggestedAi.Tested);
         var protectedScan = new ProtectedScan(Path.Combine(AppContext.BaseDirectory, "ShintView.Scanner.exe"), ScannerFingerprint);
-        protectedScan.Answered += () => Dispatcher.UIThread.Post(ComeBack);
+        protectedScan.Answered += () => Dispatcher.UIThread.Post(StayInFront);
+        protectedScan.Ended += () => Dispatcher.UIThread.Post(() => _front?.EndSoon(_clock.Elapsed));
         _shell = new ShellViewModel(_preferences, new AppServices(
             new ProgramCloser(_meter.Programs), new WindowsDisk(Path.Combine(Folder, "scans"), protectedScan), _sounds, new ProgramIcons(),
             Updates.FromGitHub(() => _lifetime.Shutdown()), new WindowsHardware(),
@@ -106,6 +110,7 @@ public sealed class DesktopHost : IDisposable
             (title, text) => _tray.Notify(title, text, isWarning: false, OpenComponents)).Tell;
         _widget = new WidgetHost(_preferences, widget);
         _widget.Clicked += OpenWindow;
+        _shell.Widget.PlaceWithMouse = _widget.LetTheUserPlaceIt;
         _tray.DesktopChanged += () => Dispatcher.UIThread.Post(_widget.Refresh);
         _watcher = new PcWatcher(_meter, _shell, widget);
         _watcher.Judged += (snapshot, verdict) =>
@@ -179,7 +184,7 @@ public sealed class DesktopHost : IDisposable
     private async void OnUnexpectedError(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         e.Handled = true;
-        System.Diagnostics.Trace.TraceError("Unexpected error: {0}", e.Exception);
+        Trace.TraceError("Unexpected error: {0}", e.Exception);
         if (_isExplainingAnError)
         {
             return;
@@ -250,14 +255,33 @@ public sealed class DesktopHost : IDisposable
         _window.Activate();
     }
 
-    // The question of Windows takes the front, and nothing gives it back to the window that asked.
-    private void ComeBack()
+    private void StayInFront()
     {
-        if (_window?.TryGetPlatformHandle()?.Handle is { } handle)
-        {
-            OpenWindow();
-            DesktopWindow.ShowAboveOthers(handle);
-        }
+        var keeper = new FrontKeeper();
+        _front = keeper;
+        DispatcherTimer.Run(
+            () =>
+            {
+                if (_front != keeper || _window?.TryGetPlatformHandle()?.Handle is not { } window)
+                {
+                    return false;
+                }
+
+                var front = DesktopWindow.IsPassedByAnother(window) switch
+                {
+                    null => Front.Nobody,
+                    false => Front.ShintView,
+                    true => Front.Another,
+                };
+                if (keeper.MustReturn(front, _clock.Elapsed, DesktopWindow.SinceLastInput))
+                {
+                    OpenWindow();
+                    DesktopWindow.ShowAboveOthers(window);
+                }
+
+                return !keeper.IsOver;
+            },
+            FrontKeeper.Pace);
     }
 
     private void OpenComponents()
@@ -275,12 +299,8 @@ public sealed class DesktopHost : IDisposable
     private IReadOnlyList<TrayItem> BuildMenu() =>
     [
         new(Texts.Current["tray.open"], OpenWindow),
-        new(
-            Texts.Current["tray.widget"],
-            () => _preferences.ShowsWidget = !_preferences.ShowsWidget,
-            _preferences.ShowsWidget,
-            StartsGroup: true),
-        new(Texts.Current["tray.move"], _widget.LetTheUserMoveIt),
+        .. _preferences.ShowsWidget ? HidingChoices() : [ShowingChoice()],
+        new(Texts.Current["tray.move"], () => _shell.Widget.PlaceCommand.Execute(null)),
         new(Texts.Current["tray.ontop"], StayOnTopOrNot, _preferences.WidgetPlace.StaysOnTop),
         new(
             Texts.Current["tray.clicks"],
@@ -288,4 +308,17 @@ public sealed class DesktopHost : IDisposable
             _preferences.WidgetPlace.PassesClicks),
         new(Texts.Current["tray.quit"], () => _lifetime.Shutdown(), StartsGroup: true),
     ];
+
+    private TrayItem[] HidingChoices() =>
+    [
+        new(Texts.Current["tray.hide.hour"], () => _preferences.HideWidget(isForAnHour: true), StartsGroup: true),
+        new(Texts.Current["tray.hide"], () => _preferences.HideWidget(isForAnHour: false)),
+    ];
+
+    private TrayItem ShowingChoice() => new(
+        _preferences.WidgetHiddenUntil is { } end
+            ? Texts.Current.Format("tray.show.until", ("time", Texts.Format.Hour(end.LocalDateTime)))
+            : Texts.Current["tray.show"],
+        () => _preferences.ShowsWidget = true,
+        StartsGroup: true);
 }

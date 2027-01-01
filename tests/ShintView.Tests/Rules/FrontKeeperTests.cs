@@ -1,0 +1,76 @@
+using ShintView.App.Desktop;
+
+namespace ShintView.Tests.Rules;
+
+public sealed class FrontKeeperTests
+{
+    private static readonly TimeSpan LongAgo = TimeSpan.FromMinutes(1);
+
+    private readonly FrontKeeper _keeper = new();
+    private TimeSpan _now = TimeSpan.FromHours(3);
+
+    [Fact]
+    public void AWindowPutAheadByWindowsIsPassedEveryTime()
+    {
+        Assert.False(Look(Front.Nobody));
+        Assert.True(Look(Front.Another));
+        Assert.False(Look(Front.ShintView));
+        Assert.True(Look(Front.Another));
+        Assert.False(_keeper.IsOver);
+    }
+
+    [Fact]
+    public void AnotherApplicationChosenByTheUserKeepsItsPlace()
+    {
+        StayFor(TimeSpan.FromSeconds(2));
+        Assert.False(Look(Front.Another, TimeSpan.FromMilliseconds(80)));
+        Assert.True(_keeper.IsOver);
+        Assert.False(Look(Front.Another));
+    }
+
+    [Fact]
+    public void TheAnswerGivenToWindowsIsNotAChoice()
+    {
+        Assert.True(Look(Front.Another, TimeSpan.FromMilliseconds(80)));
+        Assert.False(_keeper.IsOver);
+    }
+
+    [Fact]
+    public void AWindowThatJumpsAheadLongAfterTheAnswerIsPassedToo()
+    {
+        StayFor(TimeSpan.FromSeconds(30));
+        Assert.True(Look(Front.Another));
+    }
+
+    [Fact]
+    public void ShintViewNeverFightsForEver()
+    {
+        var returns = Enumerable.Range(0, 100).Count(_ => Look(Front.Another));
+        Assert.InRange(returns, 3, 10);
+        Assert.True(_keeper.IsOver);
+    }
+
+    [Fact]
+    public void TheWindowIsStillHeldRightAfterTheEndOfTheAnalysis()
+    {
+        StayFor(TimeSpan.FromSeconds(5));
+        _keeper.EndSoon(_now);
+        Assert.True(Look(Front.Another));
+        StayFor(TimeSpan.FromSeconds(3));
+        Assert.True(_keeper.IsOver);
+    }
+
+    private void StayFor(TimeSpan time)
+    {
+        for (var end = _now + time; _now < end && !_keeper.IsOver;)
+        {
+            Assert.False(Look(Front.ShintView));
+        }
+    }
+
+    private bool Look(Front front, TimeSpan? sinceLastInput = null)
+    {
+        _now += FrontKeeper.Pace;
+        return _keeper.MustReturn(front, _now, sinceLastInput ?? LongAgo);
+    }
+}

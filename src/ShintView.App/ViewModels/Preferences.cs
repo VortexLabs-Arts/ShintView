@@ -9,6 +9,8 @@ namespace ShintView.App.ViewModels;
 
 public sealed partial class Preferences : ObservableObject
 {
+    private static readonly TimeSpan HidingTime = TimeSpan.FromHours(1);
+
     private readonly TimeProvider _clock;
     private DateTimeOffset? _quietUntil;
 
@@ -20,6 +22,7 @@ public sealed partial class Preferences : ObservableObject
         Appearance = settings.Appearance;
         StartsWithWindows = settings.StartsWithWindows;
         ShowsWidget = settings.ShowsWidget;
+        WidgetHiddenUntil = settings.ShowsWidget ? null : settings.WidgetHiddenUntil;
         LooksForUpdates = settings.LooksForUpdates;
         Widget = settings.Widget;
         WorkInProgress = settings.WorkInProgress;
@@ -46,6 +49,9 @@ public sealed partial class Preferences : ObservableObject
 
     [ObservableProperty]
     public partial bool ShowsWidget { get; set; }
+
+    [ObservableProperty]
+    public partial DateTimeOffset? WidgetHiddenUntil { get; private set; }
 
     [ObservableProperty]
     public partial bool LooksForUpdates { get; set; }
@@ -83,6 +89,24 @@ public sealed partial class Preferences : ObservableObject
     [ObservableProperty]
     public partial ChosenAi? ChosenAi { get; set; }
 
+    public string HiddenWidgetText => WidgetHiddenUntil is { } end
+        ? Texts.Current.Format("widget.hidden.until", ("time", Texts.Format.Hour(end.LocalDateTime)))
+        : Texts.Current["widget.hidden"];
+
+    public void HideWidget(bool isForAnHour)
+    {
+        WidgetHiddenUntil = isForAnHour ? _clock.GetLocalNow() + HidingTime : null;
+        ShowsWidget = false;
+    }
+
+    public void ShowWidgetOnceItIsTime()
+    {
+        if (WidgetHiddenUntil - _clock.GetLocalNow() is { } left && (left <= TimeSpan.Zero || left > HidingTime))
+        {
+            ShowsWidget = true;
+        }
+    }
+
     public bool IsQuietNow()
     {
         if (QuietTime.HasEnded(Quiet, _quietUntil, _clock.GetLocalNow()))
@@ -108,6 +132,7 @@ public sealed partial class Preferences : ObservableObject
         Appearance = Appearance,
         StartsWithWindows = StartsWithWindows,
         ShowsWidget = ShowsWidget,
+        WidgetHiddenUntil = WidgetHiddenUntil,
         LooksForUpdates = LooksForUpdates,
         Widget = Widget,
         WorkInProgress = WorkInProgress,
@@ -122,6 +147,14 @@ public sealed partial class Preferences : ObservableObject
         QuietUntil = _quietUntil,
         ChosenAi = ChosenAi,
     };
+
+    partial void OnShowsWidgetChanged(bool value)
+    {
+        if (value)
+        {
+            WidgetHiddenUntil = null;
+        }
+    }
 
     partial void OnQuietChanged(Quiet value) => _quietUntil = QuietTime.EndOf(value, _clock.GetLocalNow());
 }

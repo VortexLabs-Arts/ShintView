@@ -1,9 +1,13 @@
 using System.Runtime.Versioning;
 using Avalonia;
-using Avalonia.Input;
+using Avalonia.Controls;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Threading;
+using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.App.Views;
+using ShintView.Core.Services;
 using ShintView.Core.Widgets;
 using ShintView.Windows.Desktop;
 
@@ -12,14 +16,15 @@ namespace ShintView.App.Desktop;
 [SupportedOSPlatform("windows10.0.17763")]
 public sealed class WidgetHost
 {
-    private const double Margin = 16;
     private static readonly TimeSpan Pace = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan MenuFade = TimeSpan.FromMilliseconds(300);
 
     private readonly Preferences _preferences;
     private readonly WidgetViewModel _widget;
     private readonly DispatcherTimer _watch;
     private WidgetWindow? _window;
-    private bool _isBeingMoved;
+    private IReadOnlyList<Window> _frozen = [];
+    private bool _isBeingPlaced;
 
     public WidgetHost(Preferences preferences, WidgetViewModel widget)
     {
@@ -34,32 +39,125 @@ public sealed class WidgetHost
 
     public void Refresh()
     {
-        if (_preferences.ShowsWidget && _window is null)
+        if (!_preferences.ShowsWidget || _isBeingPlaced)
+        {
+            CloseWidget();
+        }
+        else if (_window is null)
         {
             Open();
         }
-        else if (!_preferences.ShowsWidget)
-        {
-            Close();
-        }
 
+        _watch.IsEnabled = _window is not null || _preferences.WidgetHiddenUntil is not null;
         Watch();
         Place();
     }
 
-    public void LetTheUserMoveIt()
+    public async void LetTheUserPlaceIt()
     {
-        _isBeingMoved = true;
-        _preferences.ShowsWidget = true;
+        if (_isBeingPlaced)
+        {
+            return;
+        }
+
+        _isBeingPlaced = true;
         Refresh();
+        try
+        {
+            await Task.Delay(MenuFade);
+            Freeze();
+        }
+        catch
+        {
+            EndPlacing(null);
+            throw;
+        }
     }
 
     public void Close()
     {
-        _isBeingMoved = false;
+        EndPlacing(null);
         _watch.Stop();
+        CloseWidget();
+    }
+
+    private void CloseWidget()
+    {
         _window?.Close();
         _window = null;
+    }
+
+    private void Freeze()
+    {
+        var first = FrozenWindow();
+        _frozen = [first];
+        Screen[] screens = [.. first.Screens.All.OrderByDescending(screen => screen.IsPrimary)];
+        DeskScreen[] areas = [.. screens.Select(screen => new DeskScreen(AreaOf(screen.Bounds), AreaOf(screen.WorkingArea), screen.Scaling))];
+        var pictures = areas.Select(area => PictureOf(area.All)).ToArray();
+        var placing = new PlacingViewModel(_widget, _preferences.WidgetPlace, areas, EndPlacing);
+        _frozen = [first, .. areas.Skip(1).Select(_ => FrozenWindow())];
+        foreach (var (window, area, picture) in _frozen.Zip(areas, pictures))
+        {
+            window.Content = new PlacingView { Screen = area, Frozen = picture, DataContext = placing };
+            window.Position = new PixelPoint(area.All.X, area.All.Y);
+            window.Closed += (_, _) => picture?.Dispose();
+            window.Show();
+            window.WindowState = WindowState.FullScreen;
+        }
+
+        first.Screens.Changed += (_, _) => EndPlacing(null);
+        first.Activate();
+        ((PlacingView)first.Content!).TakeFocus();
+    }
+
+    private Window FrozenWindow()
+    {
+        var window = new Window
+        {
+            CanResize = false,
+            ShowInTaskbar = false,
+            Title = Texts.Current["tray.move"],
+            Topmost = true,
+            WindowDecorations = WindowDecorations.None,
+        };
+        window.Deactivated += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            if (_frozen.Contains(window) && !_frozen.Any(other => other.IsActive))
+            {
+                EndPlacing(null);
+            }
+        });
+        return window;
+    }
+
+    private static Bitmap? PictureOf(ScreenArea area) => ScreenPicture.Take(area.X, area.Y, area.Width, area.Height) is { } pixels
+        ? ProgramPictures.ToBitmap(new IconPixels(area.Width, area.Height, pixels), AlphaFormat.Opaque)
+        : null;
+
+    private void EndPlacing(WidgetPlace? place)
+    {
+        if (!_isBeingPlaced)
+        {
+            return;
+        }
+
+        _isBeingPlaced = false;
+        var frozen = _frozen;
+        _frozen = [];
+        foreach (var window in frozen)
+        {
+            window.Close();
+        }
+
+        if (place is not null)
+        {
+            _preferences.WidgetPlace = _preferences.WidgetPlace with
+            {
+                Corner = place.Corner, X = place.X, Y = place.Y, AlignsToCorners = place.AlignsToCorners,
+            };
+        }
+
+        Refresh();
     }
 
     private void Open()
@@ -69,7 +167,6 @@ public sealed class WidgetHost
         _window.Dragged += Keep;
         _window.SizeChanged += (_, _) => Place();
         _window.Show();
-        _watch.Start();
     }
 
     private void OnPreferenceChanged(string? name)
@@ -90,22 +187,21 @@ public sealed class WidgetHost
 
     private void Keep(PixelPoint position)
     {
-        _isBeingMoved = false;
         _preferences.WidgetPlace = _preferences.WidgetPlace with { Corner = WidgetCorner.Free, X = position.X, Y = position.Y };
         Refresh();
     }
 
     private void Watch()
     {
+        _preferences.ShowWidgetOnceItIsTime();
         if (_window?.TryGetPlatformHandle()?.Handle is not { } handle)
         {
             return;
         }
 
         var place = _preferences.WidgetPlace;
-        DesktopWindow.NeverTakeFocus(handle, place.PassesClicks && !_isBeingMoved);
-        _window.Cursor = _isBeingMoved ? new Cursor(StandardCursorType.SizeAll) : null;
-        var isVisible = place.StaysOnTop || _isBeingMoved || !DesktopWindow.IsScreenTaken(handle);
+        DesktopWindow.NeverTakeFocus(handle, place.PassesClicks);
+        var isVisible = place.StaysOnTop || !DesktopWindow.IsScreenTaken(handle);
         if (isVisible != _window.IsVisible)
         {
             _window.IsVisible = isVisible;
@@ -129,7 +225,7 @@ public sealed class WidgetHost
             _preferences.WidgetPlace,
             size.Width,
             size.Height,
-            (int)(Margin * main.Scaling),
+            (int)(WidgetPlacement.Margin * main.Scaling),
             AreaOf(main.WorkingArea),
             [.. window.Screens.All.Select(screen => AreaOf(screen.WorkingArea))]);
         window.Position = new PixelPoint(x, y);

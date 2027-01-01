@@ -31,7 +31,6 @@ const icons = {
   TopRight: "arrow-up-right",
   BottomLeft: "arrow-down-left",
   BottomRight: "arrow-down-right",
-  Move: "move",
   Palette: "palette",
   Trash: "trash",
   StepBack: "undo-2",

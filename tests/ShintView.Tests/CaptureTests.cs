@@ -429,7 +429,7 @@ public sealed class CaptureTests
         editor.Background.Color = "#2B3A4A";
         editor.Bars.Color = "#C9A66B";
         editor.PatternIndex = (int)WidgetPattern.Dots;
-        editor.CornerIndex = (int)WidgetCorner.Free;
+        scene.Shell.Preferences.WidgetPlace = scene.Shell.Preferences.WidgetPlace with { Corner = WidgetCorner.Free };
         editor.StaysOnTop = true;
         editor.StyleName = language == "fr" ? "Bleu nuit" : "Night blue";
         editor.KeepStyleCommand.Execute(null);
@@ -449,6 +449,38 @@ public sealed class CaptureTests
         free.Flyout.Hide();
         editor.HasNoBackground = true;
         Save(scene, "05-widget-7-sans-fond", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void HidingAndPlacingTheWidget(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        scene.Window.Width = 1024;
+        scene.Window.Height = 640;
+        scene.GoTo(scene.Shell.Widget);
+        var page = scene.Window.GetVisualDescendants().OfType<WidgetEditorView>().Single();
+        var hiding = page.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Hiding");
+        hiding.Flyout!.ShowAt(hiding);
+        Save(scene, "05-widget-8-masquer", theme, language);
+        hiding.Flyout.Hide();
+        scene.Shell.Widget.HideForAnHourCommand.Execute(null);
+        Save(scene, "05-widget-9-masque-une-heure", theme, language);
+        scene.Shell.Widget.HideCommand.Execute(null);
+        page.GetVisualDescendants().OfType<ScrollViewer>().First().Offset = new Vector(0, 860);
+        Save(scene, "05-widget-10-position", theme, language);
+
+        var screen = new DeskScreen(new(0, 0, 1920, 1080), new(0, 0, 1920, 1032), 1);
+        var widget = new WidgetViewModel(WidgetStyle.Default, MeasureThresholds.Defaults);
+        WidgetExample.Calm.ShowIn(widget);
+        var placing = new PlacingViewModel(widget, WidgetPlace.Default, [screen], _ => { });
+        using var frame = scene.Window.CaptureRenderedFrame();
+        var window = new Window { Width = 1920, Height = 1080, Content = new PlacingView { Screen = screen, Frozen = frame, DataContext = placing } };
+        window.Show();
+        Scene.Settle();
+        placing.MoveTo(600, 300);
+        Save(window, "05-widget-11-placer-a-la-souris", theme, language);
+        window.Close();
     }
 
     [AvaloniaTheory]

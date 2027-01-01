@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.UI.Input.KeyboardAndMouse;
 using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace ShintView.Windows.Desktop;
@@ -39,6 +40,36 @@ public static class DesktopWindow
         {
             Place(window, HWND.HWND_TOPMOST);
             Place(window, HWND.HWND_NOTOPMOST);
+        }
+    }
+
+    /// <summary>Whether another program is above this window, or null while Windows changes screens.</summary>
+    public static unsafe bool? IsPassedByAnother(nint window)
+    {
+        var front = PInvoke.GetForegroundWindow();
+        uint process = 0;
+        if (front.IsNull || PInvoke.GetWindowThreadProcessId(front, &process) == 0)
+        {
+            return null;
+        }
+
+        var above = new HWND(window);
+        while (process != Environment.ProcessId && !above.IsNull && above != front)
+        {
+            above = PInvoke.GetWindow(above, GET_WINDOW_CMD.GW_HWNDPREV);
+        }
+
+        return process != Environment.ProcessId && above == front;
+    }
+
+    public static TimeSpan SinceLastInput
+    {
+        get
+        {
+            var last = new LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf<LASTINPUTINFO>() };
+            return PInvoke.GetLastInputInfo(ref last)
+                ? TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - last.dwTime))
+                : TimeSpan.Zero;
         }
     }
 

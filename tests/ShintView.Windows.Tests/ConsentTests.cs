@@ -48,6 +48,28 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
+    public void AWindowPutAheadWithoutTheUserNeverHidesTheAnalysis()
+    {
+        using var other = OtherWindow();
+        using var app = StartAnalysis();
+        CoverWith(other);
+        Answer("yes");
+        WaitUntilAbove(app);
+        var window = app.Window.Properties.NativeWindowHandle.Value;
+        PutInFront(other.Process.MainWindowHandle);
+        RunningApp.WaitFor("ShintView in front again", () => Visible == window ? "back" : null, 5);
+        app.Find("Analyze again");
+        var watch = Stopwatch.StartNew();
+        while (watch.Elapsed < TimeSpan.FromSeconds(4))
+        {
+            Assert.Equal(window, Visible);
+            Thread.Sleep(50);
+        }
+
+        RunningApp.Capture("5 fin de l'analyse");
+    }
+
+    [Fact]
     public void AfterANoTheWindowComesBackWithTheNormalAnalysis()
     {
         using var other = OtherWindow();
@@ -58,6 +80,9 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
         app.Find("Analyzing the disk");
         Assert.Empty(Process.GetProcessesByName("ShintView.Scanner"));
         RunningApp.Capture("4 apres non");
+        PutInFront(other.Process.MainWindowHandle);
+        var window = app.Window.Properties.NativeWindowHandle.Value;
+        RunningApp.WaitFor("ShintView in front again", () => Visible == window ? "back" : null, 5);
     }
 
     public void Dispose()
@@ -90,6 +115,17 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
     {
         RunningApp.PutAbove(other.Process.MainWindowHandle);
         Assert.Equal(other.Process.MainWindowHandle, Visible);
+    }
+
+    /// <summary>What Windows itself sometimes does once its question is closed: no mouse nor keyboard is used.</summary>
+    private static void PutInFront(nint window)
+    {
+        var front = GetWindowThreadProcessId(GetForegroundWindow(), out _);
+        var mine = GetCurrentThreadId();
+        Assert.True(AttachThreadInput(mine, front, attach: true));
+        SetForegroundWindow(window);
+        AttachThreadInput(mine, front, attach: false);
+        Assert.Equal(window, GetForegroundWindow());
     }
 
     private void WaitUntilAbove(RunningApp app)
@@ -158,6 +194,20 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
 
     [LibraryImport("user32.dll")]
     private static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetForegroundWindow(nint window);
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(nint window, out uint process);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool AttachThreadInput(uint thread, uint other, [MarshalAs(UnmanagedType.Bool)] bool attach);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial uint GetCurrentThreadId();
 
     [LibraryImport("user32.dll")]
     private static partial nint WindowFromPoint(Point point);
