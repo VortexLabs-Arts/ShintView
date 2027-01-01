@@ -27,7 +27,7 @@ namespace ShintView.Tests;
 public sealed class CaptureTests
 {
     private static readonly string? Folder = Environment.GetEnvironmentVariable("SHINTVIEW_CAPTURES") is { Length: > 0 } folder
-        ? Path.GetFullPath(folder, Repository.Root)
+        ? Path.GetFullPath(folder, Path.GetTempPath())
         : null;
 
     public static TheoryData<string, string> Looks => new()

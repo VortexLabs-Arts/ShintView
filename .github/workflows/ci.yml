@@ -44,13 +44,13 @@ jobs:
       - run: dotnet build --no-restore
       - run: dotnet test tests/ShintView.Tests --no-build --filter "${{ matrix.part.filter }}"
         env:
-          SHINTVIEW_CAPTURES: captures
+          SHINTVIEW_CAPTURES: ${{ runner.temp }}/captures
           TZ: Europe/Paris
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: matrix.part.id == 'ecrans'
         with:
           name: captures-${{ matrix.os }}
-          path: captures
+          path: ${{ runner.temp }}/captures
           retention-days: 7
 
   windows:
@@ -104,12 +104,12 @@ jobs:
           "PSEXEC=$env:RUNNER_TEMP\pstools\PsExec64.exe" >> $env:GITHUB_ENV
       - run: tools/test-windows.ps1 "${{ matrix.part.filter }}"
         env:
-          SHINTVIEW_CAPTURES: ${{ github.workspace }}/captures
+          SHINTVIEW_CAPTURES: ${{ runner.temp }}/captures
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: bureau-${{ matrix.part.id }}
-          path: captures
+          path: ${{ runner.temp }}/captures
           if-no-files-found: ignore
           retention-days: 7
       - name: Installateur à essayer

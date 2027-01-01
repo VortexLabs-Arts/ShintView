@@ -135,11 +135,19 @@ public sealed class ComponentsTests(ITestOutputHelper output)
             .FirstOrDefault(text => !text.IsOffscreen && text.ControlType != ControlType.ListItem));
         output.WriteLine($"{found.ControlType} {found.Name}");
         RunningApp.Capture($"9 page de Windows {page}");
-        foreach (var settings in Process.GetProcessesByName("SystemSettings"))
-        {
-            settings.Kill();
-            settings.WaitForExit();
-        }
+        CloseSettings();
+    }
+
+    [Fact]
+    public void TheEncryptionPageOpensTheSettingsEvenWhereWindowsHasNoEncryption()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true", "This test closes the settings of Windows.");
+        new WindowsPages().Open(WindowsPage.Encryption);
+        using var automation = new UIA3Automation();
+        RunningApp.WaitFor("the settings", () => automation.GetDesktop().FindFirstChild(condition => condition.ByName("Settings")));
+        Thread.Sleep(2000);
+        RunningApp.Capture("9 page de Windows Encryption");
+        CloseSettings();
     }
 
     [Fact]
@@ -151,6 +159,15 @@ public sealed class ComponentsTests(ITestOutputHelper output)
         var found = RunningApp.WaitFor("the account control", () => automation.GetDesktop().FindFirstChild(condition => condition.ByName("User Account Control Settings")));
         RunningApp.Capture("9 page de Windows AccountControl");
         found.AsWindow().Close();
+    }
+
+    private static void CloseSettings()
+    {
+        foreach (var settings in Process.GetProcessesByName("SystemSettings"))
+        {
+            settings.Kill();
+            settings.WaitForExit();
+        }
     }
 
     private Dictionary<string, string> Secrets()

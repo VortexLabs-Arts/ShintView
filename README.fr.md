@@ -4,16 +4,22 @@
 
 Comprendre en 10 secondes pourquoi votre PC rame ou est plein. Gratuit, sans publicité et sans compte.
 
-![Accueil : ce qui ralentit le PC et quoi faire](docs/captures/sombre-fr/02-accueil-3-orange.png)
+**C'est une bêta, et elle n'est pas signée.** Elle peut avoir des défauts. Windows peut vous prévenir à l'ouverture : [voir plus bas](#si-windows-ou-votre-antivirus-vous-prévient).
+
+![Accueil : ce qui ralentit le PC et quoi faire](docs/images/home-fr.png)
 
 - **Accueil** : une phrase simple, une cause, un conseil.
 - **Assistant** : des questions toutes prêtes, avec les vrais chiffres de votre PC. Avec une IA installée sur votre PC, vous écrivez avec vos mots.
 - **Programmes** : ce qui utilise votre PC, à quoi ça sert, et un bouton pour le fermer. Les programmes qui se lancent avec Windows se désactivent ici.
 - **Disque** : une carte de ce qui prend de la place, les doublons, les gros fichiers anciens, les jeux et applications, ce qui a grossi.
-- **Composants** : ce qu'il y a dans votre PC, expliqué simplement.
+- **Composants** : ce qu'il y a dans votre PC, expliqué simplement, avec deux contrôles : la sécurité, puis le matériel et la vitesse.
 - **Widget** : un petit affichage sur le bureau, à vos couleurs. Dans l'atelier, vous le construisez pièce par pièce.
 
-![Carte du disque](docs/captures/clair-fr/04-disque-3-carte.png)
+![Carte du disque](docs/images/disk-fr.png)
+
+![Réglages de sécurité : quoi regarder, pourquoi et quoi faire](docs/images/security-fr.png)
+
+Ces images montrent des données d'exemple, pas un vrai PC.
 
 ## Installer
 
@@ -32,6 +38,16 @@ Si un seul caractère change, supprimez le fichier. Si tout est identique, c'est
 
 Windows 10 (1809 ou plus récent) ou Windows 11, 64 bits. Pour retirer ShintView : Paramètres de Windows, Applications. Il ne reste rien.
 
+## Le bilan de sécurité
+
+ShintView lit ce que Windows dit de l'antivirus, du pare-feu, des mises à jour, de la version de Windows, du contrôle de compte, du Bureau à distance, du chiffrement du disque, de Secure Boot, de la puce TPM et de l'intégrité de la mémoire. Pour chaque point : son état, pourquoi c'est important, quoi faire, et un bouton qui ouvre une page de Windows.
+
+- C'est un contrôle des réglages, pas une recherche de virus. Il ne dit pas qu'un PC est sûr.
+- Il ne change rien et ne demande aucun droit administrateur.
+- Ce que Windows ne dit pas est affiché « Pas vérifié ». C'est parfois le cas du chiffrement du disque, pour un compte sans droits administrateur.
+- Certaines protections d'entreprise, appelées EDR, ne peuvent pas être vues.
+- Les mises à jour de vos autres programmes ne sont pas vérifiées.
+
 ## Vos fichiers et votre vie privée
 
 - Rien sur vous ni sur votre PC n'est jamais envoyé. La seule connexion à internet cherche les nouvelles versions sur GitHub, et vous pouvez la refuser.
@@ -43,9 +59,10 @@ Windows 10 (1809 ou plus récent) ou Windows 11, 64 bits. Pour retirer ShintView
 
 ## Pas encore testé
 
-Chaque changement est testé sur une vraie machine Windows chez GitHub (Windows Server 2025). Ceci n'a pas été testé :
+Chaque changement est testé sur de vraies machines Windows chez GitHub : Windows Server 2025 pour toute l'application, et Windows 11 pour les lectures du bilan de sécurité. Ceci n'a pas été testé :
 
 - Windows 10 et Windows 11 sur un PC de maison ;
+- une vraie puce TPM, Secure Boot et l'intégrité de la mémoire quand ils sont activés, et un autre antivirus que Microsoft Defender ;
 - le widget au-dessus d'un vrai jeu ;
 - un PC qui se met vraiment en veille, plusieurs écrans, un vrai dossier OneDrive ;
 - un vrai redémarrage après avoir désactivé un programme au démarrage ;

@@ -240,7 +240,7 @@ public sealed class SampleStartup : IStartupPrograms
         App("GIMP", @"C:\Program Files\GIMP 3\bin\gimp-3.exe", "Spencer Kimball, Peter Mattis and the GIMP Development Team"),
         App("GIMP Help", @"C:\Program Files\GIMP 3\bin\gimp-help.exe", null),
         App("Thunderbird", @"C:\Program Files\Mozilla Thunderbird\thunderbird.exe", "Mozilla Corporation"),
-        App("Notepad++", @"C:\Program Files\Notepad++\notepad++.exe", "Don HO don.h@free.fr"),
+        App("Notepad++", @"C:\Program Files\Notepad++\notepad++.exe", "Notepad++ Team"),
         App("CPU-Z", @"C:\Program Files\CPUID\CPU-Z\cpuz.exe", "CPUID") with { NeedsAdministrator = true },
         App("Steam", @"C:\Program Files (x86)\Steam\steam.exe", "Valve Corporation"),
         App("Spotify", @"C:\Users\Camille\AppData\Roaming\Spotify\Spotify.exe", "Spotify AB"),
