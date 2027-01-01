@@ -303,8 +303,8 @@
           "Avalonia.Themes.Simple": "[12.2.2, )",
           "Avalonia.Win32": "[12.2.2, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
-          "ShintView.Core": "[0.1.0-beta.1, )",
-          "ShintView.Windows": "[0.1.0-beta.1, )"
+          "ShintView.Core": "[0.2.0-beta.1, )",
+          "ShintView.Windows": "[0.2.0-beta.1, )"
         }
       },
       "shintview.core": {
@@ -313,7 +313,7 @@
       "shintview.windows": {
         "type": "Project",
         "dependencies": {
-          "ShintView.Core": "[0.1.0-beta.1, )",
+          "ShintView.Core": "[0.2.0-beta.1, )",
           "System.Management": "[10.0.16, )",
           "Velopack": "[1.2.161, )"
         }
