@@ -43,7 +43,7 @@ Pour la retirer : Paramètres de Windows, Applications.
 - ShintView va sur internet pour chercher sa nouvelle version, et vous pouvez refuser.
 - Si vous cherchez les mises à jour de vos logiciels, winget, l'outil de Microsoft, se connecte aussi, avec les règles de Microsoft. Jamais sans votre clic.
 - L'IA est facultative et reste sur votre PC. Si vous demandez à en installer une, son logiciel la télécharge.
-- Aucun fichier n'est effacé pour toujours : il va à la Corbeille, après votre accord.
+- ShintView ne supprime rien directement : vos fichiers vont à la Corbeille, après votre accord.
 
 ## Licence
 

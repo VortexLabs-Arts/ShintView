@@ -43,7 +43,7 @@ To remove it: Windows Settings, Apps.
 - ShintView uses the internet to look for its own new version, and you can refuse.
 - If you look for updates of your software, winget, the tool of Microsoft, connects too, under Microsoft's rules. Never without your click.
 - The AI is optional and stays on your PC. If you ask to install one, its software downloads it.
-- No file is erased for good: it goes to the Recycle Bin, after you agree.
+- ShintView never deletes anything directly: your files go to the Recycle Bin, after you agree.
 
 ## License
 

@@ -120,7 +120,7 @@ public sealed class SlowdownRecorder
             foreach (var program in ProgramRanking.Greediest(programs, cause, KeptPrograms))
             {
                 _use[program.Name] = _use.GetValueOrDefault(program.Name)
-                    + (cause == Measure.Processor ? program.ProcessorPercent / 100 : (double)program.MemoryBytes / memoryTotal);
+                    + (cause == Measure.Processor ? program.ProcessorPercent / 100 : (double)program.MemoryBytes / Math.Max(1, memoryTotal));
             }
 
             return isNews;

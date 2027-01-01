@@ -30,7 +30,7 @@ public sealed class Winget(string? program = null) : ISoftwareUpdates
             var (code, text) = await RunAsync(["upgrade"], late.Token);
             return WingetAnswer.ReadSearch(code, text);
         }
-        catch (Exception error) when (error is Win32Exception or OperationCanceledException)
+        catch (Exception error) when (error is Win32Exception or IOException or OperationCanceledException)
         {
             Trace.TraceWarning("winget did not search: {0}", error.Message);
             return new SoftwareSearch(SoftwareSearchResult.Failed, []);
@@ -45,7 +45,7 @@ public sealed class Winget(string? program = null) : ISoftwareUpdates
             Trace.TraceInformation("winget ended with 0x{0:X8} for {1}", code, update.Id);
             return WingetAnswer.ReadOutcome(code);
         }
-        catch (Win32Exception error)
+        catch (Exception error) when (error is Win32Exception or IOException)
         {
             Trace.TraceWarning("winget did not start: {0}", error.Message);
             return SoftwareOutcome.Failed;

@@ -65,7 +65,7 @@ public static class LeftoverFinder
             {
                 found.TryAdd(folder, LeftoverLink.SameName);
             }
-            else if (publishers.Contains(key) && !IsLink(folder))
+            else if (publishers.Contains(key) && !IsLink(new DirectoryInfo(folder)))
             {
                 foreach (var inside in FoldersIn(folder).Where(inside => shortNames.Contains(KeyOf(Path.GetFileName(inside)))))
                 {
@@ -104,7 +104,7 @@ public static class LeftoverFinder
         }
     }
 
-    private static bool IsLink(string folder) => new DirectoryInfo(folder).LinkTarget is not null;
+    private static bool IsLink(FileSystemInfo item) => item.Attributes.HasFlag(FileAttributes.ReparsePoint) && item.LinkTarget is not null;
 
     // A folder that holds a link, or that cannot be read whole, is a doubt.
     private static Leftover? Measure(string folder, LeftoverLink link)
@@ -116,7 +116,7 @@ public static class LeftoverFinder
         {
             while (waiting.TryPop(out var next))
             {
-                if (next.LinkTarget is not null)
+                if (IsLink(next))
                 {
                     return null;
                 }
@@ -130,7 +130,7 @@ public static class LeftoverFinder
                     }
                     else if (item is FileInfo file)
                     {
-                        if (file.LinkTarget is not null)
+                        if (IsLink(file))
                         {
                             return null;
                         }
