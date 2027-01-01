@@ -49,10 +49,6 @@ public sealed class DesktopHost : IDisposable
     private Task _lastSave = Task.CompletedTask;
     private readonly DispatcherTimer _looking;
     private readonly SystemMeter _meter = new();
-    private readonly WindowsDisk _disk = new(
-        Path.Combine(Folder, "scans"),
-        new ProtectedScan(Path.Combine(AppContext.BaseDirectory, "ShintView.Scanner.exe"), ScannerFingerprint));
-
     private readonly SoundPlayer _sounds = new(LoadSound);
     private readonly Preferences _preferences;
     private readonly ShellViewModel _shell;
@@ -71,8 +67,10 @@ public sealed class DesktopHost : IDisposable
         Dispatcher.UIThread.UnhandledException += OnUnexpectedError;
         _preferences = new Preferences(loaded.Settings);
         _ai = new LocalAi(new AiPlaces(() => _shell?.Disk.Tree), SuggestedAi.Tested);
+        var protectedScan = new ProtectedScan(Path.Combine(AppContext.BaseDirectory, "ShintView.Scanner.exe"), ScannerFingerprint);
+        protectedScan.Answered += () => Dispatcher.UIThread.Post(ComeBack);
         _shell = new ShellViewModel(_preferences, new AppServices(
-            new ProgramCloser(_meter.Programs), _disk, _sounds, new ProgramIcons(),
+            new ProgramCloser(_meter.Programs), new WindowsDisk(Path.Combine(Folder, "scans"), protectedScan), _sounds, new ProgramIcons(),
             Updates.FromGitHub(() => _lifetime.Shutdown()), new WindowsHardware(),
             new AnalysisServices(new AnalysisFile(Path.Combine(Folder, "components.json")), new WindowsPages()))
         {
@@ -250,6 +248,16 @@ public sealed class DesktopHost : IDisposable
         }
 
         _window.Activate();
+    }
+
+    // The question of Windows takes the front, and nothing gives it back to the window that asked.
+    private void ComeBack()
+    {
+        if (_window?.TryGetPlatformHandle()?.Handle is { } handle)
+        {
+            OpenWindow();
+            DesktopWindow.ShowAboveOthers(handle);
+        }
     }
 
     private void OpenComponents()

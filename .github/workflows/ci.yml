@@ -64,6 +64,7 @@ jobs:
           - { id: installateur, filter: "FullyQualifiedName~InstallerTests" }
           - { id: disque, filter: "FullyQualifiedName~DiskTests|FullyQualifiedName~RecycleTests|FullyQualifiedName~InstalledTests" }
           - { id: disque-systeme, filter: "FullyQualifiedName~SystemDriveTests" }
+          - { id: accord, filter: "FullyQualifiedName~ConsentTests" }
           - { id: widget, filter: "FullyQualifiedName~.WidgetTests" }
           - { id: demarrage, filter: "FullyQualifiedName~StartupTests|FullyQualifiedName~CardTests" }
           - { id: assistant, filter: "FullyQualifiedName~.AssistantTests" }
@@ -91,6 +92,14 @@ jobs:
           "SHINTVIEW_NEXT=${{ github.workspace }}/artifacts/next" >> $env:GITHUB_ENV
       - name: Écran de taille courante
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: PsExec de Microsoft, pour répondre à la vraie demande d'accord de Windows
+        if: matrix.part.id == 'accord'
+        run: |
+          Invoke-WebRequest https://download.sysinternals.com/files/PSTools.zip -OutFile $env:RUNNER_TEMP\pstools.zip
+          Expand-Archive $env:RUNNER_TEMP\pstools.zip $env:RUNNER_TEMP\pstools
+          $signature = Get-AuthenticodeSignature $env:RUNNER_TEMP\pstools\PsExec64.exe
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'PsExec is not from Microsoft.' }
+          "PSEXEC=$env:RUNNER_TEMP\pstools\PsExec64.exe" >> $env:GITHUB_ENV
       - run: tools/test-windows.ps1 "${{ matrix.part.filter }}"
         env:
           SHINTVIEW_CAPTURES: ${{ github.workspace }}/captures

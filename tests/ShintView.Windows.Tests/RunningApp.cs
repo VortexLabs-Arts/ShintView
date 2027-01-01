@@ -16,6 +16,9 @@ public sealed partial class RunningApp : IDisposable
     private const nint ContextMenu = 0x007B;
     private const nint NotificationPressed = 0x0400 + 5;
     private const int QuietTime = 6;
+    private const nint AlwaysAbove = -1;
+    private const nint NotAlwaysAbove = -2;
+    private const uint SamePlaceAndSize = 0x0013;
 
     private readonly UIA3Automation _automation = new();
 
@@ -182,6 +185,15 @@ public sealed partial class RunningApp : IDisposable
 
     public void WaitUntilGone(string name) => WaitFor($"the end of {name}", () => Shows(name) ? null : "gone");
 
+    /// <summary>Windows sometimes opens a program behind the console of GitHub, which then gets the clicks.</summary>
+    public static void PutAbove(nint window)
+    {
+        foreach (var place in new[] { AlwaysAbove, NotAlwaysAbove })
+        {
+            Assert.True(SetWindowPos(window, place, 0, 0, 0, 0, SamePlaceAndSize));
+        }
+    }
+
     public void AnalyzeDrive(string root)
     {
         ChooseDrive(root);
@@ -191,6 +203,7 @@ public sealed partial class RunningApp : IDisposable
 
     public void ChooseDrive(string root)
     {
+        PutAbove(Window.Properties.NativeWindowHandle.Value);
         Click("Disk", ControlType.ListItem);
         Click("Choose a disk", ControlType.ComboBox);
         WaitFor("the drive", () => Window.FindAllDescendants(condition => condition.ByControlType(ControlType.ListItem))
@@ -262,6 +275,10 @@ public sealed partial class RunningApp : IDisposable
 
     [LibraryImport("user32.dll")]
     private static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 
     [LibraryImport("shell32.dll")]
     private static partial int SHQueryUserNotificationState(out int state);

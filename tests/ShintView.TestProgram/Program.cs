@@ -32,6 +32,12 @@ internal static class Program
 
                 Thread.Sleep(TimeSpan.FromMinutes(2));
                 break;
+            case "consent-yes":
+                SendKeys.SendWait("%y");
+                break;
+            case "consent-no":
+                SendKeys.SendWait("{ESC}");
+                break;
             case "window":
                 Application.Run(new Form { Text = "ShintView test", ShowInTaskbar = true });
                 break;
