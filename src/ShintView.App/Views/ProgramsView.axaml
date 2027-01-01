@@ -104,7 +104,7 @@
             </Button>
           </Grid>
 
-          <ListBox Grid.Row="1" Classes="rows" AutomationProperties.Name="{t:Tr programs.title}" Name="List" ItemsSource="{Binding Slots}">
+          <ListBox Grid.Row="1" Classes="rows" c:FromTop.When="{Binding Asked}" AutomationProperties.Name="{t:Tr programs.title}" Name="List" ItemsSource="{Binding Slots}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:ProgramSlot">
                 <Grid DataContext="{Binding Content}" ColumnDefinitions="Auto,Auto,*,104,104,104,136">

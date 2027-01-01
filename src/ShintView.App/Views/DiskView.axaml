@@ -192,6 +192,7 @@
               <ListBox Name="Tree"
                        Grid.Row="1"
                        Classes="tree"
+                       c:FromTop.When="{Binding Asked}"
                        AutomationProperties.Name="{t:Tr disk.tree}"
                        ItemsSource="{Binding Rows}"
                        SelectedItem="{Binding SelectedRow}">
@@ -291,7 +292,7 @@
               <ContentControl Grid.Column="1" Content="{Binding SizeHeader}" ContentTemplate="{StaticResource SortHeader}" />
               <ContentControl Grid.Column="2" Content="{Binding DateHeader}" ContentTemplate="{StaticResource SortHeader}" />
             </Grid>
-            <ListBox Name="List" Grid.Row="1" Classes="rows" AutomationProperties.Name="{Binding FoundNote}" ItemsSource="{Binding Found}">
+            <ListBox Name="List" Grid.Row="1" Classes="rows" c:FromTop.When="{Binding Asked}" AutomationProperties.Name="{Binding FoundNote}" ItemsSource="{Binding Found}">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:FoundRow">
                   <Grid Margin="0,8" ColumnDefinitions="*,96,120,200">

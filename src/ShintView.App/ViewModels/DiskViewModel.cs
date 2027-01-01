@@ -122,11 +122,11 @@ public sealed partial class DiskViewModel : PageViewModel
     public partial IReadOnlyList<Choice<DiskFilter>> Filters { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsMap), nameof(ShowsList))]
+    [NotifyPropertyChangedFor(nameof(ShowsMap), nameof(ShowsList), nameof(Asked))]
     public partial int FilterIndex { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSearch), nameof(ShowsMap), nameof(ShowsList))]
+    [NotifyPropertyChangedFor(nameof(HasSearch), nameof(ShowsMap), nameof(ShowsList), nameof(Asked))]
     public partial string Search { get; set; } = "";
 
     [ObservableProperty]
@@ -214,6 +214,8 @@ public sealed partial class DiskViewModel : PageViewModel
     public bool ShowsSelection => HasSelection && !IsMoving;
 
     public bool HasSearch => !string.IsNullOrWhiteSpace(Search);
+
+    public (int Filter, string Search) Asked => (FilterIndex, Search);
 
     public bool ShowsMap => IsReady && Filter == DiskFilter.Everything && !HasSearch;
 

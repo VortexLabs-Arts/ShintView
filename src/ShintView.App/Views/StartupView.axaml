@@ -26,7 +26,7 @@
     <c:PageMessage Grid.Row="1" Title="{t:Tr startup.empty.title}" Text="{t:Tr startup.empty.text}" Icon="{StaticResource Icon.Start}" IsVisible="{Binding IsEmpty}" />
     <c:PageMessage Grid.Row="1" Title="{t:Tr startup.failed.title}" Text="{t:Tr startup.failed.text}" Icon="{StaticResource Icon.Watch}" IsVisible="{Binding IsFailed}" />
     <Border Grid.Row="1" Classes="card" VerticalAlignment="Top" ClipToBounds="True" IsVisible="{Binding IsReady}">
-      <ScrollViewer>
+      <ScrollViewer c:FromTop.When="{Binding $parent[v:ProgramsView].((vm:ProgramsViewModel)DataContext).Asked}">
         <ItemsControl Grid.IsSharedSizeScope="True" ItemsSource="{Binding Rows}">
           <ItemsControl.Styles>
             <Style Selector="ContentPresenter:not(:nth-child(1)) > Border.entry">

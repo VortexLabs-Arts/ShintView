@@ -71,7 +71,7 @@ public sealed partial class ProgramsViewModel : PageViewModel
     public bool HasStartup => Startup is not null;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsStartup), nameof(ShowsPrograms))]
+    [NotifyPropertyChangedFor(nameof(ShowsStartup), nameof(ShowsPrograms), nameof(Asked))]
     public partial int TabIndex { get; set; }
 
     [ObservableProperty]
@@ -79,9 +79,12 @@ public sealed partial class ProgramsViewModel : PageViewModel
 
     public bool ShowsStartup => HasStartup && TabIndex == 1;
 
+    public (int Tab, string Search) Asked => (TabIndex, Search);
+
     public bool ShowsPrograms => !ShowsStartup;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Asked))]
     public partial string Search { get; set; } = "";
 
     [ObservableProperty]
