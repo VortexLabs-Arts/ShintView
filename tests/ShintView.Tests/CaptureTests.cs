@@ -282,6 +282,9 @@ public sealed class CaptureTests
         Save(scene, "03-programmes-6-installees", theme, language);
         _ = scene.Shell.Programs.OpenSheetAsync(SampleDiskActions.Installed.First(application => application.Name == "Google Chrome"));
         Save(scene, "03-programmes-7-fiche", theme, language);
+        scene.Shell.Programs.Show([.. scene.State.Programs, new ProgramUsage(@"C:\Program Files\Blender\blender.exe", "Blender", ProgramLock.None, [])]);
+        _ = scene.Shell.Programs.OpenSheetAsync(SampleDiskActions.Installed.First(application => application.Name == "Blender 4.5"));
+        Save(scene, "03-programmes-8-deux-versions", theme, language);
         scene.Shell.Programs.Sheet!.CloseCommand.Execute(null);
     }
 

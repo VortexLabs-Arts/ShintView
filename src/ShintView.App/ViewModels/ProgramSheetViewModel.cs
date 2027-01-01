@@ -15,11 +15,12 @@ public sealed partial class ProgramSheetViewModel : ObservableObject
     private readonly ProgramCard _card;
     private readonly IBrowser _browser;
     private readonly Action _close;
+    private IReadOnlyList<ProgramUsage> _programs = [];
 
     public ProgramSheetViewModel(
         string? programId,
         string name,
-        ProgramUsage? program,
+        IReadOnlyList<ProgramUsage> programs,
         ProgramCard card,
         Bitmap? picture,
         IBrowser browser,
@@ -31,18 +32,22 @@ public sealed partial class ProgramSheetViewModel : ObservableObject
         _card = card;
         _browser = browser;
         _close = close;
-        Program = program;
+        Refresh(programs);
         Picture = picture;
         CloseProgramCommand = closeProgram;
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Facts), nameof(CanClose), nameof(LockReason), nameof(HasLockReason))]
+    [NotifyPropertyChangedFor(nameof(CanClose), nameof(LockReason), nameof(HasLockReason))]
     public partial ProgramUsage? Program { get; private set; }
 
     public Bitmap? Picture { get; }
 
     public FoundItem? Application { get; init; }
+
+    public IReadOnlyList<FoundItem> Applications { get; init; } = [];
+
+    public bool HasSeveralFiles => Application is not null;
 
     public ICommand CloseProgramCommand { get; }
 
@@ -72,14 +77,14 @@ public sealed partial class ProgramSheetViewModel : ObservableObject
                 .. !IsKnown && _card.Description is { } description ? (DialogFact[])[new(text["sheet.description"], description)] : [],
                 new(text["sheet.publisher"], PublisherOf(_card)),
                 new(text["sheet.location"], _card.Location ?? text["measure.unavailable"]),
-                .. Application is { } application ? FactsOf(application) : [UseOf(Program)],
+                .. Application is { } application ? VersionFacts.Of(application, Applications, _programs) : [],
+                .. _programId is null && Application is { } installed ? FactsOf(installed) : [UseOf(Program)],
             ];
         }
     }
 
     private static DialogFact[] FactsOf(FoundItem application) =>
     [
-        .. application.Version is { } version ? (DialogFact[])[new(Texts.Current["sheet.version"], version)] : [],
         new(Texts.Current["column.size"], application.Size > 0 ? Texts.Format.Size(application.Size) : Texts.Current["disk.size.unknown"]),
         .. application.Modified is { } date ? (DialogFact[])[new(Texts.Current["column.installed"], Texts.Format.Date(date))] : [],
     ];
@@ -99,8 +104,12 @@ public sealed partial class ProgramSheetViewModel : ObservableObject
         _ => PlainName.Of(card.Publisher),
     };
 
-    public void Refresh(IReadOnlyList<ProgramUsage> programs) =>
+    public void Refresh(IReadOnlyList<ProgramUsage> programs)
+    {
+        _programs = programs;
         Program = programs.FirstOrDefault(program => string.Equals(program.Id, _programId, StringComparison.OrdinalIgnoreCase));
+        OnPropertyChanged(nameof(Facts));
+    }
 
     [RelayCommand]
     private void Close() => _close();

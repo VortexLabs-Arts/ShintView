@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using ShintView.App.ViewModels;
 using ShintView.Core.Disk;
+using ShintView.Core.Measures;
 using ShintView.Core.Services;
 using ShintView.Tests.Samples;
 
@@ -132,6 +133,46 @@ public sealed class InstalledTabTests
         Assert.True(installed.IsFailed);
         installed.OpenWindowsSettingsCommand.Execute(null);
         Assert.Equal([WindowsPage.Applications], scene.Pages.Opened);
+    }
+
+    [AvaloniaFact]
+    public void TwoInstalledVersionsAreToldWithTheirFolderAndNeverJudged()
+    {
+        using var scene = new Scene();
+        var installed = Open(scene);
+        Assert.Equal("Blender Foundation, 2 versions installed", RowOf(installed, "Blender 4.5").Publisher);
+        Assert.Equal("Google LLC", RowOf(installed, "Google Chrome").Publisher);
+
+        scene.Shell.Programs.OpenSheetAsync(RowOf(installed, "Blender 4.5").Application);
+        Scene.Settle();
+        var sheet = scene.Shell.Programs.Sheet!;
+        const string Other = @"C:\Users\Camille\AppData\Local\Programs\Blender 4.2";
+        Assert.Contains(new DialogFact("Version", "4.5.0"), sheet.Facts);
+        Assert.Contains(new DialogFact("Other version", $"4.2.1\n{Other}"), sheet.Facts);
+        Assert.Contains(TextsOf(scene), text => text?.Contains("They are not duplicates. Its uninstaller takes care of them.", StringComparison.Ordinal) == true);
+
+        scene.Shell.Programs.Show([new ProgramUsage($@"{Other}\blender.exe", "Blender", ProgramLock.None, [])]);
+        Assert.Contains(new DialogFact("Version", "4.5.0"), sheet.Facts);
+        Assert.Contains(new DialogFact("Other version", $"4.2.1, open right now\n{Other}"), sheet.Facts);
+        sheet.CloseCommand.Execute(null);
+
+        installed.UninstallCommand.Execute(RowOf(installed, "Blender 4.5"));
+        Scene.Settle();
+        var dialog = scene.Shell.Dialog!;
+        Assert.Contains(new DialogFact("Other version", $"4.2.1, open right now\n{Other}"), dialog.Facts);
+        Assert.EndsWith("An application often has several .exe files that go together. They are not duplicates. Its uninstaller takes care of them.", dialog.Text, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public async Task TheSheetOfAnOpenProgramAlsoExplainsTheFilesOfItsApplication()
+    {
+        using var scene = new Scene();
+        const string Chrome = @"C:\Program Files\Google\Chrome\Application\chrome.exe";
+        scene.Shell.Programs.Show([.. scene.State.Programs, new ProgramUsage(Chrome, "Google Chrome", ProgramLock.None, [])]);
+        await scene.Shell.Programs.OpenSheetAsync(Chrome);
+        Assert.True(scene.Shell.Programs.Sheet!.HasSeveralFiles);
+        await scene.Shell.Programs.OpenSheetAsync("astrohelper");
+        Assert.False(scene.Shell.Programs.Sheet!.HasSeveralFiles);
     }
 
     internal static InstalledViewModel Open(Scene scene, PageState expected = PageState.Ready)

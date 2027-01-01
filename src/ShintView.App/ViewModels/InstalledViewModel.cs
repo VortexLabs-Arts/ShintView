@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ShintView.App.Theme;
 using ShintView.Core.Disk;
+using ShintView.Core.Programs;
 using ShintView.Core.Services;
 
 namespace ShintView.App.ViewModels;
@@ -33,6 +34,7 @@ public sealed partial class InstalledViewModel(
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private IReadOnlyList<FoundItem> _applications = [];
+    private Dictionary<string, int> _versions = [];
     private int _reading;
 
     public ObservableCollection<InstalledSlot> Slots { get; } = [];
@@ -53,18 +55,22 @@ public sealed partial class InstalledViewModel(
 
     public SortHeader DateHeader => SortHeader.Of(Order, DiskSort.Date, "column.installed", SortByCommand);
 
+    public Task<IReadOnlyList<FoundItem>> FindAsync() => disk.FindApplicationsAsync();
+
     public async Task LoadAsync()
     {
         var reading = ++_reading;
         try
         {
             var applications = await actions.FindApplicationsAsync();
+            var versions = ApplicationVersions.Groups(applications)
+                .SelectMany(group => group.Select(application => (application.ApplicationId!, group.Count))).ToDictionary();
             if (reading != _reading)
             {
                 return;
             }
 
-            _applications = applications;
+            (_applications, _versions) = (applications, versions);
             Refresh();
             await Task.Run(() => pictures.Prepare(applications.Select(application => application.Icon).OfType<string>()));
             Refresh();
@@ -105,10 +111,18 @@ public sealed partial class InstalledViewModel(
         State = found.Length > 0 ? PageState.Ready : PageState.Empty;
     }
 
+    private string PublisherOf(FoundItem application)
+    {
+        var publisher = application.Publisher ?? Text["sheet.publisher.unknown"];
+        return _versions.TryGetValue(application.ApplicationId!, out var count)
+            ? Text.Format("installed.versions", ("publisher", publisher), ("count", Format.Count(count)))
+            : publisher;
+    }
+
     private InstalledRow Describe(FoundItem application) => new(
         application,
         application.Icon is { } icon ? pictures[icon] : null,
-        application.Publisher ?? Text["sheet.publisher.unknown"],
+        PublisherOf(application),
         application.Size > 0 ? Format.Size(application.Size) : Text["disk.size.unknown"],
         application.Modified is { } date ? Format.Date(date) : "",
         Text.Format("installed.uninstall.named", ("name", application.Name)));

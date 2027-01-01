@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ShintView.App.Theme;
 using ShintView.Core.Disk;
+using ShintView.Core.Measures;
 using ShintView.Core.Services;
 
 namespace ShintView.App.ViewModels;
@@ -180,6 +181,8 @@ public sealed partial class DiskViewModel : PageViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BinText))]
     public partial long? BinSize { get; private set; }
+
+    public Func<IReadOnlyList<ProgramUsage>> Running { get; init; } = () => [];
 
     public bool HasBin => _bin is not null;
 
@@ -956,16 +959,32 @@ public sealed partial class DiskViewModel : PageViewModel
     [RelayCommand]
     private Task<bool> UninstallAsync(FoundRow row) => UninstallAsync(row.Item, _ask);
 
+    public async Task<IReadOnlyList<FoundItem>> FindApplicationsAsync()
+    {
+        try
+        {
+            return await _actions.FindApplicationsAsync();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            System.Diagnostics.Trace.TraceWarning("The installed applications were not read: {0}", error.Message);
+            return [];
+        }
+    }
+
     public async Task<bool> UninstallAsync(FoundItem application, Func<DialogViewModel, Task<bool>> confirm, string? warning = null)
     {
+        var applications = await FindApplicationsAsync();
         var dialog = new DialogViewModel(
-            Text.Format("uninstall.title", ("name", application.Name)), Text["uninstall.text"], Text["disk.uninstall"], Text["dialog.cancel"])
+            Text.Format("uninstall.title", ("name", application.Name)), $"{Text["uninstall.text"]}\n\n{Text["sheet.files"]}", Text["disk.uninstall"], Text["dialog.cancel"])
         {
             Warning = warning,
             Facts =
             [
                 new(Text["sheet.publisher"], application.Publisher ?? Text["sheet.publisher.unknown"]),
                 .. application.InstallFolder is { } folder ? (DialogFact[])[new(Text["sheet.location"], folder)] : [],
+                .. VersionFacts.Of(
+                    applications.FirstOrDefault(item => item.ApplicationId == application.ApplicationId) ?? application, applications, Running()),
                 .. application.Size > 0 ? (DialogFact[])[new(Text["column.size"], Format.Size(application.Size))] : [],
             ],
         };

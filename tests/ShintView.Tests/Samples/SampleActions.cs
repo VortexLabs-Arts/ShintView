@@ -201,6 +201,7 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
         Registered("Baldur's Gate 3", "Larian Studios", @"C:\Program Files (x86)\Steam\steamapps\common\Baldurs Gate 3", "4.1.1", 61.2, 75),
         Registered("Adobe Photoshop 2025", "Adobe Inc.", @"C:\Program Files\Adobe", "26.1", 4.9, 300),
         Registered("Microsoft Office", "Microsoft Corporation", @"C:\Program Files\Microsoft Office", "16.0.17928", 3.2, 640),
+        Registered("Blender 4.2", "Blender Foundation", @"C:\Users\Camille\AppData\Local\Programs\Blender 4.2", "4.2.1", 0.9, 400),
         Registered("Google Chrome", "Google LLC", @"C:\Program Files\Google\Chrome\Application", "133.0.6943.98", 0.7, 9),
         Registered("Discord", "Discord Inc.", @"C:\Users\Camille\AppData\Local\Discord", "1.0.9184", 0.4, 31),
         Registered("Spotify", "Spotify AB", @"C:\Users\Camille\AppData\Roaming\Spotify", "1.2.57", 0.3, 120),

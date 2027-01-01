@@ -124,7 +124,7 @@ public sealed partial class ProgramsViewModel : PageViewModel
         Sheet?.Refresh(programs);
     }
 
-    public Task OpenSheetAsync(string programId) => Running(programId) is { } program
+    public Task OpenSheetAsync(string programId) => _programs.FirstOrDefault(program => program.Id == programId) is { } program
         ? OpenSheetAsync(programId, program.Name, publisher: null)
         : Task.CompletedTask;
 
@@ -132,7 +132,8 @@ public sealed partial class ProgramsViewModel : PageViewModel
     {
         if (_services is not null)
         {
-            ShowSheet(null, application.Name, await _services.Cards.FindAsync(application.InstallFolder, application.Publisher), application.Icon, application);
+            var all = await Installed.FindAsync();
+            ShowSheet(null, application.Name, await _services.Cards.FindAsync(application.InstallFolder, application.Publisher), application.Icon, application, all);
         }
     }
 
@@ -172,21 +173,23 @@ public sealed partial class ProgramsViewModel : PageViewModel
         _ = RefreshAsync();
     }
 
-    private ProgramUsage? Running(string? programId) =>
-        _programs.FirstOrDefault(program => string.Equals(program.Id, programId, StringComparison.OrdinalIgnoreCase));
+    public IReadOnlyList<ProgramUsage> Running => _programs;
 
     private async Task OpenSheetAsync(string? programId, string name, string? publisher)
     {
         if (_services is not null)
         {
-            ShowSheet(programId, name, programId is null ? new ProgramCard(publisher, null) : await _services.Cards.ReadAsync(programId), programId);
+            var card = programId is null ? new ProgramCard(publisher, null) : await _services.Cards.ReadAsync(programId);
+            var all = programId is null ? [] : await Installed.FindAsync();
+            ShowSheet(programId, name, card, programId, programId is null ? null : ApplicationVersions.OwnerOf(programId, all), all);
         }
     }
 
-    private void ShowSheet(string? programId, string name, ProgramCard card, string? picture, FoundItem? application = null) => Sheet = new ProgramSheetViewModel(
+    private void ShowSheet(
+        string? programId, string name, ProgramCard card, string? picture, FoundItem? application, IReadOnlyList<FoundItem> applications) => Sheet = new ProgramSheetViewModel(
         programId,
         name,
-        Running(programId),
+        _programs,
         card,
         picture is null ? null : _pictures[picture],
         _services!.Browser,
@@ -194,6 +197,7 @@ public sealed partial class ProgramsViewModel : PageViewModel
         CloseFromSheetCommand)
     {
         Application = application,
+        Applications = applications,
     };
 
     private void Refresh()

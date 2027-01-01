@@ -44,6 +44,8 @@ public static class KnownFolders
         @"AppData", @"AppData\Local", @"AppData\LocalLow", @"AppData\Roaming", .. LockedWithTheirContent,
     ];
 
+    private static readonly string[] SharedByPrograms = [@"Program Files\Common Files", @"Program Files (x86)\Common Files"];
+
     private static readonly string[] GameStores =
         ["steamapps", "Epic Games", "XboxGames", "WindowsApps", "Riot Games", "GOG Games"];
 
@@ -91,6 +93,20 @@ public static class KnownFolders
             || Locked.Contains(parts[0], StringComparer.OrdinalIgnoreCase)
             || parts.Any(part => GameStores.Contains(part, StringComparer.OrdinalIgnoreCase))
             || (parts[0].Equals("Users", StringComparison.OrdinalIgnoreCase) && IsLockedAmongUsers(parts));
+    }
+
+    // A folder where many things live together never belongs to one application, even when its installer says so.
+    public static bool IsShared(string path)
+    {
+        var relative = WithoutDrive(path).TrimEnd('\\');
+        return relative.Split('\\') switch
+        {
+            [_] => relative.Length == 0 || relative.Equals("Users", StringComparison.OrdinalIgnoreCase) || IsLocked(path),
+            [var users, _] when users.Equals("Users", StringComparison.OrdinalIgnoreCase) => true,
+            [var users, _, .. var inside] when users.Equals("Users", StringComparison.OrdinalIgnoreCase) =>
+                LockedInPersonalFolders.Append(@"AppData\Local\Temp").Contains(string.Join('\\', inside), StringComparer.OrdinalIgnoreCase),
+            _ => SharedByPrograms.Contains(relative, StringComparer.OrdinalIgnoreCase),
+        };
     }
 
     private static bool IsLockedAmongUsers(string[] parts)
