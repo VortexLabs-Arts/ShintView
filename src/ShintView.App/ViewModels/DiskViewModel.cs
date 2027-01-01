@@ -15,16 +15,27 @@ public sealed record DriveChoice(DiskDrive Drive, string Name, string Usage, dou
 public sealed record Crumb(int Node, string Name, bool IsLast);
 
 public sealed record FoundRow(
-    FoundItem Item, string Name, string Location, string Size, string? SizeNote, string Date, bool CanUninstall, bool IsLocked)
+    FoundItem Item, string Name, string Location, string Size, string? SizeNote, string Date, bool CanUninstall, Protection Protection)
 {
+    public bool IsLocked => Protection.Kind != ProtectionKind.None;
+
+    public bool IsInstalled => Protection.Kind == ProtectionKind.Application;
+
     public bool CanRecycle => !CanUninstall && !IsLocked;
+
+    public string LockReason => DiskViewModel.ReasonOf(Protection);
 
     public override string ToString() => $"{Name}, {string.Join(' ', Size, SizeNote).Trim()}";
 }
 
 public sealed record Legend(string BrushKey, LiveText Text);
 
-public sealed record DiskSelection(string Name, string Size, string Facts, string Path, string? Explanation, string Advice, string AdviceReason, bool IsLocked);
+public sealed record DiskSelection(string Name, string Size, string Facts, string Path, string? Explanation, string Advice, string AdviceReason, Protection Protection)
+{
+    public bool IsLocked => Protection.Kind != ProtectionKind.None;
+
+    public bool IsInstalled => Protection.Kind == ProtectionKind.Application;
+}
 
 internal sealed record DiskResult(DiskDrive Drive, DiskTree Tree, bool HasReadProtected, long Unread);
 
@@ -69,6 +80,7 @@ public sealed partial class DiskViewModel : PageViewModel
     private readonly TimeProvider _clock;
     private ScanProgress _progress = new(0, 0);
     private FoundItems _found = new([]);
+    private ProtectedPlaces _places = ProtectedPlaces.None;
     private SortedFolders? _folders;
     private RunningScan? _scan;
     private long _scanStart;
@@ -183,6 +195,8 @@ public sealed partial class DiskViewModel : PageViewModel
     public partial long? BinSize { get; private set; }
 
     public Func<IReadOnlyList<ProgramUsage>> Running { get; init; } = () => [];
+
+    public Action<string> ShowInstalled { get; init; } = _ => { };
 
     public bool HasBin => _bin is not null;
 
@@ -420,7 +434,7 @@ public sealed partial class DiskViewModel : PageViewModel
             _isRefreshingPlace = true;
             try
             {
-                await Task.WhenAll(RefreshDrivesAsync(), RefreshBinAsync());
+                await Task.WhenAll(RefreshDrivesAsync(), RefreshBinAsync(), RefreshProtectedAsync());
             }
             finally
             {
@@ -479,7 +493,35 @@ public sealed partial class DiskViewModel : PageViewModel
         return moved;
     }
 
-    public static bool IsLocked(FoundItem item) => item.ApplicationId is null && KnownFolders.IsLocked(PathOf(item));
+    public bool IsLocked(FoundItem item) => ProtectionOf(item).Kind != ProtectionKind.None;
+
+    internal static string ReasonOf(Protection protection) => protection switch
+    {
+        { Kind: ProtectionKind.Application, Application: { } name } => Text.Format("protected.application", ("application", name)),
+        { Kind: ProtectionKind.Application } => Text["protected.applications"],
+        { Kind: ProtectionKind.Antivirus } => Text["protected.antivirus"],
+        _ => Text["delete.keep.text"],
+    };
+
+    private Protection ProtectionOf(FoundItem item) => item.ApplicationId is null ? _places.Of(PathOf(item)) : default;
+
+    private async Task RefreshProtectedAsync()
+    {
+        try
+        {
+            var places = await _actions.FindProtectedAsync();
+            if (!places.IsSameAs(_places))
+            {
+                _places = places;
+                RefreshSelection();
+                RefreshFound();
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            System.Diagnostics.Trace.TraceWarning("The protected places were not read: {0}", error.Message);
+        }
+    }
 
     private void ShowDrives(IReadOnlyList<DiskDrive> drives)
     {
@@ -607,12 +649,10 @@ public sealed partial class DiskViewModel : PageViewModel
         }
 
         var path = tree.FullPath(node);
-        var (advice, reason) = KnownFolders.AdviceFor(path) switch
-        {
-            DeletionAdvice.Keep => ("delete.keep.title", "delete.keep.text"),
-            DeletionAdvice.WindowsCanClean => ("delete.windows.title", "delete.windows.text"),
-            _ => ("delete.check.title", "delete.check.text"),
-        };
+        var protection = _places.Of(path);
+        var (advice, reason) = KnownFolders.AdviceFor(path) == DeletionAdvice.WindowsCanClean ? ("delete.windows.title", Text["delete.windows.text"])
+            : protection.Kind != ProtectionKind.None ? ("delete.keep.title", ReasonOf(protection))
+            : ("delete.check.title", Text["delete.check.text"]);
         Selection = new DiskSelection(
             tree.Name(node),
             Format.Size(tree.Size(node)),
@@ -624,8 +664,8 @@ public sealed partial class DiskViewModel : PageViewModel
             tree.FolderPath(node),
             KnownFolders.TextKeyOf(path) is { } key ? Text[key] : null,
             Text[advice],
-            Text[reason],
-            KnownFolders.IsLocked(path));
+            reason,
+            protection);
     }
 
     private void RefreshFound()
@@ -649,7 +689,7 @@ public sealed partial class DiskViewModel : PageViewModel
 
     private SortHeader Header(DiskSort sort, string key) => SortHeader.Of(Order, sort, key, SortByCommand);
 
-    private static FoundRow Describe(FoundItem item) => new(
+    private FoundRow Describe(FoundItem item) => new(
         item,
         item.Name,
         item.Copy is { } copy
@@ -661,7 +701,7 @@ public sealed partial class DiskViewModel : PageViewModel
             : null,
         item.Modified is { } date ? Format.Date(date) : "",
         CanUninstall: item.ApplicationId is not null,
-        IsLocked: IsLocked(item));
+        ProtectionOf(item));
 
     private static string PathOf(FoundItem item) => $@"{item.Location.TrimEnd('\\')}\{item.Name}";
 
@@ -746,6 +786,7 @@ public sealed partial class DiskViewModel : PageViewModel
             await RefreshDrivesAsync();
             var drive = Drives.FirstOrDefault(choice => choice.Drive.Root == root)?.Drive ?? throw new IOException($"{root} is gone.");
             var (tree, readsProtected) = await ReadAsync(drive, kind, scan);
+            await RefreshProtectedAsync();
             scan.Token.ThrowIfCancellationRequested();
             _results[drive.Root] = new DiskResult(
                 drive, tree, readsProtected, Unread: drive.IsNtfs ? drive.Used - tree.Size(DiskTree.Root) : 0);
@@ -957,6 +998,9 @@ public sealed partial class DiskViewModel : PageViewModel
     private Task RecycleFoundAsync(FoundRow row) => AskAndRecycleAsync(row.Item);
 
     [RelayCommand]
+    private void SeeInstalled(Protection protection) => ShowInstalled(protection.Application ?? "");
+
+    [RelayCommand]
     private Task<bool> UninstallAsync(FoundRow row) => UninstallAsync(row.Item, _ask);
 
     public async Task<IReadOnlyList<FoundItem>> FindApplicationsAsync()
@@ -1081,7 +1125,17 @@ public sealed partial class DiskViewModel : PageViewModel
             return;
         }
 
-        await _ask(new DialogViewModel(Text["recycle.refused.title"], Text[RefusalKey(result)], Text["dialog.understood"]));
+        if (result == RecycleResult.Locked)
+        {
+            await RefreshProtectedAsync();
+        }
+
+        await _ask(new DialogViewModel(
+            Text["recycle.refused.title"],
+            result == RecycleResult.Locked && ProtectionOf(item) is { Kind: not (ProtectionKind.None or ProtectionKind.Needed) } protection
+                ? ReasonOf(protection)
+                : Text[RefusalKey(result)],
+            Text["dialog.understood"]));
     }
 
     private void Forget(DiskTree? tree, FoundItem item)

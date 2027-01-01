@@ -29,11 +29,15 @@ public static class RecycleGuard
         Environment.SpecialFolder.CommonApplicationData,
     ];
 
-    private static readonly Environment.SpecialFolder[] KeptPlaces =
+    private static readonly Environment.SpecialFolder[] PlacesOfPrograms =
     [
         Environment.SpecialFolder.UserProfile,
         Environment.SpecialFolder.ApplicationData,
         Environment.SpecialFolder.LocalApplicationData,
+    ];
+
+    private static readonly Environment.SpecialFolder[] KnownPlacesOfFiles =
+    [
         Environment.SpecialFolder.DesktopDirectory,
         Environment.SpecialFolder.MyDocuments,
         Environment.SpecialFolder.MyMusic,
@@ -43,13 +47,11 @@ public static class RecycleGuard
 
     private static readonly string[] OneDriveNames = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
 
-    internal static string[] PersonalFolders =>
-    [
-        .. KeptPlaces.Select(Environment.GetFolderPath)
-            .Append(WindowsDisk.DownloadsFolder)
-            .Concat(OneDriveNames.Select(name => Environment.GetEnvironmentVariable(name) ?? ""))
-            .SelectMany(BothPaths),
-    ];
+    internal static string[] PersonalFolders => [.. PlacesOfPrograms.Select(Environment.GetFolderPath).Concat(PlacesOfFiles).SelectMany(BothPaths)];
+
+    private static IEnumerable<string> PlacesOfFiles => KnownPlacesOfFiles.Select(Environment.GetFolderPath)
+        .Append(WindowsDisk.DownloadsFolder)
+        .Concat(OneDriveNames.Select(name => Environment.GetEnvironmentVariable(name) ?? ""));
 
     public static RecycleResult Check(string path, out CheckedItem item) => Check(path, isOurs: false, out item);
 
@@ -96,7 +98,7 @@ public static class RecycleGuard
             return RecycleResult.Refused;
         }
 
-        if (!isOurs && IsLocked(real))
+        if (!isOurs && Places().IsLocked(real))
         {
             return RecycleResult.Locked;
         }
@@ -154,25 +156,14 @@ public static class RecycleGuard
         flags,
         null);
 
-    private static bool IsLocked(string path)
-    {
-        if (KnownFolders.IsLocked(path))
-        {
-            return true;
-        }
-
-        var closed = ClosedPlaces.Select(Environment.GetFolderPath)
+    public static ProtectedPlaces Places() => new(
+        InstalledPrograms.Places.SelectMany(place => BothPaths(place.Folder).Select(folder => place with { Folder = folder })),
+        ClosedPlaces.Select(Environment.GetFolderPath)
             .Append(AppContext.BaseDirectory)
             .Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ShintView"))
-            .SelectMany(BothPaths)
-            .ToArray();
-        var kept = PersonalFolders;
-
-        // Some installers register a whole personal folder as theirs: that must not lock everything in it.
-        var programs = InstalledPrograms.Folders.SelectMany(BothPaths).Where(place => !kept.Any(folder => FolderPath.IsSameOrInside(folder, place)));
-        return closed.Concat(programs).Any(place => FolderPath.IsSameOrInside(path, place) || FolderPath.IsSameOrInside(place, path))
-            || kept.Any(place => FolderPath.IsSameOrInside(place, path));
-    }
+            .SelectMany(BothPaths),
+        PersonalFolders,
+        PlacesOfFiles.SelectMany(BothPaths));
 
     private static RecycleResult CheckContent(string folder, long capacity)
     {

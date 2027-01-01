@@ -194,7 +194,7 @@ public sealed class InstalledTabTests
         }, TimeSpan.FromSeconds(10)));
     }
 
-    private static string[] Names(InstalledViewModel installed) => [.. installed.Slots.Select(slot => slot.Content.Name)];
+    internal static string[] Names(InstalledViewModel installed) => [.. installed.Slots.Select(slot => slot.Content.Name)];
 
     private static InstalledRow RowOf(InstalledViewModel installed, string name) => installed.Slots.Single(slot => slot.Content.Name == name).Content;
 

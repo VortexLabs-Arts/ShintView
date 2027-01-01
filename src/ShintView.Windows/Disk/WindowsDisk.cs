@@ -81,6 +81,8 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
 
     public Task<IReadOnlySet<string>> FindInstalledAsync() => Task.Run(() => InstalledPrograms.Ids);
 
+    public Task<ProtectedPlaces> FindProtectedAsync() => Task.Run(RecycleGuard.Places);
+
     private static DiskDrive? Describe(DriveInfo drive)
     {
         try
@@ -113,7 +115,7 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
         DiskFilter.Largest => new(DiskFinder.Largest(tree)),
         DiskFilter.LargeAndOld => new(DiskFinder.LargeAndOld(tree, Now)),
         DiskFilter.Downloads => new(DiskFinder.Inside(tree, DownloadsFolder)),
-        DiskFilter.Duplicates => new(DuplicateFinder.Find(tree, progress, cancellation)),
+        DiskFilter.Duplicates => new(DuplicateFinder.Find(tree, RecycleGuard.Places(), progress, cancellation)),
         DiskFilter.Applications => new(InstalledPrograms.On(tree)),
         DiskFilter.Grown => FindGrown(tree),
         _ => new([]),

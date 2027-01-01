@@ -317,10 +317,16 @@ public sealed class CaptureTests
 
         disk.Selected = SampleDisk.Find(SampleDisk.Tree, "Windows");
         Save(scene, "04-disque-5-dossier-protege", theme, language);
+        disk.Selected = SampleDisk.Find(SampleDisk.Tree, "Users", "Camille", "AppData", "Local", "Discord");
+        Save(scene, "04-disque-19-application-protegee-carte", theme, language);
 
         disk.Search = "mariage";
         SortTests.WaitForSearch(scene);
         Save(scene, "04-disque-16-recherche", theme, language);
+        disk.Search = "discord";
+        SortTests.WaitForSearch(scene);
+        ProtectionTests.OpenLock(scene, disk.Found[0]);
+        Save(scene, "04-disque-18-application-protegee", theme, language);
         disk.Search = "";
         disk.SortByCommand.Execute(DiskSort.Date);
         Save(scene, "04-disque-17-tri-par-date", theme, language);

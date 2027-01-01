@@ -35,7 +35,7 @@ public sealed partial class AssistantViewModel
             ? files
             : new FileSearch(null, IsOld: true, null);
         var now = DateTime.UtcNow;
-        var items = _disk.Tree is { } tree ? search.In(tree, now, item => !isRecycling || !DiskViewModel.IsLocked(item)) : [];
+        var items = _disk.Tree is { } tree ? search.In(tree, now, item => !isRecycling || !_disk.IsLocked(item)) : [];
         var size = Format.Size(items.Sum(item => item.Size));
         answer.Rows = [.. items.Take(ShownItems).Select(item => DescribeFile(item, DiskFilter.LargeAndOld))];
         answer.Headline = items.Count switch

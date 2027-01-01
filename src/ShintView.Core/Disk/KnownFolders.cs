@@ -26,10 +26,12 @@ public static class KnownFolders
         [@"swapfile.sys"] = "known.pagefile",
     };
 
+    private const string Antivirus = "avast! sandbox";
+
     private static readonly string[] Locked =
     [
         "Windows", "Program Files", "Program Files (x86)", "ProgramData",
-        "System Volume Information", "Recovery", "Boot", "pagefile.sys", "hiberfil.sys", "swapfile.sys",
+        "System Volume Information", "Recovery", "Boot", "pagefile.sys", "hiberfil.sys", "swapfile.sys", Antivirus,
     ];
 
     private static readonly string[] LockedWithTheirContent =
@@ -94,6 +96,8 @@ public static class KnownFolders
             || parts.Any(part => GameStores.Contains(part, StringComparer.OrdinalIgnoreCase))
             || (parts[0].Equals("Users", StringComparison.OrdinalIgnoreCase) && IsLockedAmongUsers(parts));
     }
+
+    public static bool IsAntivirus(string path) => FolderPath.IsSameOrInside(WithoutDrive(path), Antivirus);
 
     // A folder where many things live together never belongs to one application, even when its installer says so.
     public static bool IsShared(string path)

@@ -185,6 +185,13 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
         return RecycleResult;
     }
 
+    public ProtectedPlaces Places { get; set; } = new(
+        Installed.Where(application => application.InstallFolder is not null)
+            .Select(application => new ApplicationPlace(application.InstallFolder!, application.Name, IsProven: true)),
+        [], [], []);
+
+    public Task<ProtectedPlaces> FindProtectedAsync() => Task.FromResult(Places);
+
     public void ShowInFolder(string path)
     {
     }

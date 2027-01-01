@@ -251,9 +251,14 @@
                       Command="{Binding RecycleCommand}"
                       Content="{t:Tr disk.recycle}"
                       IsVisible="{Binding !Selection.IsLocked}" />
-              <StackPanel Grid.Column="2" Margin="16,0,0,0" Orientation="Horizontal" Spacing="8" IsVisible="{Binding Selection.IsLocked}">
+              <StackPanel Grid.Column="2" Margin="16,0,0,0" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8" IsVisible="{Binding Selection.IsLocked}">
                 <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Lock}" Foreground="{DynamicResource InkSoft}" />
                 <TextBlock Classes="soft" Text="{t:Tr programs.locked}" />
+                <Button Classes="link"
+                        Command="{Binding SeeInstalledCommand}"
+                        CommandParameter="{Binding Selection.Protection}"
+                        Content="{t:Tr protected.see}"
+                        IsVisible="{Binding Selection.IsInstalled}" />
               </StackPanel>
             </Grid>
           </Panel>
@@ -299,16 +304,27 @@
                             CommandParameter="{Binding}"
                             Content="{t:Tr disk.uninstall}"
                             IsVisible="{Binding CanUninstall}" />
-                    <StackPanel Grid.Column="3"
-                                HorizontalAlignment="Right"
-                                Background="Transparent"
-                                Orientation="Horizontal"
-                                Spacing="8"
-                                ToolTip.Tip="{t:Tr disk.locked}"
-                                IsVisible="{Binding IsLocked}">
-                      <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Lock}" Foreground="{DynamicResource InkSoft}" />
-                      <TextBlock Classes="soft" Text="{t:Tr programs.locked}" />
-                    </StackPanel>
+                    <Button Grid.Column="3"
+                            Classes="small quiet"
+                            HorizontalAlignment="Right"
+                            IsVisible="{Binding IsLocked}">
+                      <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight">
+                          <StackPanel Spacing="8">
+                            <TextBlock Classes="body" Text="{Binding LockReason}" />
+                            <Button Classes="link"
+                                    Command="{Binding $parent[v:DiskView].((vm:DiskViewModel)DataContext).SeeInstalledCommand}"
+                                    CommandParameter="{Binding Protection}"
+                                    Content="{t:Tr protected.see}"
+                                    IsVisible="{Binding IsInstalled}" />
+                          </StackPanel>
+                        </Flyout>
+                      </Button.Flyout>
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <c:LineIcon Width="14" Height="14" Data="{StaticResource Icon.Lock}" Foreground="{DynamicResource InkSoft}" />
+                        <TextBlock Classes="soft" Text="{t:Tr programs.locked}" />
+                      </StackPanel>
+                    </Button>
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>

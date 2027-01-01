@@ -118,6 +118,8 @@ public interface IDiskActions
     Task<IReadOnlyList<FoundItem>> FindApplicationsAsync();
 
     Task<IReadOnlySet<string>> FindInstalledAsync();
+
+    Task<ProtectedPlaces> FindProtectedAsync();
 }
 
 public interface ISoundPlayer

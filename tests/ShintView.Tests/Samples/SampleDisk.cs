@@ -65,7 +65,11 @@ public static class SampleDisk
         File(downloads, "IMG_001 (1).jpg", 0.1, FileCategory.Images, 90);
         var documents = Folder(home, "Documents");
         Many(documents, "Rapport ", ".pdf", 45, 3.6, FileCategory.Documents);
-        Many(Folder(Folder(home, "AppData"), "Local"), "cache_", ".dat", 60, 24, FileCategory.Other);
+        var local = Folder(Folder(home, "AppData"), "Local");
+        Many(local, "cache_", ".dat", 60, 24, FileCategory.Other);
+        var discord = Folder(local, "Discord");
+        File(discord, "Discord.exe", 0.2, FileCategory.Applications, 31);
+        File(Folder(discord, "app-1.0.9184", 31), "Discord.dll", 0.2, FileCategory.Applications, 31);
 
         var windows = Folder(DiskTree.Root, "Windows");
         Many(Folder(windows, "WinSxS"), "component_", ".dll", 70, 11, FileCategory.System);

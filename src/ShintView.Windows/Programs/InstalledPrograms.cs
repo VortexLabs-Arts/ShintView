@@ -22,12 +22,14 @@ public static class InstalledPrograms
 
     private static readonly ConcurrentDictionary<string, Process> Uninstallers = new();
 
-    private static readonly (string Name, RegistryHive Hive, RegistryView View)[] Places =
+    private static readonly (string Name, RegistryHive Hive, RegistryView View)[] Lists =
     [
         ("all", RegistryHive.LocalMachine, RegistryView.Registry64),
         ("all32", RegistryHive.LocalMachine, RegistryView.Registry32),
         ("me", RegistryHive.CurrentUser, RegistryView.Default),
     ];
+
+    public static IEnumerable<ApplicationPlace> Places => Read().Select(PlaceOf).OfType<ApplicationPlace>();
 
     public static IReadOnlyList<string> Folders => [.. Read().Select(program => program.Folder).Where(folder => folder.Length > 0)];
 
@@ -120,6 +122,24 @@ public static class InstalledPrograms
     private static bool IsOpen(Process uninstaller) =>
         !uninstaller.HasExited || ProcessList.Read().Any(process => process.ParentId == uninstaller.Id);
 
+    // Many applications never say where they are. Their program and their uninstaller then tell it, when they are together.
+    private static ApplicationPlace? PlaceOf(Program program)
+    {
+        var icon = program.Icon.LastIndexOf(',') is var comma and > 0 ? program.Icon[..comma] : program.Icon;
+        string[] files = [.. new[] { icon, Split(program.Command)?.File ?? "" }.Where(Path.IsPathFullyQualified).Select(Path.GetFullPath)];
+        if (program.Folder.Length > 0)
+        {
+            return new ApplicationPlace(program.Folder, program.Name, files.Any(file => FolderPath.IsSameOrInside(file, program.Folder)));
+        }
+
+        return files is [var one, var other]
+            && !one.Equals(other, StringComparison.OrdinalIgnoreCase)
+            && Path.GetDirectoryName(one) is { } folder
+            && folder.Equals(Path.GetDirectoryName(other), StringComparison.OrdinalIgnoreCase)
+            ? new ApplicationPlace(folder, program.Name, IsProven: true)
+            : null;
+    }
+
     private static IEnumerable<Program> Distinct(IEnumerable<Program> programs) =>
         programs.DistinctBy(program => (program.Name, program.Version, program.Folder.ToUpperInvariant()));
 
@@ -148,7 +168,7 @@ public static class InstalledPrograms
     private static List<Program> Read()
     {
         var programs = new List<Program>();
-        foreach (var (name, hive, view) in Places)
+        foreach (var (name, hive, view) in Lists)
         {
             using var root = RegistryKey.OpenBaseKey(hive, view);
             using var all = root.OpenSubKey(Key);
