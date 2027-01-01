@@ -18,6 +18,7 @@ public sealed class LeftoverTests(ITestOutputHelper output) : IDisposable
     private static readonly string Local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
     private readonly string _elsewhere = Directory.CreateTempSubdirectory("shintview-").FullName;
+    private readonly List<string> _links = [];
     private readonly WindowsDisk _disk = new("", new ProtectedScan("", null));
 
     private static FoundItem Application => new(Name, Publisher, 0, null, FileCategory.Applications)
@@ -30,6 +31,11 @@ public sealed class LeftoverTests(ITestOutputHelper output) : IDisposable
     {
         Registry.CurrentUser.DeleteSubKey(Uninstall, throwOnMissingSubKey: false);
         Registry.CurrentUser.DeleteSubKey($"{Uninstall}2", throwOnMissingSubKey: false);
+        foreach (var link in _links)
+        {
+            Directory.Delete(link);
+        }
+
         foreach (var folder in new[] { Roaming, Local }.SelectMany(root => Directory.GetDirectories(root, "Zorblax*")).Append(_elsewhere))
         {
             Directory.Delete(folder, recursive: true);
@@ -101,10 +107,11 @@ public sealed class LeftoverTests(ITestOutputHelper output) : IDisposable
         return file;
     }
 
-    private static void Link(string from, string to)
+    private void Link(string from, string to)
     {
         using var process = Process.Start(new ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", from, to]))!;
         process.WaitForExit();
         Assert.Equal(0, process.ExitCode);
+        _links.Add(from);
     }
 }

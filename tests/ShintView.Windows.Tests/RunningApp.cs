@@ -234,6 +234,8 @@ public sealed partial class RunningApp : IDisposable
 
     public void Quit(string label = "Quit ShintView")
     {
+        // Without this, Windows gives no exit code for a program that the test did not start itself.
+        _ = Process.SafeHandle;
         ChooseInTray(label);
         Assert.True(Process.WaitForExit(10_000));
         Assert.Equal(0, Process.ExitCode);
