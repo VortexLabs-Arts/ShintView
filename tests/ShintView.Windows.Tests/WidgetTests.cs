@@ -13,6 +13,7 @@ namespace ShintView.Windows.Tests;
 
 public sealed partial class WidgetTests(ITestOutputHelper output)
 {
+    private const string Placing = "Place the widget with the mouse";
     private const int NoActivate = 0x08000000;
     private const int Transparent = 0x20;
     private const uint PowerBroadcast = 0x0218;
@@ -126,27 +127,42 @@ public sealed partial class WidgetTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void TheTrayIconAlwaysUnlocksMovesAndHidesTheWidget()
+    public void TheTrayIconAlwaysUnlocksPlacesAndHidesTheWidget()
     {
         using var app = Start(InGames);
         var widget = WaitForWidget();
         var before = AreaOf(widget);
-        app.ChooseInTray("Move the widget with the mouse");
-        Assert.True(Until(() => (GetWindowLong(widget, -20) & Transparent) == 0));
-        Mouse.Position = CenterOf(widget);
+        var center = CenterOf(widget);
+        app.ChooseInTray(Placing);
+        Assert.True(Until(() => FindWindow(null, Placing) != 0 && FindWindow(null, "ShintView widget") == 0));
+        Thread.Sleep(1000);
+        Mouse.Position = center;
         Mouse.Down(MouseButton.Left);
         Mouse.MoveBy(-200, 200);
         Thread.Sleep(200);
         Mouse.Up(MouseButton.Left);
+        RunningApp.Capture("9 placer a la souris");
+        Keyboard.Type(VirtualKeyShort.ENTER);
+        Assert.True(Until(() => FindWindow(null, Placing) == 0));
+        widget = WaitForWidget();
+        Assert.True(Until(() => Near(AreaOf(widget).Location, before.X - 200, before.Y + 200)), $"{before} then {AreaOf(widget)}");
         Assert.True(Until(() => (GetWindowLong(widget, -20) & Transparent) != 0));
-        Assert.True(AreaOf(widget).Y > before.Y + 150);
+
+        app.ChooseInTray(Placing);
+        Assert.True(Until(() => FindWindow(null, Placing) != 0));
+        Thread.Sleep(1000);
+        Keyboard.Type(VirtualKeyShort.LEFT);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        widget = WaitForWidget();
+        Assert.True(Until(() => Near(AreaOf(widget).Location, before.X - 200, before.Y + 200)), $"after Escape: {AreaOf(widget)}");
 
         app.ChooseInTray("Let clicks through the widget");
         Assert.True(Until(() => (GetWindowLong(widget, -20) & Transparent) == 0));
-        app.ChooseInTray("Show the widget");
+        app.ChooseInTray("Hide the widget until I show it again");
         Assert.True(Until(() => FindWindow(null, "ShintView widget") == 0));
-        app.ChooseInTray("Show the widget");
-        WaitForWidget();
+        app.ChooseInTray("Show the widget again");
+        widget = WaitForWidget();
+        Assert.True(Until(() => Near(AreaOf(widget).Location, before.X - 200, before.Y + 200)), $"shown again: {AreaOf(widget)}");
         app.Quit();
     }
 
@@ -249,6 +265,8 @@ public sealed partial class WidgetTests(ITestOutputHelper output)
 
         return false;
     }
+
+    private static bool Near(Point place, int x, int y) => Math.Abs(place.X - x) <= 2 && Math.Abs(place.Y - y) <= 2;
 
     private static bool HasTrayIcon()
     {

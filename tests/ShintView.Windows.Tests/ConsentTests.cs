@@ -15,10 +15,13 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
 {
     private const string Policies = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System";
     private const uint TopWindow = 2;
+    private const uint LongestFreeze = 1000;
+    private const uint Lock = 1;
     private const string User = "shintview-test";
     private static readonly string Secret = $"{Guid.NewGuid():N}aA!";
     private static readonly Lazy<bool> Account = new(CreateAccount);
     private readonly Dictionary<string, object?> _policies = [];
+    private nint _window;
 
     [Fact]
     public void AfterAYesTheWindowComesBackOnceWithTheProgress()
@@ -27,12 +30,12 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
         using var app = StartAnalysis();
         CoverWith(other);
         Answer("yes");
-        WaitUntilAbove(app);
+        WaitUntilAbove();
         app.Find("Analyzing the disk");
         Assert.NotEmpty(Process.GetProcessesByName("ShintView.Scanner"));
         RunningApp.Capture("2 apres oui");
 
-        Mouse.Click(new System.Drawing.Point(200, 700));
+        ClickBesideShintView();
         Thread.Sleep(500);
         var watch = Stopwatch.StartNew();
         while (!app.Shows("Analyze again") || watch.Elapsed < TimeSpan.FromSeconds(5))
@@ -48,16 +51,65 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
+    public void AWindowPutAheadWithoutTheUserNeverHidesTheAnalysis()
+    {
+        using var other = OtherWindow();
+        using var app = StartAnalysis();
+        CoverWith(other);
+        Answer("yes");
+        WaitUntilAbove();
+        PutInFront(other.Process.MainWindowHandle);
+        RunningApp.WaitFor("ShintView in front again", () => Visible == _window ? "back" : null, 5);
+        app.Find("Analyze again");
+        var watch = Stopwatch.StartNew();
+        while (watch.Elapsed < TimeSpan.FromSeconds(4))
+        {
+            Assert.Equal(_window, Visible);
+            Thread.Sleep(50);
+        }
+
+        RunningApp.Capture("5 fin de l'analyse");
+    }
+
+    /// <summary>Windows may keep the keyboard for the other application: ShintView is then above it, without being the one in use.</summary>
+    [Fact]
+    public void AnApplicationThatKeptTheKeyboardComesAheadOnceClicked()
+    {
+        using var other = OtherWindow();
+        using var app = StartAnalysis();
+        CoverWith(other);
+        Answer("yes");
+        WaitUntilAbove();
+        for (var attempt = 0; attempt < 5 && GetForegroundWindow() != other.Process.MainWindowHandle; attempt++)
+        {
+            PutInFront(other.Process.MainWindowHandle, keepsTheKeyboard: true);
+            Thread.Sleep(1500);
+        }
+
+        Assert.Equal(other.Process.MainWindowHandle, GetForegroundWindow());
+        Assert.Equal(_window, Visible);
+
+        ClickBesideShintView();
+        RunningApp.WaitFor("the application that was clicked", () => Visible == other.Process.MainWindowHandle ? "ahead" : null, 5);
+        for (var watch = Stopwatch.StartNew(); watch.Elapsed < TimeSpan.FromSeconds(3); Thread.Sleep(50))
+        {
+            Assert.Equal(other.Process.MainWindowHandle, Visible);
+        }
+    }
+
+    [Fact]
     public void AfterANoTheWindowComesBackWithTheNormalAnalysis()
     {
         using var other = OtherWindow();
         using var app = StartAnalysis();
         CoverWith(other);
         Answer("no");
-        WaitUntilAbove(app);
+        WaitUntilAbove();
         app.Find("Analyzing the disk");
         Assert.Empty(Process.GetProcessesByName("ShintView.Scanner"));
         RunningApp.Capture("4 apres non");
+        PutInFront(other.Process.MainWindowHandle);
+        RunningApp.WaitFor("ShintView in front again", () => Visible == _window ? "back" : null, 5);
     }
 
     public void Dispose()
@@ -92,13 +144,56 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(other.Process.MainWindowHandle, Visible);
     }
 
-    private void WaitUntilAbove(RunningApp app)
+    /// <summary>What Windows itself sometimes does once its question is closed: no mouse nor keyboard is used.</summary>
+    private static void PutInFront(nint window, bool keepsTheKeyboard = false) =>
+        RunningApp.WaitFor("the agreement of Windows", () => TryToPutInFront(window, keepsTheKeyboard) ? "done" : null, 10);
+
+    private static bool TryToPutInFront(nint window, bool keepsTheKeyboard)
     {
-        var window = app.Window.Properties.NativeWindowHandle.Value;
-        RunningApp.WaitFor("the window above the others", () => Visible == window ? "above" : null);
-        Thread.Sleep(2000);
-        Assert.Equal(window, Visible);
-        output.WriteLine($"Keyboard given back: {GetForegroundWindow() == window}");
+        var front = GetWindowThreadProcessId(GetForegroundWindow(), out _);
+        var mine = GetCurrentThreadId();
+        if (!AttachThreadInput(mine, front, attach: true))
+        {
+            return false;
+        }
+
+        var isInFront = SetForegroundWindow(window);
+        if (isInFront && keepsTheKeyboard)
+        {
+            LockSetForegroundWindow(Lock);
+        }
+
+        AttachThreadInput(mine, front, attach: false);
+        return isInFront;
+    }
+
+    private static void ClickBesideShintView()
+    {
+        var covering = Visible;
+        Mouse.Position = new System.Drawing.Point(200, 700);
+        Thread.Sleep(500);
+        Assert.Equal(covering, Visible);
+        Mouse.Down();
+        Thread.Sleep(150);
+        Mouse.Up();
+    }
+
+    private void WaitUntilAbove()
+    {
+        RunningApp.WaitFor("the window above the others", () => IsAnswering() && Visible == _window ? "above" : null);
+        for (var watch = Stopwatch.StartNew(); watch.Elapsed < TimeSpan.FromSeconds(2); Thread.Sleep(50))
+        {
+            Assert.True(IsAnswering());
+        }
+
+        Assert.Equal(_window, Visible);
+        output.WriteLine($"Keyboard given back: {GetForegroundWindow() == _window}");
+    }
+
+    private bool IsAnswering()
+    {
+        Assert.True(SendMessageTimeout(_window, 0, 0, 0, 0, LongestFreeze, out _) != 0, "ShintView is frozen");
+        return true;
     }
 
     private static bool CreateAccount()
@@ -141,7 +236,8 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
         app.Click("Fast analysis", ControlType.Button);
         RunningApp.WaitFor("the question of Windows", () => Process.GetProcessesByName("consent").FirstOrDefault());
         Thread.Sleep(3000);
-        Assert.NotEqual(app.Window.Properties.NativeWindowHandle.Value, GetForegroundWindow());
+        _window = app.Window.Properties.NativeWindowHandle.Value;
+        Assert.NotEqual(_window, GetForegroundWindow());
         return app;
     }
 
@@ -156,8 +252,29 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
         output.WriteLine($"{answer}: answered in {watch.ElapsedMilliseconds} ms");
     }
 
+    [LibraryImport("user32.dll", EntryPoint = "SendMessageTimeoutW")]
+    private static partial nint SendMessageTimeout(nint window, uint message, nint first, nint second, uint flags, uint patience, out nint answer);
+
     [LibraryImport("user32.dll")]
     private static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetForegroundWindow(nint window);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool LockSetForegroundWindow(uint code);
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(nint window, out uint process);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool AttachThreadInput(uint thread, uint other, [MarshalAs(UnmanagedType.Bool)] bool attach);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial uint GetCurrentThreadId();
 
     [LibraryImport("user32.dll")]
     private static partial nint WindowFromPoint(Point point);

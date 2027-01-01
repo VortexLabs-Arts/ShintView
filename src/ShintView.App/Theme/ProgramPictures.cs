@@ -24,14 +24,14 @@ public sealed class ProgramPictures(IProgramIcons icons)
         }
     }
 
-    private static Bitmap ToBitmap(IconPixels pixels)
+    public static Bitmap ToBitmap(IconPixels pixels, AlphaFormat alpha = AlphaFormat.Unpremul)
     {
         var handle = GCHandle.Alloc(pixels.Bgra, GCHandleType.Pinned);
         try
         {
             return new Bitmap(
                 PixelFormat.Bgra8888,
-                AlphaFormat.Unpremul,
+                alpha,
                 handle.AddrOfPinnedObject(),
                 new PixelSize(pixels.Width, pixels.Height),
                 new Vector(96, 96),

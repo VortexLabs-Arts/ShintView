@@ -55,7 +55,6 @@ internal sealed class FakeAiServer : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _end.CancelAsync();
-        _listener.Stop();
         await _work;
         _listener.Dispose();
         _end.Dispose();
@@ -71,7 +70,7 @@ internal sealed class FakeAiServer : IAsyncDisposable
                 talks.Add(TalkAsync(await _listener.AcceptTcpClientAsync(_end.Token)));
             }
         }
-        catch (Exception error) when (error is OperationCanceledException or SocketException or ObjectDisposedException)
+        catch (Exception error) when (error is OperationCanceledException or SocketException)
         {
         }
 

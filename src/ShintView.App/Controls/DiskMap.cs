@@ -14,6 +14,8 @@ public sealed class DiskMap : Control
     private const double Rounding = 6;
     private const double FullColor = 0.12;
 
+    public const double FaintestColor = 0.85;
+
     public static readonly StyledProperty<DiskTree?> TreeProperty =
         AvaloniaProperty.Register<DiskMap, DiskTree?>(nameof(Tree));
 
@@ -46,6 +48,7 @@ public sealed class DiskMap : Control
     private Rect _origin;
     private int _openings;
     private Tile? _pointed;
+    private Tile? _pressed;
 
     static DiskMap()
     {
@@ -151,7 +154,7 @@ public sealed class DiskMap : Control
                     break;
                 default:
                     // The biggest tiles keep the full colour, so the eye goes to them first.
-                    using (context.PushOpacity(0.6 + (0.4 * Math.Min(1, tile.Bounds.Area / whole / FullColor))))
+                    using (context.PushOpacity(FaintestColor + ((1 - FaintestColor) * Math.Min(1, tile.Bounds.Area / whole / FullColor))))
                     {
                         context.DrawRectangle(Brush($"Map.{tree.Category(tile.Node)}"), null, area, Rounding, Rounding);
                     }
@@ -214,7 +217,10 @@ public sealed class DiskMap : Control
     {
         base.OnPointerPressed(e);
         Focus();
-        if (TileAt(e.GetPosition(this)) is not { } tile)
+
+        // The details shown by the first click may move the tiles: the second one still means the same tile.
+        _pressed = e.ClickCount == 2 && _pressed is not null ? _pressed : TileAt(e.GetPosition(this));
+        if (_pressed is not { } tile)
         {
             return;
         }

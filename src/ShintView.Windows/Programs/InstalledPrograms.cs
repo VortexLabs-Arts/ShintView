@@ -6,6 +6,7 @@ using System.Runtime.Versioning;
 using System.Security;
 using Microsoft.Win32;
 using ShintView.Core.Disk;
+using ShintView.Core.Past;
 using ShintView.Core.Programs;
 using ShintView.Core.Services;
 using ShintView.Windows.Disk;
@@ -17,6 +18,7 @@ namespace ShintView.Windows.Programs;
 public static class InstalledPrograms
 {
     private const string Key = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+    private const string StorePackages = @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages";
     private const int Refused = 1223;
     private static readonly string[] Extensions = [".exe", ".cmd", ".bat"];
 
@@ -34,6 +36,23 @@ public static class InstalledPrograms
     public static IReadOnlyList<string> Folders => [.. Read().Select(program => program.Folder).Where(folder => folder.Length > 0)];
 
     public static IReadOnlySet<string> Ids => Read().Select(program => program.Id).ToHashSet();
+
+    public static IReadOnlyList<InstalledItem> Inventory() =>
+    [
+        .. Read(mustBeComplete: true).Select(program => new InstalledItem(
+            program.Name, program.Version, program.Installed is { } date ? DateOnly.FromDateTime(date) : null)).Distinct(),
+    ];
+
+    /// <summary>All that is still installed, with the parts that Windows hides and the applications of the Microsoft Store.</summary>
+    public static IReadOnlyCollection<string> EveryName()
+    {
+        using var store = Registry.CurrentUser.OpenSubKey(StorePackages);
+        return
+        [
+            .. Read(mustBeComplete: true, withHidden: true).Select(program => program.Name),
+            .. store?.GetSubKeyNames().Select(name => name.Split('_')[0]) ?? [],
+        ];
+    }
 
     public static IReadOnlyList<FoundItem> All() => InOrder(Distinct(Read()).Select(program => Describe(null, program, isAlone: false)));
 
@@ -165,7 +184,7 @@ public static class InstalledPrograms
         };
     }
 
-    private static List<Program> Read()
+    private static List<Program> Read(bool mustBeComplete = false, bool withHidden = false)
     {
         var programs = new List<Program>();
         foreach (var (name, hive, view) in Lists)
@@ -177,12 +196,12 @@ public static class InstalledPrograms
                 try
                 {
                     using var key = all!.OpenSubKey(child);
-                    if (key is not null && Read(key, $"{name}\\{child}", child) is { } program)
+                    if (key is not null && Read(key, $"{name}\\{child}", child, withHidden) is { } program)
                     {
                         programs.Add(program);
                     }
                 }
-                catch (Exception error) when (error is SecurityException or UnauthorizedAccessException or IOException)
+                catch (Exception error) when (!mustBeComplete && error is (SecurityException or UnauthorizedAccessException or IOException))
                 {
                     Trace.TraceWarning("The program {0} was not read: {1}", child, error.Message);
                 }
@@ -192,11 +211,12 @@ public static class InstalledPrograms
         return programs;
     }
 
-    private static Program? Read(RegistryKey key, string id, string code)
+    private static Program? Read(RegistryKey key, string id, string code, bool withHidden)
     {
         var name = TextOf("DisplayName");
         var command = TextOf("UninstallString");
-        if (name.Length == 0 || command.Length == 0 || key.GetValue("SystemComponent") is 1 || TextOf("ParentKeyName").Length > 0)
+        if (name.Length == 0
+            || (!withHidden && (command.Length == 0 || key.GetValue("SystemComponent") is 1 || TextOf("ParentKeyName").Length > 0)))
         {
             return null;
         }

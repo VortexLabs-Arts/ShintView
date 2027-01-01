@@ -10,7 +10,7 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <InvariantGlobalization>false</InvariantGlobalization>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <Version>0.1.0-beta.1</Version>
+    <Version>0.2.0-beta.1</Version>
     <Product>ShintView</Product>
     <Company>VortexLabs-Arts</Company>
     <Copyright>Copyright (c) 2026 VortexLabs-Arts, MIT license</Copyright>

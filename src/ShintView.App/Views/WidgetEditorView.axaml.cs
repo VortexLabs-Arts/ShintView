@@ -22,6 +22,7 @@ public sealed partial class WidgetEditorView : UserControl
         Values.PointerMoved += OnMoved;
         Values.PointerReleased += (_, _) => _dragged = null;
         Backdrops.SelectionChanged += (_, _) => PaintDesk();
+        HidingChoices.AddHandler(Button.ClickEvent, (_, _) => Hiding.Flyout?.Hide());
     }
 
     public void ShowBackdrop(int index) => Backdrops.SelectedIndex = index;

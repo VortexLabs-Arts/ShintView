@@ -680,6 +680,30 @@
     </Setter>
   </ControlTheme>
 
+  <ControlTheme x:Key="{x:Type GridSplitter}" TargetType="GridSplitter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Cursor" Value="SizeWestEast" />
+    <Setter Property="Focusable" Value="True" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}">
+          <Border Name="Grip"
+                  Width="4"
+                  Height="48"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Background="{DynamicResource FieldLine}"
+                  CornerRadius="2" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Border#Grip">
+      <Setter Property="Background" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="^:focus-visible /template/ Border#Grip">
+      <Setter Property="Background" Value="{DynamicResource Accent}" />
+    </Style>
+  </ControlTheme>
   <ControlTheme x:Key="{x:Type FlyoutPresenter}" TargetType="FlyoutPresenter">
     <Setter Property="Background" Value="{DynamicResource Card}" />
     <Setter Property="BorderBrush" Value="{DynamicResource FieldLine}" />

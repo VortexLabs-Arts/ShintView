@@ -48,6 +48,11 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
             {
                 Follow(preferences.WidgetPlace);
             }
+            else if (e.PropertyName is nameof(Preferences.ShowsWidget) or nameof(Preferences.WidgetHiddenUntil))
+            {
+                OnPropertyChanged(nameof(IsShown));
+                OnPropertyChanged(nameof(HiddenText));
+            }
             else if (e.PropertyName == nameof(Preferences.SavedStyles))
             {
                 OnPropertyChanged(nameof(SavedStyles));
@@ -99,6 +104,12 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
 
     public ColorSettingViewModel PatternColor { get; }
 
+    public Action PlaceWithMouse { get; set; } = () => { };
+
+    public bool IsShown => _preferences.ShowsWidget;
+
+    public string HiddenText => _preferences.HiddenWidgetText;
+
     public IReadOnlyList<SavedStyle> SavedStyles => _preferences.SavedStyles;
 
     [ObservableProperty]
@@ -146,8 +157,10 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
     public partial double ScalePercent { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsFree))]
     public partial int CornerIndex { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsFree { get; private set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TransparencyText))]
@@ -190,8 +203,6 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
 
     public bool HasPattern => HasBackground && PatternIndex != (int)WidgetPattern.Plain;
 
-    public bool IsFree => CornerIndex == (int)WidgetCorner.Free;
-
     public string PatternStrengthText => Format.Percent(PatternStrength);
 
     public string ScaleText => Format.Percent(ScalePercent);
@@ -212,7 +223,11 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
 
     partial void OnScalePercentChanged(double value) => Update();
 
-    partial void OnCornerIndexChanged(int value) => Update();
+    partial void OnCornerIndexChanged(int value)
+    {
+        IsFree &= value < 0;
+        Update();
+    }
 
     partial void OnTransparencyChanged(double value) => Update();
 
@@ -256,7 +271,7 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
     {
         _isLoading = true;
         _place = place;
-        CornerIndex = (int)place.Corner;
+        ShowCorner(place.Corner);
         Design = style.Design;
         ModelIndex = (int)(style.Model == WidgetModel.Created ? WidgetModel.Normal : style.Model);
         Values = [.. style.Values.Select(value => new WidgetValueRow(value.Measure, value.IsShown, Update))];
@@ -284,12 +299,22 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
     private void Follow(WidgetPlace place)
     {
         _isLoading = true;
-        CornerIndex = place.Corner == _place.Corner ? CornerIndex : (int)place.Corner;
+        if (place.Corner != _place.Corner)
+        {
+            ShowCorner(place.Corner);
+        }
+
         StaysOnTop = place.StaysOnTop == _place.StaysOnTop ? StaysOnTop : place.StaysOnTop;
         PassesClicks = place.PassesClicks == _place.PassesClicks ? PassesClicks : place.PassesClicks;
         _place = place;
         _isLoading = false;
         Update();
+    }
+
+    private void ShowCorner(WidgetCorner corner)
+    {
+        IsFree = corner == WidgetCorner.Free;
+        CornerIndex = IsFree ? -1 : (int)corner;
     }
 
     private void NameValues()
@@ -329,7 +354,7 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
         };
         DraftPlace = _preferences.WidgetPlace with
         {
-            Corner = (WidgetCorner)Math.Max(0, CornerIndex),
+            Corner = IsFree ? WidgetCorner.Free : (WidgetCorner)Math.Max(0, CornerIndex),
             StaysOnTop = StaysOnTop,
             PassesClicks = PassesClicks,
         };
@@ -339,6 +364,22 @@ public sealed partial class WidgetEditorViewModel : PageViewModel
     }
 
     private void ShowExample() => (ExampleIndex == 0 ? WidgetExample.Calm : WidgetExample.High).ShowIn(Preview);
+
+    [RelayCommand]
+    private void HideForAnHour() => _preferences.HideWidget(isForAnHour: true);
+
+    [RelayCommand]
+    private void Hide() => _preferences.HideWidget(isForAnHour: false);
+
+    [RelayCommand]
+    private void ShowAgain() => _preferences.ShowsWidget = true;
+
+    [RelayCommand]
+    private void Place()
+    {
+        ShowCorner(_preferences.WidgetPlace.Corner);
+        PlaceWithMouse();
+    }
 
     [RelayCommand]
     private void Create() => _openWorkshop(null);

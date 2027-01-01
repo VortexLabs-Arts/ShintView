@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.UI.Input.KeyboardAndMouse;
 using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace ShintView.Windows.Desktop;
@@ -9,6 +10,7 @@ namespace ShintView.Windows.Desktop;
 public static class DesktopWindow
 {
     private const WINDOW_EX_STYLE Quiet = WINDOW_EX_STYLE.WS_EX_NOACTIVATE | WINDOW_EX_STYLE.WS_EX_TOOLWINDOW;
+    private const nint LastPlace = 1;
     private const WINDOW_EX_STYLE ClickThrough = WINDOW_EX_STYLE.WS_EX_LAYERED | WINDOW_EX_STYLE.WS_EX_TRANSPARENT;
 
     public static void NeverTakeFocus(nint window, bool passesClicks)
@@ -42,7 +44,73 @@ public static class DesktopWindow
         }
     }
 
-    private static void Place(nint window, HWND after) => PInvoke.SetWindowPos(
+    /// <summary>Whether another program is above this window, or null while Windows changes screens.</summary>
+    public static unsafe bool? IsPassedByAnother(nint window)
+    {
+        var front = PInvoke.GetForegroundWindow();
+        uint process = 0;
+        if (front.IsNull || PInvoke.GetWindowThreadProcessId(front, &process) == 0)
+        {
+            return null;
+        }
+
+        var above = new HWND(window);
+        while (process != Environment.ProcessId && !above.IsNull && above != front)
+        {
+            above = PInvoke.GetWindow(above, GET_WINDOW_CMD.GW_HWNDPREV);
+        }
+
+        return process != Environment.ProcessId && above == front;
+    }
+
+    public static unsafe bool IsInUse
+    {
+        get
+        {
+            uint process = 0;
+            _ = PInvoke.GetWindowThreadProcessId(PInvoke.GetForegroundWindow(), &process);
+            return process == Environment.ProcessId;
+        }
+    }
+
+    /// <summary>The window of another program that Windows holds for the one in use, and where the mouse is over it.</summary>
+    public static unsafe (nint Window, int X, int Y)? PointedInUse
+    {
+        get
+        {
+            var front = PInvoke.GetForegroundWindow();
+            uint process = 0;
+            return !front.IsNull
+                && PInvoke.GetWindowThreadProcessId(front, &process) != 0
+                && process != Environment.ProcessId
+                && PInvoke.GetCursorPos(out var mouse)
+                && PInvoke.GetAncestor(PInvoke.WindowFromPoint(mouse), GET_ANCESTOR_FLAGS.GA_ROOT) == front
+                ? ((nint)front, mouse.X, mouse.Y)
+                : null;
+        }
+    }
+
+    // Windows refuses a place next to the window of a program that runs as administrator, but always allows the last one.
+    public static void PutBehind(nint window, nint other)
+    {
+        if (!Place(window, new HWND(other)))
+        {
+            Place(window, new HWND(LastPlace));
+        }
+    }
+
+    public static TimeSpan SinceLastInput
+    {
+        get
+        {
+            var last = new LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf<LASTINPUTINFO>() };
+            return PInvoke.GetLastInputInfo(ref last)
+                ? TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - last.dwTime))
+                : TimeSpan.Zero;
+        }
+    }
+
+    private static bool Place(nint window, HWND after) => PInvoke.SetWindowPos(
         new HWND(window),
         after,
         0,

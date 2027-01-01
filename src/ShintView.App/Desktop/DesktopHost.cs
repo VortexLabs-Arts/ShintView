@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.Versioning;
 using Avalonia;
@@ -13,6 +14,7 @@ using ShintView.Core.Alerts;
 using ShintView.Core.Assistant;
 using ShintView.Core.Hardware;
 using ShintView.Core.Measures;
+using ShintView.Core.Past;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
 using ShintView.Windows.Assistant;
@@ -31,6 +33,7 @@ public sealed class DesktopHost : IDisposable
 
     private static readonly TimeSpan BeforeFirstLook = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan BetweenLooks = TimeSpan.FromHours(24);
+    private static readonly TimeSpan BetweenChanges = TimeSpan.FromMinutes(30);
 
     public static readonly string Folder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ShintView");
@@ -48,6 +51,7 @@ public sealed class DesktopHost : IDisposable
     private readonly DispatcherTimer _saving;
     private Task _lastSave = Task.CompletedTask;
     private readonly DispatcherTimer _looking;
+    private readonly DispatcherTimer _comparing;
     private readonly SystemMeter _meter = new();
     private readonly SoundPlayer _sounds = new(LoadSound);
     private readonly Preferences _preferences;
@@ -55,6 +59,8 @@ public sealed class DesktopHost : IDisposable
     private readonly PcWatcher _watcher;
     private readonly NotificationIcon _tray;
     private readonly WidgetHost _widget;
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private FrontKeeper? _front;
     private MainWindow? _window;
     private bool _isExplainingAnError;
     private bool _isFollowingStartup;
@@ -68,13 +74,19 @@ public sealed class DesktopHost : IDisposable
         _preferences = new Preferences(loaded.Settings);
         _ai = new LocalAi(new AiPlaces(() => _shell?.Disk.Tree), SuggestedAi.Tested);
         var protectedScan = new ProtectedScan(Path.Combine(AppContext.BaseDirectory, "ShintView.Scanner.exe"), ScannerFingerprint);
-        protectedScan.Answered += () => Dispatcher.UIThread.Post(ComeBack);
+        protectedScan.Answered += () => Dispatcher.UIThread.Post(StayInFront);
+        var startup = new WindowsStartup(Path.Combine(Folder, "added-to-startup.json"));
         _shell = new ShellViewModel(_preferences, new AppServices(
             new ProgramCloser(_meter.Programs), new WindowsDisk(Path.Combine(Folder, "scans"), protectedScan), _sounds, new ProgramIcons(),
             Updates.FromGitHub(() => _lifetime.Shutdown()), new WindowsHardware(),
             new AnalysisServices(new AnalysisFile(Path.Combine(Folder, "components.json")), new WindowsPages()))
         {
-            Assistant = new AssistantServices(_ai, new WindowsStartup(Path.Combine(Folder, "added-to-startup.json")), new ProgramCards(), new WindowsBin(), new Browser()),
+            Assistant = new AssistantServices(_ai, startup, new ProgramCards(), new WindowsBin(), new Browser()),
+            Past = new PastServices(
+                new WindowsInventory(startup),
+                new PastFile<ChangeMemory>(Path.Combine(Folder, "changes.json"), PastJson.Default.ChangeMemory),
+                new PastFile<IReadOnlyList<Slowdown>>(Path.Combine(Folder, "slowdowns.json"), PastJson.Default.IReadOnlyListSlowdown)),
+            Software = new Winget(),
         });
         _shell.Settings.WasRepaired = loaded.WasRepaired;
         foreach (var action in _journal.Load())
@@ -106,6 +118,7 @@ public sealed class DesktopHost : IDisposable
             (title, text) => _tray.Notify(title, text, isWarning: false, OpenComponents)).Tell;
         _widget = new WidgetHost(_preferences, widget);
         _widget.Clicked += OpenWindow;
+        _shell.Widget.PlaceWithMouse = _widget.LetTheUserPlaceIt;
         _tray.DesktopChanged += () => Dispatcher.UIThread.Post(_widget.Refresh);
         _watcher = new PcWatcher(_meter, _shell, widget);
         _watcher.Judged += (snapshot, verdict) =>
@@ -115,6 +128,8 @@ public sealed class DesktopHost : IDisposable
 
         _looking = new DispatcherTimer(BeforeFirstLook, DispatcherPriority.Background, OnTimeToLook);
         _looking.Start();
+        _comparing = new DispatcherTimer(BetweenChanges, DispatcherPriority.Background, (_, _) => _ = _shell.Past!.LookAsync());
+        _comparing.Start();
 
         instance.WhenStartedAgain(() => Dispatcher.UIThread.Post(OpenWindow));
         if (!_preferences.HasFinishedWelcome || lifetime.Args?.Contains(WindowsPreferences.BackgroundArgument) != true)
@@ -127,6 +142,7 @@ public sealed class DesktopHost : IDisposable
     {
         Dispatcher.UIThread.UnhandledException -= OnUnexpectedError;
         _looking.Stop();
+        _comparing.Stop();
         _watcher.Dispose();
         _ai.Dispose();
         _widget.Close();
@@ -179,7 +195,7 @@ public sealed class DesktopHost : IDisposable
     private async void OnUnexpectedError(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         e.Handled = true;
-        System.Diagnostics.Trace.TraceError("Unexpected error: {0}", e.Exception);
+        Trace.TraceError("Unexpected error: {0}", e.Exception);
         if (_isExplainingAnError)
         {
             return;
@@ -194,7 +210,7 @@ public sealed class DesktopHost : IDisposable
     private async void OnTimeToLook(object? sender, EventArgs e)
     {
         _looking.Interval = BetweenLooks;
-        await _shell.Update.LookAsync();
+        await Task.WhenAll(_shell.Update.LookAsync(), _shell.Past!.LookAsync());
     }
 
     private void SaveInBackground()
@@ -250,14 +266,39 @@ public sealed class DesktopHost : IDisposable
         _window.Activate();
     }
 
-    // The question of Windows takes the front, and nothing gives it back to the window that asked.
-    private void ComeBack()
+    private void StayInFront()
     {
-        if (_window?.TryGetPlatformHandle()?.Handle is { } handle)
-        {
-            OpenWindow();
-            DesktopWindow.ShowAboveOthers(handle);
-        }
+        var keeper = new FrontKeeper();
+        _front = keeper;
+        DispatcherTimer.Run(
+            () =>
+            {
+                if (_front != keeper || _window?.TryGetPlatformHandle()?.Handle is not { } window)
+                {
+                    return false;
+                }
+
+                var front = DesktopWindow.IsPassedByAnother(window) switch
+                {
+                    null => Front.Nobody,
+                    false => DesktopWindow.IsInUse ? Front.ShintView : Front.ShintViewWithoutKeyboard,
+                    true => Front.Another,
+                };
+                var (now, sinceLastInput) = (_clock.Elapsed, DesktopWindow.SinceLastInput);
+                var pointed = front == Front.ShintViewWithoutKeyboard ? DesktopWindow.PointedInUse : null;
+                if (keeper.MustReturn(front, _shell.Disk.IsLoading, now, sinceLastInput))
+                {
+                    OpenWindow();
+                    DesktopWindow.ShowAboveOthers(window);
+                }
+                else if (keeper.MustYield(pointed, now, sinceLastInput))
+                {
+                    DesktopWindow.PutBehind(window, pointed!.Value.Window);
+                }
+
+                return !keeper.IsOver;
+            },
+            FrontKeeper.Pace);
     }
 
     private void OpenComponents()
@@ -275,12 +316,8 @@ public sealed class DesktopHost : IDisposable
     private IReadOnlyList<TrayItem> BuildMenu() =>
     [
         new(Texts.Current["tray.open"], OpenWindow),
-        new(
-            Texts.Current["tray.widget"],
-            () => _preferences.ShowsWidget = !_preferences.ShowsWidget,
-            _preferences.ShowsWidget,
-            StartsGroup: true),
-        new(Texts.Current["tray.move"], _widget.LetTheUserMoveIt),
+        .. _preferences.ShowsWidget ? HidingChoices() : [ShowingChoice()],
+        new(Texts.Current["tray.move"], () => _shell.Widget.PlaceCommand.Execute(null)),
         new(Texts.Current["tray.ontop"], StayOnTopOrNot, _preferences.WidgetPlace.StaysOnTop),
         new(
             Texts.Current["tray.clicks"],
@@ -288,4 +325,17 @@ public sealed class DesktopHost : IDisposable
             _preferences.WidgetPlace.PassesClicks),
         new(Texts.Current["tray.quit"], () => _lifetime.Shutdown(), StartsGroup: true),
     ];
+
+    private TrayItem[] HidingChoices() =>
+    [
+        new(Texts.Current["tray.hide.hour"], () => _preferences.HideWidget(isForAnHour: true), StartsGroup: true),
+        new(Texts.Current["tray.hide"], () => _preferences.HideWidget(isForAnHour: false)),
+    ];
+
+    private TrayItem ShowingChoice() => new(
+        _preferences.WidgetHiddenUntil is { } end
+            ? Texts.Current.Format("tray.show.until", ("time", Texts.Format.Hour(end.LocalDateTime)))
+            : Texts.Current["tray.show"],
+        () => _preferences.ShowsWidget = true,
+        StartsGroup: true);
 }

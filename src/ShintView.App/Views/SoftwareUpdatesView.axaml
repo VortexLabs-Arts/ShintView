@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.SoftwareUpdatesView"
+             x:DataType="vm:SoftwareUpdatesViewModel">
+  <Panel>
+    <StackPanel VerticalAlignment="Center" IsVisible="{Binding IsEmpty}" Spacing="16">
+      <c:PageMessage Title="{Binding Title}" Text="{Binding Message}" Icon="{StaticResource Icon.Refresh}" />
+      <Button Classes="primary" HorizontalAlignment="Center" Command="{Binding SearchCommand}" Content="{Binding SearchText}" />
+      <TextBlock Classes="body soft" HorizontalAlignment="Center" Text="{Binding UnreadableText}" IsVisible="{Binding HasUnreadable}" />
+    </StackPanel>
+    <c:PageMessage Title="{t:Tr software.loading.title}" Text="{t:Tr software.loading.text}" Icon="{StaticResource Icon.Refresh}" IsVisible="{Binding IsLoading}" />
+
+    <Grid RowDefinitions="Auto,*" IsVisible="{Binding IsReady}">
+      <Panel Margin="0,0,0,12" MinHeight="36">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding !IsUpdating}">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Classes="body soft" Text="{t:Tr software.source}" />
+            <TextBlock Classes="body soft" Text="{Binding UnreadableText}" IsVisible="{Binding HasUnreadable}" />
+          </StackPanel>
+          <Button Grid.Column="1" Command="{Binding SearchCommand}" Content="{Binding SearchText}" />
+          <Button Grid.Column="2" Classes="primary" Command="{Binding UpdateAllCommand}" Content="{t:Tr software.all}" />
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsUpdating}">
+          <TextBlock Classes="body" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Text="{Binding ProgressText}" />
+          <Button Grid.Column="1" Command="{Binding StopCommand}" Content="{t:Tr software.stop}" />
+        </Grid>
+      </Panel>
+      <Border Grid.Row="1" Classes="card" VerticalAlignment="Top" ClipToBounds="True">
+        <ListBox Classes="rows" AutomationProperties.Name="{t:Tr programs.tab.updates}" ItemsSource="{Binding Rows}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:SoftwareUpdateRow">
+              <Grid MinHeight="56" ColumnDefinitions="Auto,*,Auto,Auto">
+                <c:ProgramPicture Initial="{Binding Initial}" />
+                <StackPanel Grid.Column="1" Margin="12,0,16,0" VerticalAlignment="Center">
+                  <TextBlock Classes="trim" Text="{Binding Name}" ToolTip.Tip="{Binding Name}" />
+                  <TextBlock Classes="small soft trim" Text="{Binding Versions}" ToolTip.Tip="{Binding Versions}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Margin="0,0,16,0" IsVisible="{Binding HasStatus}" Orientation="Horizontal" Spacing="8">
+                  <c:StateIcon Width="16" Height="16" IsVisible="{Binding HasEnded}" Level="{Binding Level}" />
+                  <TextBlock Classes="body" MaxWidth="320" AutomationProperties.LiveSetting="Polite" Text="{Binding Status}" />
+                </StackPanel>
+                <Button Grid.Column="3"
+                        Classes="small"
+                        AutomationProperties.Name="{Binding UpdateLabel}"
+                        Command="{Binding $parent[ListBox].((vm:SoftwareUpdatesViewModel)DataContext).UpdateCommand}"
+                        CommandParameter="{Binding}"
+                        Content="{t:Tr software.update}"
+                        IsVisible="{Binding CanUpdate}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+    </Grid>
+  </Panel>
+</UserControl>

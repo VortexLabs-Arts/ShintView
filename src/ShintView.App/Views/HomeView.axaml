@@ -136,7 +136,15 @@
 
           <Border Classes="card" IsVisible="{Binding ShowsPast}">
             <StackPanel>
-              <TextBlock Classes="heading" Margin="20,16,20,12" Text="{t:Tr past.title}" />
+              <Grid Margin="20,16,20,8" ColumnDefinitions="*,Auto">
+                <TextBlock Classes="heading" Text="{t:Tr past.title}" />
+                <Button Grid.Column="1"
+                        Classes="link"
+                        Command="{Binding Extras.OpenPast}"
+                        IsVisible="{Binding Extras.OpenPast, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <TextBlock Text="{t:Tr past.open}" />
+                </Button>
+              </Grid>
               <DockPanel Margin="20,0,20,16" HorizontalSpacing="12" IsVisible="{Binding HasNoSlowdown}">
                 <c:StateIcon Width="20" Height="20" Level="Calm" />
                 <TextBlock Text="{Binding PastText}" />

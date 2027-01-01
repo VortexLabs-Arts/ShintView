@@ -210,11 +210,11 @@ public sealed partial class RunningApp : IDisposable
             .FirstOrDefault(item => item.Name.Contains($"({root[..2]})", StringComparison.Ordinal))).Click();
     }
 
-    public void SkipWelcome()
+    public void SkipWelcome(string noUpdates = "No, don't look for them")
     {
         Click("Skip", ControlType.Button);
         Click("Skip", ControlType.Button);
-        Click("No, never connect to the internet", ControlType.RadioButton);
+        Click(noUpdates, ControlType.RadioButton);
         Click("Finish", ControlType.Button);
 
         Find("Home");
@@ -234,6 +234,8 @@ public sealed partial class RunningApp : IDisposable
 
     public void Quit(string label = "Quit ShintView")
     {
+        // Without this, Windows gives no exit code for a program that the test did not start itself.
+        _ = Process.SafeHandle;
         ChooseInTray(label);
         Assert.True(Process.WaitForExit(10_000));
         Assert.Equal(0, Process.ExitCode);

@@ -21,7 +21,7 @@ public sealed record SlowdownRow(AlertLevel Level, string LevelText, string Titl
     public override string ToString() => $"{Title}, {Programs}";
 }
 
-public sealed record HomeExtras(ICommand Ask, ICommand Explain, ICommand OpenSheet, ICommand CopyDiagnosis);
+public sealed record HomeExtras(ICommand Ask, ICommand Explain, ICommand OpenSheet, ICommand CopyDiagnosis, ICommand? OpenPast);
 
 public sealed partial class HomeViewModel : PageViewModel
 {

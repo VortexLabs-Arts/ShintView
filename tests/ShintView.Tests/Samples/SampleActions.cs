@@ -233,8 +233,16 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
         IsEstimated = gigabytes > 0,
     };
 
-    public Task<IReadOnlySet<string>> FindInstalledAsync() =>
-        Task.FromResult<IReadOnlySet<string>>(Applications.Except(NoLongerInstalled).ToHashSet());
+    public Task<IReadOnlySet<string>> FindInstalledAsync() => Task.FromResult<IReadOnlySet<string>>(
+        Applications.Concat(Installed.Select(application => application.ApplicationId!)).Except(NoLongerInstalled).ToHashSet());
+
+    public List<Leftover> Leftovers { get; } =
+    [
+        new(@"C:\Users\Camille\AppData\Roaming\Discord", 412 << 20, LeftoverLink.SameName, MayHoldFiles: false),
+        new(@"C:\Users\Camille\AppData\LocalLow\Discord", 3 << 20, LeftoverLink.SameName, MayHoldFiles: true),
+    ];
+
+    public Task<IReadOnlyList<Leftover>> FindLeftoversAsync(FoundItem application) => Task.FromResult<IReadOnlyList<Leftover>>([.. Leftovers]);
 }
 
 public sealed class SampleIcons : IProgramIcons

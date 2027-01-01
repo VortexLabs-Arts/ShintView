@@ -152,7 +152,7 @@
       "shintview.windows": {
         "type": "Project",
         "dependencies": {
-          "ShintView.Core": "[0.1.0-beta.1, )",
+          "ShintView.Core": "[0.2.0-beta.1, )",
           "System.Management": "[10.0.16, )",
           "Velopack": "[1.2.161, )"
         }

@@ -57,9 +57,11 @@ public sealed partial class ProgramsViewModel : PageViewModel
         Func<DialogViewModel, Task<bool>> ask,
         AssistantServices? services,
         Action<AcceptedAction> remember,
-        InstalledViewModel installed)
+        InstalledViewModel installed,
+        ISoftwareUpdates? software)
     {
         Installed = installed;
+        Software = software is null ? null : new SoftwareUpdatesViewModel(software, ask);
         _actions = actions;
         _pictures = pictures;
         _ask = ask;
@@ -72,10 +74,14 @@ public sealed partial class ProgramsViewModel : PageViewModel
 
     public InstalledViewModel Installed { get; }
 
+    public SoftwareUpdatesViewModel? Software { get; }
+
+    public bool HasSoftware => Software is not null;
+
     public bool HasStartup => Startup is not null;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsStartup), nameof(ShowsInstalled), nameof(ShowsPrograms), nameof(Asked))]
+    [NotifyPropertyChangedFor(nameof(ShowsStartup), nameof(ShowsInstalled), nameof(ShowsSoftware), nameof(ShowsPrograms), nameof(ShowsSearch), nameof(Asked))]
     public partial int TabIndex { get; set; }
 
     [ObservableProperty]
@@ -85,9 +91,13 @@ public sealed partial class ProgramsViewModel : PageViewModel
 
     public bool ShowsInstalled => TabIndex == 2;
 
+    public bool ShowsSoftware => TabIndex == 3;
+
+    public bool ShowsSearch => ShowsPrograms || ShowsInstalled;
+
     public (int Tab, string Search) Asked => (TabIndex, Search);
 
-    public bool ShowsPrograms => !ShowsStartup && !ShowsInstalled;
+    public bool ShowsPrograms => !ShowsStartup && !ShowsInstalled && !ShowsSoftware;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Asked))]

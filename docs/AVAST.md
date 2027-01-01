@@ -60,8 +60,9 @@ It can close a program, turn a startup program off, start an uninstaller or move
 a file to the Recycle Bin, only after the user presses a button and confirms.
 For the fast disk analysis, it asks for administrator rights with the normal
 Windows prompt. That part only reads the disk.
-It collects nothing. It connects to the internet only to look for new versions
-on GitHub, if the user agreed. The AI is optional and runs on the same PC.
+It collects nothing. It looks for its new versions on GitHub, if the user agreed.
+It starts winget, the official tool of Microsoft, only when the user asks for the
+updates of other software. The AI is optional and runs on the same PC.
 
 The application is not code-signed yet. It is built with .NET and packaged with Velopack.
 

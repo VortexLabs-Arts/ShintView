@@ -19,6 +19,13 @@ public sealed record SavedStyle(string Name, WidgetStyle Style)
     public bool IsValid => Name is { Length: > 0 and <= MaximumLength } && Style is { IsValid: true };
 }
 
+public enum DiskPane
+{
+    None,
+    Map,
+    Folders,
+}
+
 public sealed record AppSettings
 {
     public string Language { get; init; } = Localizer.English;
@@ -30,6 +37,8 @@ public sealed record AppSettings
     public bool StartsWithWindows { get; init; }
 
     public bool ShowsWidget { get; init; } = true;
+
+    public DateTimeOffset? WidgetHiddenUntil { get; init; }
 
     public bool LooksForUpdates { get; init; }
 
@@ -56,4 +65,8 @@ public sealed record AppSettings
     public DateTimeOffset? QuietUntil { get; init; }
 
     public ChosenAi? ChosenAi { get; init; }
+
+    public double DiskMapShare { get; init; } = 0.6;
+
+    public DiskPane EnlargedDiskPane { get; init; }
 }

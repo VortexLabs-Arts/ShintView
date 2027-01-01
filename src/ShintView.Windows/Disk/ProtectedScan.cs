@@ -34,11 +34,17 @@ public sealed class ProtectedScan(string scanner, string? fingerprint)
         var name = $"ShintView.{Guid.NewGuid():N}";
         using var pipe = Open(name);
         using var process = Start($"{drive.Root[..2]} {name}");
+        return Read(drive.Root, pipe, process, progress, cancellation);
+    }
+
+    private static DiskTree Read(
+        string root, NamedPipeServerStream pipe, SafeProcessHandle process, IProgress<ScanProgress> progress, CancellationToken cancellation)
+    {
         try
         {
             WaitFor(pipe, process, cancellation);
             using var stopping = cancellation.Register(pipe.Dispose);
-            var tree = ScanStreamReader.Read(pipe, drive.Root, progress, cancellation);
+            var tree = ScanStreamReader.Read(pipe, root, progress, cancellation);
             PInvoke.WaitForSingleObject(process, (uint)Patience.TotalMilliseconds);
             return tree;
         }

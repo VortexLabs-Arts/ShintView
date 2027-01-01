@@ -3,6 +3,7 @@ using ShintView.Core.Assistant;
 using ShintView.Core.Disk;
 using ShintView.Core.Hardware;
 using ShintView.Core.Measures;
+using ShintView.Core.Past;
 using ShintView.Core.Programs;
 
 namespace ShintView.Core.Services;
@@ -120,6 +121,9 @@ public interface IDiskActions
     Task<IReadOnlySet<string>> FindInstalledAsync();
 
     Task<ProtectedPlaces> FindProtectedAsync();
+
+    /// <summary>The folders that this application surely left. Empty while it is still installed.</summary>
+    Task<IReadOnlyList<Leftover>> FindLeftoversAsync(FoundItem application);
 }
 
 public interface ISoundPlayer
@@ -239,8 +243,32 @@ public sealed record AssistantServices(
     public TimeProvider Clock { get; init; } = TimeProvider.System;
 }
 
+public interface IPcInventory
+{
+    Task<PcInventory> ReadAsync();
+
+    Task<IReadOnlyList<PcChange>> FindUpdatesAsync(DateTime since);
+}
+
+public sealed record PastServices(
+    IPcInventory Inventory, PastFile<ChangeMemory> Changes, PastFile<IReadOnlyList<Slowdown>> Slowdowns)
+{
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+}
+
+public interface ISoftwareUpdates
+{
+    Task<SoftwareSearch> FindAsync();
+
+    Task<SoftwareOutcome> InstallAsync(SoftwareUpdate update);
+}
+
 public sealed record AppServices(
     IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds, IProgramIcons Icons, IUpdates Updates, IHardware Hardware, AnalysisServices Analysis)
 {
     public AssistantServices? Assistant { get; init; }
+
+    public PastServices? Past { get; init; }
+
+    public ISoftwareUpdates? Software { get; init; }
 }

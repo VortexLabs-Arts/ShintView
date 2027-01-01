@@ -65,6 +65,8 @@ TrackPopupMenuEx
 DestroyMenu
 SetForegroundWindow
 GetCursorPos
+GetAncestor
+WindowFromPoint
 LoadImage
 SystemParametersInfo
 SHOpenFolderAndSelectItems
@@ -200,3 +202,9 @@ IUpdateSearcher
 IAutomaticUpdates2
 IShellItem2
 PSGetPropertyKeyFromName
+GetLastInputInfo
+BitBlt
+CreateCompatibleDC
+CreateCompatibleBitmap
+DeleteDC
+DwmFlush

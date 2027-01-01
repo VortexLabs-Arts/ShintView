@@ -286,6 +286,35 @@ public sealed class CaptureTests
         _ = scene.Shell.Programs.OpenSheetAsync(SampleDiskActions.Installed.First(application => application.Name == "Blender 4.5"));
         Save(scene, "03-programmes-8-deux-versions", theme, language);
         scene.Shell.Programs.Sheet!.CloseCommand.Execute(null);
+
+        LeftoverTests.Search(scene);
+        Save(scene, "03-programmes-12-restes", theme, language);
+        scene.Shell.Dialog!.CancelCommand.Execute(null);
+
+        scene.Shell.Programs.TabIndex = 3;
+        Save(scene, "03-programmes-9-mises-a-jour-depart", theme, language);
+        var updates = scene.Shell.Programs.Software!;
+        updates.SearchCommand.Execute(null);
+        Scene.Settle();
+        updates.UpdateAllCommand.Execute(null);
+        Save(scene, "03-programmes-10-mises-a-jour-choix", theme, language);
+        scene.Software.Outcomes["Notepad++.Notepad++"] = SoftwareOutcome.InUse;
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Save(scene, "03-programmes-11-mises-a-jour-fin", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void Past(string theme, string language)
+    {
+        using var scene = new Scene(ThemeOf(theme), language, clock: new SampleClock(SamplePast.Now));
+        scene.ChangeFile.Save(SamplePast.Memory);
+        scene.SlowdownFile.Save(SamplePast.Slowdowns);
+        scene.Inventory.Now = SamplePast.Memory.Seen;
+        scene.OpenPast();
+        Save(scene, "10-historique-1-changements", theme, language);
+        scene.Shell.Past!.TabIndex = 1;
+        Save(scene, "10-historique-2-lenteurs", theme, language);
     }
 
     [AvaloniaTheory]
@@ -306,6 +335,11 @@ public sealed class CaptureTests
 
         disk.Selected = SampleDisk.Find(SampleDisk.Tree, "Users", "Camille", "Videos", "Vacances Bretagne 2024.mp4");
         Save(scene, "04-disque-3-carte", theme, language);
+        disk.EnlargeMapCommand.Execute(null);
+        Save(scene, "04-disque-20-carte-agrandie", theme, language);
+        disk.EnlargeFoldersCommand.Execute(null);
+        Save(scene, "04-disque-21-dossiers-agrandis", theme, language);
+        disk.EnlargeFoldersCommand.Execute(null);
 
         disk.RecycleCommand.Execute(null);
         Save(scene, "04-disque-4-corbeille", theme, language);
@@ -429,7 +463,7 @@ public sealed class CaptureTests
         editor.Background.Color = "#2B3A4A";
         editor.Bars.Color = "#C9A66B";
         editor.PatternIndex = (int)WidgetPattern.Dots;
-        editor.CornerIndex = (int)WidgetCorner.Free;
+        scene.Shell.Preferences.WidgetPlace = scene.Shell.Preferences.WidgetPlace with { Corner = WidgetCorner.Free };
         editor.StaysOnTop = true;
         editor.StyleName = language == "fr" ? "Bleu nuit" : "Night blue";
         editor.KeepStyleCommand.Execute(null);
@@ -449,6 +483,38 @@ public sealed class CaptureTests
         free.Flyout.Hide();
         editor.HasNoBackground = true;
         Save(scene, "05-widget-7-sans-fond", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public void HidingAndPlacingTheWidget(string theme, string language)
+    {
+        using var scene = Open(theme, language);
+        scene.Window.Width = 1024;
+        scene.Window.Height = 640;
+        scene.GoTo(scene.Shell.Widget);
+        var page = scene.Window.GetVisualDescendants().OfType<WidgetEditorView>().Single();
+        var hiding = page.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Hiding");
+        hiding.Flyout!.ShowAt(hiding);
+        Save(scene, "05-widget-8-masquer", theme, language);
+        hiding.Flyout.Hide();
+        scene.Shell.Widget.HideForAnHourCommand.Execute(null);
+        Save(scene, "05-widget-9-masque-une-heure", theme, language);
+        scene.Shell.Widget.HideCommand.Execute(null);
+        page.GetVisualDescendants().OfType<ScrollViewer>().First().Offset = new Vector(0, 860);
+        Save(scene, "05-widget-10-position", theme, language);
+
+        var screen = new DeskScreen(new(0, 0, 1920, 1080), new(0, 0, 1920, 1032), 1);
+        var widget = new WidgetViewModel(WidgetStyle.Default, MeasureThresholds.Defaults);
+        WidgetExample.Calm.ShowIn(widget);
+        var placing = new PlacingViewModel(widget, WidgetPlace.Default, [screen], _ => { });
+        using var frame = scene.Window.CaptureRenderedFrame();
+        var window = new Window { Width = 1920, Height = 1080, Content = new PlacingView { Screen = screen, Frozen = frame, DataContext = placing } };
+        window.Show();
+        Scene.Settle();
+        placing.MoveTo(600, 300);
+        Save(window, "05-widget-11-placer-a-la-souris", theme, language);
+        window.Close();
     }
 
     [AvaloniaTheory]

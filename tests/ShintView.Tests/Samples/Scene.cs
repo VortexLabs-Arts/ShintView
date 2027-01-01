@@ -6,8 +6,10 @@ using Avalonia.Threading;
 using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.App.Views;
+using ShintView.Core.Alerts;
 using ShintView.Core.Assistant;
 using ShintView.Core.Hardware;
+using ShintView.Core.Past;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
 
@@ -39,6 +41,8 @@ public sealed class Scene : IDisposable
             new AppServices(Programs, Disk, Sounds, new SampleIcons(), Updates, Hardware, new AnalysisServices(Analysis, Pages) { Clock = clock ?? TimeProvider.System })
             {
                 Assistant = new AssistantServices(Ai, Startup, new SampleCards(), Bin, Browser) { Clock = clock ?? TimeProvider.System },
+                Past = new PastServices(Inventory, ChangeFile, SlowdownFile) { Clock = clock ?? TimeProvider.System },
+                Software = Software,
             });
         if (isMeasured)
         {
@@ -74,6 +78,14 @@ public sealed class Scene : IDisposable
 
     public SampleBrowser Browser { get; } = new();
 
+    public SampleSoftware Software { get; } = new();
+
+    public SampleInventory Inventory { get; } = new();
+
+    public PastFile<ChangeMemory> ChangeFile { get; } = SamplePast.NewFile(PastJson.Default.ChangeMemory);
+
+    public PastFile<IReadOnlyList<Slowdown>> SlowdownFile { get; } = SamplePast.NewFile(PastJson.Default.IReadOnlyListSlowdown);
+
     public ShellViewModel Shell { get; }
 
     public AssistantViewModel Assistant => Shell.Assistant!;
@@ -92,7 +104,7 @@ public sealed class Scene : IDisposable
     public void GoTo(PageViewModel page)
     {
         Shell.Current = Shell.Navigation.Single(item => item.Page == page);
-        Settle();
+        WaitFor(page is PastViewModel past ? past.LookAsync() : Task.CompletedTask);
     }
 
     public ComponentsViewModel AnalyzeComponents()
@@ -115,6 +127,23 @@ public sealed class Scene : IDisposable
     {
         GoTo(Shell.Disk);
         Shell.Disk.AnalyzeCommand.Execute(null);
+        Settle();
+    }
+
+    public PastViewModel OpenPast()
+    {
+        GoTo(Shell.Past!);
+        return Shell.Past!;
+    }
+
+    public static void WaitFor(Task work)
+    {
+        while (!work.IsCompleted)
+        {
+            Settle();
+            Thread.Sleep(1);
+        }
+
         Settle();
     }
 

@@ -85,6 +85,7 @@ public sealed class SettingsFile(string path)
             Appearance = reader.Get("appearance", normal.Appearance, Enum.IsDefined),
             StartsWithWindows = reader.Get("startsWithWindows", normal.StartsWithWindows),
             ShowsWidget = reader.Get("showsWidget", normal.ShowsWidget),
+            WidgetHiddenUntil = reader.Get("widgetHiddenUntil", normal.WidgetHiddenUntil),
             LooksForUpdates = reader.Get("looksForUpdates", normal.LooksForUpdates),
             Widget = reader.Get("widget", normal.Widget, style => style.IsValid),
             WorkInProgress = reader.Get("workInProgress", normal.WorkInProgress, style => style is { IsValid: true, Design: not null }),
@@ -99,6 +100,8 @@ public sealed class SettingsFile(string path)
             Quiet = reader.Get("quiet", normal.Quiet, Enum.IsDefined),
             QuietUntil = reader.Get("quietUntil", normal.QuietUntil),
             ChosenAi = reader.Get("chosenAi", normal.ChosenAi, ai => ai is { IsValid: true }),
+            DiskMapShare = reader.Get("diskMapShare", normal.DiskMapShare, value => value is >= 0.1 and <= 0.9),
+            EnlargedDiskPane = reader.Get("enlargedDiskPane", normal.EnlargedDiskPane, Enum.IsDefined),
         };
         return new LoadedSettings(settings, reader.WasRepaired);
     }
