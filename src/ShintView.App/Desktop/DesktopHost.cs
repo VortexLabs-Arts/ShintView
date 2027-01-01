@@ -72,7 +72,6 @@ public sealed class DesktopHost : IDisposable
         _ai = new LocalAi(new AiPlaces(() => _shell?.Disk.Tree), SuggestedAi.Tested);
         var protectedScan = new ProtectedScan(Path.Combine(AppContext.BaseDirectory, "ShintView.Scanner.exe"), ScannerFingerprint);
         protectedScan.Answered += () => Dispatcher.UIThread.Post(StayInFront);
-        protectedScan.Ended += () => Dispatcher.UIThread.Post(() => _front?.EndSoon(_clock.Elapsed));
         _shell = new ShellViewModel(_preferences, new AppServices(
             new ProgramCloser(_meter.Programs), new WindowsDisk(Path.Combine(Folder, "scans"), protectedScan), _sounds, new ProgramIcons(),
             Updates.FromGitHub(() => _lifetime.Shutdown()), new WindowsHardware(),
@@ -273,7 +272,7 @@ public sealed class DesktopHost : IDisposable
                     false => Front.ShintView,
                     true => Front.Another,
                 };
-                if (keeper.MustReturn(front, _clock.Elapsed, DesktopWindow.SinceLastInput))
+                if (keeper.MustReturn(front, _shell.Disk.IsLoading, _clock.Elapsed, DesktopWindow.SinceLastInput))
                 {
                     OpenWindow();
                     DesktopWindow.ShowAboveOthers(window);

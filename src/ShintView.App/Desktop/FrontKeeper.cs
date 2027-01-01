@@ -9,7 +9,7 @@ public enum Front
 
 /// <summary>
 /// Once its question is closed, Windows may put another window in front, even after ShintView is back.
-/// Until the end of the reading, ShintView comes back each time, unless the user chose the other window.
+/// Until the end of the analysis, ShintView comes back each time, unless the user chose the other window.
 /// </summary>
 public sealed class FrontKeeper
 {
@@ -26,9 +26,7 @@ public sealed class FrontKeeper
 
     public bool IsOver { get; private set; }
 
-    public void EndSoon(TimeSpan now) => _end ??= now + AfterTheEnd;
-
-    public bool MustReturn(Front front, TimeSpan now, TimeSpan sinceLastInput)
+    public bool MustReturn(Front front, bool isAnalyzing, TimeSpan now, TimeSpan sinceLastInput)
     {
         if (front == Front.ShintView)
         {
@@ -40,10 +38,7 @@ public sealed class FrontKeeper
             _calmSince = null;
         }
 
-        if (front == Front.Nobody && _end is not null)
-        {
-            _end = now + AfterTheEnd;
-        }
+        _end = isAnalyzing ? null : front == Front.Nobody ? now + AfterTheEnd : _end ?? now + AfterTheEnd;
 
         var isChosen = front == Front.Another && _hasSettled && sinceLastInput < Calm;
         IsOver |= isChosen || _returns >= MostReturns || now >= _end;

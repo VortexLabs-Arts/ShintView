@@ -7,6 +7,7 @@ public sealed class FrontKeeperTests
     private static readonly TimeSpan LongAgo = TimeSpan.FromMinutes(1);
 
     private readonly FrontKeeper _keeper = new();
+    private bool _isAnalyzing = true;
     private TimeSpan _now = TimeSpan.FromHours(3);
 
     [Fact]
@@ -54,10 +55,20 @@ public sealed class FrontKeeperTests
     public void TheWindowIsStillHeldRightAfterTheEndOfTheAnalysis()
     {
         StayFor(TimeSpan.FromSeconds(5));
-        _keeper.EndSoon(_now);
+        _isAnalyzing = false;
         Assert.True(Look(Front.Another));
         StayFor(TimeSpan.FromSeconds(3));
         Assert.True(_keeper.IsOver);
+    }
+
+    [Fact]
+    public void TheNormalAnalysisStartedAfterANoIsHeldToo()
+    {
+        _isAnalyzing = false;
+        StayFor(TimeSpan.FromSeconds(1));
+        _isAnalyzing = true;
+        StayFor(TimeSpan.FromSeconds(30));
+        Assert.True(Look(Front.Another));
     }
 
     private void StayFor(TimeSpan time)
@@ -71,6 +82,6 @@ public sealed class FrontKeeperTests
     private bool Look(Front front, TimeSpan? sinceLastInput = null)
     {
         _now += FrontKeeper.Pace;
-        return _keeper.MustReturn(front, _now, sinceLastInput ?? LongAgo);
+        return _keeper.MustReturn(front, _isAnalyzing, _now, sinceLastInput ?? LongAgo);
     }
 }
