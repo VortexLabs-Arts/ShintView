@@ -497,7 +497,7 @@
   "welcome.widget.title": "Choose your widget",
   "welcome.widget.text": "It stays in a corner of your screen and tells you how your PC is doing.",
   "welcome.updates.title": "Look for new versions?",
-  "welcome.updates.text": "ShintView only asks whether a new version exists. Nothing about you or your PC is sent. The rest works without the internet, except the search for updates of your software, if you start it.",
+  "welcome.updates.text": "ShintView only asks whether a new version exists. Nothing about you or your PC is sent. Otherwise, the internet is only used if you start the updates of your software or the installation of an AI.",
   "welcome.updates.yes": "Yes, tell me when there is a new version",
   "welcome.updates.no": "No, don't look for them",
   "unit.megaPerSecond": "{value} MB/s",
