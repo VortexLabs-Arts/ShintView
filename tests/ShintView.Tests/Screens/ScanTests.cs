@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.Core.Assistant;
 using ShintView.Core.Disk;
@@ -218,6 +219,7 @@ public sealed class ScanTests
     [AvaloniaFact]
     public void TheElapsedTimeMovesEvenWhenNoFileIsRead()
     {
+        Texts.Current.Use("en");
         var watch = new SampleWatch();
         var actions = new SampleDiskActions { PendingScan = new() };
         var disk = new DiskViewModel(actions, _ => Task.FromResult(true), watch);
