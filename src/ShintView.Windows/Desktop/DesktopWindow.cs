@@ -10,6 +10,7 @@ namespace ShintView.Windows.Desktop;
 public static class DesktopWindow
 {
     private const WINDOW_EX_STYLE Quiet = WINDOW_EX_STYLE.WS_EX_NOACTIVATE | WINDOW_EX_STYLE.WS_EX_TOOLWINDOW;
+    private const nint LastPlace = 1;
     private const WINDOW_EX_STYLE ClickThrough = WINDOW_EX_STYLE.WS_EX_LAYERED | WINDOW_EX_STYLE.WS_EX_TRANSPARENT;
 
     public static void NeverTakeFocus(nint window, bool passesClicks)
@@ -89,7 +90,14 @@ public static class DesktopWindow
         }
     }
 
-    public static void PutBehind(nint window, nint other) => Place(window, new HWND(other));
+    // Windows refuses a place next to the window of a program that runs as administrator, but always allows the last one.
+    public static void PutBehind(nint window, nint other)
+    {
+        if (!Place(window, new HWND(other)))
+        {
+            Place(window, new HWND(LastPlace));
+        }
+    }
 
     public static TimeSpan SinceLastInput
     {
@@ -102,7 +110,7 @@ public static class DesktopWindow
         }
     }
 
-    private static void Place(nint window, HWND after) => PInvoke.SetWindowPos(
+    private static bool Place(nint window, HWND after) => PInvoke.SetWindowPos(
         new HWND(window),
         after,
         0,

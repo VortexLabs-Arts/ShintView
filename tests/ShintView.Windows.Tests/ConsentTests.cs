@@ -80,9 +80,12 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
         CoverWith(other);
         Answer("yes");
         WaitUntilAbove();
-        PutInFront(other.Process.MainWindowHandle, keepsTheKeyboard: true);
-        RunningApp.WaitFor("ShintView above again", () => Visible == _window ? "back" : null, 5);
-        Thread.Sleep(1000);
+        for (var attempt = 0; attempt < 5 && GetForegroundWindow() != other.Process.MainWindowHandle; attempt++)
+        {
+            PutInFront(other.Process.MainWindowHandle, keepsTheKeyboard: true);
+            Thread.Sleep(1500);
+        }
+
         Assert.Equal(other.Process.MainWindowHandle, GetForegroundWindow());
         Assert.Equal(_window, Visible);
 
@@ -142,16 +145,26 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>What Windows itself sometimes does once its question is closed: no mouse nor keyboard is used.</summary>
-    private static void PutInFront(nint window, bool keepsTheKeyboard = false)
+    private static void PutInFront(nint window, bool keepsTheKeyboard = false) =>
+        RunningApp.WaitFor("the agreement of Windows", () => TryToPutInFront(window, keepsTheKeyboard) ? "done" : null, 10);
+
+    private static bool TryToPutInFront(nint window, bool keepsTheKeyboard)
     {
         var front = GetWindowThreadProcessId(GetForegroundWindow(), out _);
         var mine = GetCurrentThreadId();
-        Assert.True(AttachThreadInput(mine, front, attach: true));
+        if (!AttachThreadInput(mine, front, attach: true))
+        {
+            return false;
+        }
+
         var isInFront = SetForegroundWindow(window);
-        var isLocked = keepsTheKeyboard && LockSetForegroundWindow(Lock);
+        if (isInFront && keepsTheKeyboard)
+        {
+            LockSetForegroundWindow(Lock);
+        }
+
         AttachThreadInput(mine, front, attach: false);
-        Assert.True(isInFront);
-        Assert.Equal(keepsTheKeyboard, isLocked);
+        return isInFront;
     }
 
     private static void ClickBesideShintView()
