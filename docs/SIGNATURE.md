@@ -17,7 +17,7 @@ Une signature dit qui a fabriqué le fichier et qu'il n'a pas changé. Elle réd
 
 ## Ce qui manque
 
-1. **Une version déjà publiée.** SignPath demande un logiciel déjà sorti sous la forme à signer. La page des versions est vide.
+1. **Une version déjà publiée.** SignPath demande un logiciel déjà sorti sous la forme à signer. Tant que la [page des versions](https://github.com/VortexLabs-Arts/ShintView/releases) est vide, la demande attend.
 2. **Une réputation.** Le formulaire demande des preuves que le projet est connu : articles, téléchargements, discussions. C'est le point le plus difficile pour un projet neuf. SignPath peut refuser.
 3. **La double authentification** sur GitHub et sur SignPath pour chaque personne qui a accès au projet.
 4. **La page « Code signing policy »** ci-dessous, à ajouter au README seulement après l'accord.
