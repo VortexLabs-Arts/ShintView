@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using ShintView.Core.Services;
 using Windows.Win32;
@@ -18,21 +19,50 @@ public sealed class ProgramIcons : IProgramIcons
             return null;
         }
 
-        SHFILEINFOW info = default;
-        PInvoke.SHGetFileInfo(programId, default(FILE_FLAGS_AND_ATTRIBUTES), ref info, SHGFI_FLAGS.SHGFI_ICON | SHGFI_FLAGS.SHGFI_LARGEICON);
-        if (info.hIcon.IsNull)
+        var icon = Find(programId);
+        if (icon.IsNull)
         {
             return null;
         }
 
         try
         {
-            return Read(info.hIcon);
+            return Read(icon);
         }
         finally
         {
-            PInvoke.DestroyIcon(info.hIcon);
+            PInvoke.DestroyIcon(icon);
         }
+    }
+
+    // A file with several icons is followed by the number of the one to show: "app.dll,3".
+    // Windows Installer keeps icons in files without an extension, that Explorer would show as a blank page.
+    private static unsafe HICON Find(string place)
+    {
+        var comma = place.LastIndexOf(',');
+        var number = 0;
+        var isNumbered = comma > 0 && int.TryParse(
+            place.AsSpan(comma + 1), NumberStyles.AllowLeadingSign | NumberStyles.AllowLeadingWhite, CultureInfo.InvariantCulture, out number);
+        if (isNumbered)
+        {
+            place = place[..comma];
+        }
+
+        if (isNumbered || !Path.HasExtension(place))
+        {
+            HICON chosen;
+            fixed (char* file = place)
+            {
+                if (PInvoke.ExtractIconEx(file, number, &chosen, null, 1) == 1 && !chosen.IsNull)
+                {
+                    return chosen;
+                }
+            }
+        }
+
+        SHFILEINFOW info = default;
+        PInvoke.SHGetFileInfo(place, default(FILE_FLAGS_AND_ATTRIBUTES), ref info, SHGFI_FLAGS.SHGFI_ICON | SHGFI_FLAGS.SHGFI_LARGEICON);
+        return info.hIcon;
     }
 
     private static unsafe IconPixels? Read(HICON icon)

@@ -3,6 +3,7 @@ using System.Security.Principal;
 using System.Text;
 using FlaUI.Core.Definitions;
 using Microsoft.Win32;
+using ShintView.Core.Disk;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
 using ShintView.Windows.Disk;
@@ -51,6 +52,42 @@ public sealed class RecycleTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
+    public async Task ATooLongPathIsNotCalledTooBig()
+    {
+        using var drive = new TestDrive();
+        var folder = drive.Root + "Work";
+        var deep = Path.Combine(folder, new string('a', 120), new string('b', 120));
+        Directory.CreateDirectory($@"\\?\{deep}");
+        await File.WriteAllTextAsync($@"\\?\{deep}\small.txt", "small", TestContext.Current.CancellationToken);
+        Assert.Equal(RecycleResult.TooLongForTheBin, await Recycle(folder));
+        Assert.True(File.Exists($@"\\?\{deep}\small.txt"));
+        var alone = $@"{deep}\with a longer name.txt";
+        await File.WriteAllTextAsync($@"\\?\{alone}", "small", TestContext.Current.CancellationToken);
+        Assert.Equal(RecycleResult.TooLongForTheBin, await Recycle(alone));
+        Assert.True(File.Exists($@"\\?\{alone}"));
+    }
+
+    [Fact]
+    public async Task WhatReplacedTheCheckedItemIsLeftAlone()
+    {
+        using var drive = new TestDrive();
+        var file = drive.Write(@"Work\report.txt", 100, 1);
+        Assert.Equal(RecycleResult.Done, RecycleGuard.Check(file, out var checkedFile));
+        File.Delete(file);
+        drive.Write(@"Work\report.txt", 100, 2);
+        Assert.Equal(RecycleResult.Changed, await RecycleBin.MoveAsync(checkedFile));
+        Assert.True(File.Exists(file));
+
+        var folder = drive.Root + "Work";
+        Assert.Equal(RecycleResult.Done, RecycleGuard.Check(folder, out var checkedFolder));
+        Directory.Move(folder, drive.Root + "Elsewhere");
+        drive.Write(@"Work\other.txt", 100, 3);
+        Assert.Equal(RecycleResult.Changed, await RecycleBin.MoveAsync(checkedFolder));
+        Assert.True(File.Exists(folder + @"\other.txt"));
+        Assert.Equal(RecycleResult.Done, await Recycle(folder));
+    }
+
+    [Fact]
     public async Task EvenWithoutTheFirstCheckWindowsErasesNothing()
     {
         using var drive = new TestDrive();
@@ -58,7 +95,7 @@ public sealed class RecycleTests(ITestOutputHelper output) : IDisposable
         var folder = Path.GetDirectoryName(file)!;
         foreach (var path in new[] { file, folder })
         {
-            var move = RecycleBin.MoveAsync(path);
+            var move = RecycleBin.MoveAsync(RecycleGuard.Identify(path)!);
             if (await Task.WhenAny(move, Task.Delay(15_000, TestContext.Current.CancellationToken)) != move)
             {
                 RunningApp.Capture("question de Windows");
@@ -162,6 +199,20 @@ public sealed class RecycleTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(RecycleResult.Done, await _disk.RecycleAsync(first, [second]));
         Assert.False(File.Exists(first));
         Assert.True(File.Exists(second));
+    }
+
+    [Fact]
+    public async Task AFileChangedSinceTheScanStaysWhereItIs()
+    {
+        var path = Write("report.txt");
+        var file = new FileInfo(path);
+        FoundItem seen = new(file.Name, file.DirectoryName!, file.Length, file.LastWriteTimeUtc, FileCategory.Documents);
+        File.SetLastWriteTimeUtc(path, file.LastWriteTimeUtc.AddMinutes(1));
+        Assert.Equal(RecycleResult.Changed, await _disk.RecycleAsync(path, [], seen));
+        Assert.True(File.Exists(path));
+        File.SetLastWriteTimeUtc(path, seen.Modified!.Value);
+        Assert.Equal(RecycleResult.Done, await _disk.RecycleAsync(path, [], seen));
+        Assert.False(File.Exists(path));
     }
 
     [Fact]

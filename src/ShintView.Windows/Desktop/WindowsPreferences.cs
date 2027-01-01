@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using ShintView.Windows.Programs;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.WindowsAndMessaging;
@@ -21,7 +22,7 @@ public static class WindowsPreferences
 
     public static void ForgetEverything(string settingsFolder)
     {
-        StartWithWindows(false);
+        ForgetStartup();
         if (Directory.Exists(settingsFolder))
         {
             Directory.Delete(settingsFolder, recursive: true);
@@ -52,17 +53,38 @@ public static class WindowsPreferences
         }
     }
 
+    // Null when Windows does not know ShintView; false when the user turned it off in a list of startup programs.
+    public static bool? StartsWithWindows
+    {
+        get
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+            return key?.GetValue(RunName) is null ? null : StartupSwitch.IsOn(Registry.CurrentUser, StartupSwitch.Run, RunName);
+        }
+    }
+
     public static void StartWithWindows(bool isWanted)
     {
-        using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-        var command = $"\"{Environment.ProcessPath}\" {BackgroundArgument}";
         if (!isWanted)
         {
-            key.DeleteValue(RunName, throwOnMissingValue: false);
+            ForgetStartup();
+            return;
         }
-        else if (key.GetValue(RunName) as string != command)
+
+        using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+        var command = $"\"{Environment.ProcessPath}\" {BackgroundArgument}";
+        if (key.GetValue(RunName) as string != command)
         {
             key.SetValue(RunName, command);
         }
+
+        StartupSwitch.Forget(StartupSwitch.Run, RunName);
+    }
+
+    private static void ForgetStartup()
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+        key.DeleteValue(RunName, throwOnMissingValue: false);
+        StartupSwitch.Forget(StartupSwitch.Run, RunName);
     }
 }

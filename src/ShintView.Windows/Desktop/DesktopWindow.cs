@@ -30,9 +30,21 @@ public static class DesktopWindow
         }
     }
 
-    public static void PutAboveEverything(nint window) => PInvoke.SetWindowPos(
+    public static void PutAboveEverything(nint window) => Place(window, HWND.HWND_TOPMOST);
+
+    // Windows sometimes refuses to give the keyboard to a window, and then leaves it behind the others.
+    public static void ShowAboveOthers(nint window)
+    {
+        if (PInvoke.GetForegroundWindow() != new HWND(window))
+        {
+            Place(window, HWND.HWND_TOPMOST);
+            Place(window, HWND.HWND_NOTOPMOST);
+        }
+    }
+
+    private static void Place(nint window, HWND after) => PInvoke.SetWindowPos(
         new HWND(window),
-        HWND.HWND_TOPMOST,
+        after,
         0,
         0,
         0,

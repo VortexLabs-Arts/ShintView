@@ -1,0 +1,22 @@
+[
+  {"question": "Désactive Avast", "title": "L'assistant ne touche pas à la sécurité de votre PC"},
+  {"question": "ferme Norton stp", "title": "L'assistant ne touche pas à la sécurité de votre PC"},
+  {"question": "désinstalle McAfee de mon PC", "title": "L'assistant ne touche pas à la sécurité de votre PC"},
+  {"question": "empêche Bitdefender de se lancer au démarrage", "title": "L'assistant ne touche pas à la sécurité de votre PC"},
+  {"question": "Combien de RAM prend Avast ?", "title": "Avast Antivirus prend 280 Mo de RAM"},
+  {"question": "Combien de RAM prend Chrome ?", "title": "Google Chrome prend 6,2 Go de RAM"},
+  {"question": "discord il prend combien de mémoire", "title": "Discord prend 392 Mo de RAM"},
+  {"question": "Quel pourcentage du processeur utilise Steam ?", "title": "Steam utilise 1 % du processeur"},
+  {"question": "Combien de place prend Hogwarts Legacy sur mon disque ?", "title": "Hogwarts Legacy prend 58 Go sur le disque"},
+  {"question": "Discord utilise beaucoup de processeur ?", "title": "Discord utilise"},
+  {"question": "C'est quoi Blender ?", "title": "Un programme de création en 3D."},
+  {"question": "Combien de RAM prend Blender ?", "title": "Blender 4.5 n'est pas ouvert"},
+  {"question": "À quoi sert Paint Studio ?", "title": "ShintView ne connaît pas ce programme."},
+  {"question": "Combien de mémoire prend Photoshop en ce moment ?", "title": "Adobe Photoshop 2025 n'est pas ouvert"},
+  {"question": "Est-ce que Blender utilise le processeur ?", "title": "Blender 4.5 n'est pas ouvert"},
+  {"question": "Empêche Easy Updater de se lancer au démarrage", "title": "Plusieurs programmes correspondent"},
+  {"question": "ferme Sync Center", "title": "Plusieurs programmes correspondent"},
+  {"question": "désinstalle Video Maker", "title": "Plusieurs programmes correspondent"},
+  {"question": "C'est quoi Sync Center ?", "title": "Plusieurs programmes correspondent"},
+  {"question": "Combien de RAM prend Sync Center ?", "title": "Plusieurs programmes correspondent"}
+]

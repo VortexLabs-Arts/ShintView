@@ -3,13 +3,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Media;
-using Avalonia.Media.Imaging;
-using Avalonia.Platform;
-using Avalonia.Styling;
 using Avalonia.VisualTree;
-using ShintView.App.Theme;
 using ShintView.App.ViewModels;
+using DeskBackdrops = ShintView.App.Theme.Backdrops;
 using ShintView.Core.Widgets;
 
 namespace ShintView.App.Views;
@@ -35,7 +31,7 @@ public sealed partial class WidgetEditorView : UserControl
         base.OnAttachedToVisualTree(e);
         if (Backdrops.SelectedIndex < 0)
         {
-            ShowBackdrop(ActualThemeVariant == ThemeVariant.Light ? 0 : 1);
+            ShowBackdrop(DeskBackdrops.For(ActualThemeVariant));
         }
     }
 
@@ -56,15 +52,7 @@ public sealed partial class WidgetEditorView : UserControl
         }
     }
 
-    private void PaintDesk() => Desk.Background = Backdrops.SelectedIndex switch
-    {
-        0 => new SolidColorBrush(Color.Parse(WidgetColors.Named("Hover", ThemeVariant.Light))),
-        1 => new SolidColorBrush(Color.Parse(WidgetColors.Named("Ground", ThemeVariant.Dark))),
-        _ => new ImageBrush(new Bitmap(AssetLoader.Open(new Uri("avares://ShintView/Assets/Backdrop.jpg"))))
-        {
-            Stretch = Stretch.UniformToFill,
-        },
-    };
+    private void PaintDesk() => Desk.Background = DeskBackdrops.At(Backdrops.SelectedIndex);
 
     private void PlacePreview()
     {

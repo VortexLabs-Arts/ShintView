@@ -7,6 +7,7 @@ using ShintView.Core.Alerts;
 using ShintView.Core.Measures;
 using ShintView.Core.Settings;
 using ShintView.Core.Widgets;
+using static ShintView.Windows.Tests.WindowsDesk;
 
 namespace ShintView.Windows.Tests;
 
@@ -236,37 +237,6 @@ public sealed partial class WidgetTests(ITestOutputHelper output)
         return int.Parse(game.Process.MainWindowTitle["Clicks: ".Length..], null);
     }
 
-    private static nint WaitForWidget()
-    {
-        Assert.True(Until(() => FindWindow(null, "ShintView widget") is var found && found != 0 && IsWindowVisible(found)));
-        return FindWindow(null, "ShintView widget");
-    }
-
-    private static bool Until(Func<bool> condition, int seconds = 10)
-    {
-        var watch = Stopwatch.StartNew();
-        while (watch.Elapsed.TotalSeconds < seconds)
-        {
-            if (condition())
-            {
-                return true;
-            }
-
-            Thread.Sleep(100);
-        }
-
-        return false;
-    }
-
-    private static void AssertInCorner(nint widget) =>
-        Assert.True(Until(() => IsInCorner(widget)), $"{AreaOf(widget)} in {WorkingArea()}");
-
-    private static bool IsInCorner(nint widget)
-    {
-        var (area, screen) = (AreaOf(widget), WorkingArea());
-        return Math.Abs(screen.Right - area.Right - 16) <= 1 && Math.Abs(area.Top - screen.Top - 16) <= 1;
-    }
-
     private static bool IsAbove(nint first, nint second)
     {
         for (var window = GetTopWindow(0); window != 0; window = GetWindow(window, 2))
@@ -280,62 +250,11 @@ public sealed partial class WidgetTests(ITestOutputHelper output)
         return false;
     }
 
-    private static int ColorsIn(Rectangle area)
-    {
-        using var image = FlaUI.Core.Capturing.Capture.Rectangle(area);
-        var colors = new HashSet<int>();
-        for (var y = 0; y < image.Bitmap.Height; y++)
-        {
-            for (var x = 0; x < image.Bitmap.Width; x++)
-            {
-                colors.Add(image.Bitmap.GetPixel(x, y).ToArgb());
-            }
-        }
-
-        return colors.Count;
-    }
-
-    private static Rectangle AreaOf(nint window)
-    {
-        Assert.True(GetWindowRect(window, out var area));
-        return Rectangle.FromLTRB(area.Left, area.Top, area.Right, area.Bottom);
-    }
-
-    private static Point CenterOf(nint window)
-    {
-        var area = AreaOf(window);
-        return new Point(area.X + (area.Width / 2), area.Y + (area.Height / 2));
-    }
-
-    private static Rectangle WorkingArea()
-    {
-        Assert.True(SystemParametersInfo(0x30, 0, out var area, 0));
-        return Rectangle.FromLTRB(area.Left, area.Top, area.Right, area.Bottom);
-    }
-
-    private static Size ScreenSize() => new(GetSystemMetrics(0), GetSystemMetrics(1));
-
     private static bool HasTrayIcon()
     {
         var icon = new IconPlace { Size = Marshal.SizeOf<IconPlace>(), Window = RunningApp.TrayWindow, Id = 1 };
         return Shell_NotifyIconGetRect(in icon, out _) == 0;
     }
-
-    private static void ChangeScreen(int width, int height)
-    {
-        var start = new ProcessStartInfo("powershell", $"-NoProfile -Command Set-DisplayResolution -Width {width} -Height {height} -Force")
-        {
-            RedirectStandardOutput = true,
-        };
-        using var change = Process.Start(start)!;
-        // Written in the output of the tests, this text would hide the result of the test.
-        change.StandardOutput.ReadToEnd();
-        change.WaitForExit();
-        Assert.True(Until(() => ScreenSize() == new Size(width, height)), $"the screen stays at {ScreenSize()}");
-    }
-
-    [LibraryImport("user32.dll", EntryPoint = "FindWindowW", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial nint FindWindow(string? kind, string? title);
 
     [LibraryImport("user32.dll", EntryPoint = "GetWindowLongW")]
     private static partial int GetWindowLong(nint window, int index);
@@ -350,19 +269,8 @@ public sealed partial class WidgetTests(ITestOutputHelper output)
     private static partial nint GetWindow(nint window, uint relation);
 
     [LibraryImport("user32.dll")]
-    private static partial int GetSystemMetrics(int index);
-
-    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetForegroundWindow(nint window);
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool IsWindowVisible(nint window);
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetWindowRect(nint window, out Edges area);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -372,21 +280,8 @@ public sealed partial class WidgetTests(ITestOutputHelper output)
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool PostMessage(nint window, uint message, nint first, nint second);
 
-    [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool SystemParametersInfo(uint action, uint parameter, out Edges area, uint update);
-
     [LibraryImport("shell32.dll")]
     private static partial int Shell_NotifyIconGetRect(in IconPlace icon, out Edges area);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Edges
-    {
-        public int Left;
-        public int Top;
-        public int Right;
-        public int Bottom;
-    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct IconPlace

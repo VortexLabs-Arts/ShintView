@@ -1,5 +1,6 @@
 using Avalonia.Headless.XUnit;
 using ShintView.App.Desktop;
+using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.Core.Alerts;
 using ShintView.Core.Measures;
@@ -14,11 +15,12 @@ public sealed class WatcherTests : IDisposable
     private readonly SampleMeter _meter = new();
     private readonly ShellViewModel _shell = new(
         new Preferences(new AppSettings { HasFinishedWelcome = true }),
-        new AppServices(new SamplePrograms(), new SampleDiskActions(), new SampleSounds(), new SampleIcons(), new SampleUpdates()));
+        new AppServices(new SamplePrograms(), new SampleDiskActions(), new SampleSounds(), new SampleIcons(), new SampleUpdates(), new SampleHardware(), SampleAnalysis.Services()));
 
     [AvaloniaFact]
     public void TheHomePageFollowsTheMeasures()
     {
+        Texts.Current.Use("en");
         using var watcher = Watch();
         watcher.IsWindowOpen = true;
         Assert.Equal(PageState.Loading, _shell.Home.State);

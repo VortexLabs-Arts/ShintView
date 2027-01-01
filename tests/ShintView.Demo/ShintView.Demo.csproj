@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net10.0-browser</TargetFramework>
+    <RuntimeIdentifiers></RuntimeIdentifiers>
+    <AssemblyName>ShintView</AssemblyName>
+    <RootNamespace>ShintView.Demo</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <WasmIncludeFullIcuData>true</WasmIncludeFullIcuData>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <NoWarn>$(NoWarn);IL2026;IL2104</NoWarn>
+    <App>../../src/ShintView.App/</App>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Browser" VersionOverride="12.2.2" />
+    <PackageReference Include="Avalonia.BuildServices" ExcludeAssets="all" />
+    <PackageReference Include="Avalonia.Themes.Simple" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <ProjectReference Include="../../src/ShintView.Core/ShintView.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <TrimmerRootAssembly Include="ShintView" />
+    <TrimmerRootAssembly Include="ShintView.Core" />
+    <Compile Include="$(App)**/*.cs" Exclude="$(App)bin/**;$(App)obj/**;$(App)Desktop/**;$(App)Program.cs" LinkBase="App" />
+    <Compile Include="../ShintView.Tests/Samples/Sample*.cs" Exclude="../ShintView.Tests/Samples/SampleClock.cs" LinkBase="Samples" />
+    <AvaloniaXaml Include="$(App)**/*.axaml" Exclude="$(App)bin/**;$(App)obj/**" Link="%(RecursiveDir)%(Filename)%(Extension)" />
+    <AvaloniaResource Include="$(App)Assets/**" Exclude="$(App)Assets/Sounds/**" Link="Assets/%(RecursiveDir)%(Filename)%(Extension)" />
+    <StaticWebAssetFingerprintPattern Include="JS" Pattern="*.js" Expression="#[.{fingerprint}]!" />
+  </ItemGroup>
+</Project>

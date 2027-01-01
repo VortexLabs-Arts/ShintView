@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using ShintView.App.Controls;
 using ShintView.App.ViewModels;
 
 namespace ShintView.App.Views;
@@ -15,6 +16,13 @@ public sealed partial class ProgramsView : UserControl
                 KeepRowsInPlace();
             }
         };
+        List.WhenRowPressed(row =>
+        {
+            if (row is ProgramSlot { Content.IsGroup: true } slot)
+            {
+                _ = (DataContext as ProgramsViewModel)?.OpenSheetAsync(slot.Content.Id);
+            }
+        });
         DetachedFromVisualTree += (_, _) => KeepRowsInPlace(false);
     }
 

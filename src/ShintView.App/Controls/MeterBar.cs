@@ -19,7 +19,7 @@ public class MeterBar : Control
     public static readonly StyledProperty<IBrush?> FillProperty =
         AvaloniaProperty.Register<MeterBar, IBrush?>(nameof(Fill));
 
-    static MeterBar() => AffectsRender<MeterBar>(PercentProperty, TrackProperty, FillProperty);
+    static MeterBar() => AffectsRender<MeterBar>(PercentProperty, TrackProperty, FillProperty, Halo.IsShownProperty);
 
     public double Percent
     {
@@ -49,6 +49,11 @@ public class MeterBar : Control
     {
         var radius = Bounds.Height / 2;
         var area = new Rect(Bounds.Size);
+        if (Halo.Around(this, Fill) is { } around)
+        {
+            context.DrawRectangle(around, null, area.Inflate(Halo.Width), radius + Halo.Width, radius + Halo.Width);
+        }
+
         context.DrawRectangle(Track, null, area, radius, radius);
 
         var share = Math.Clamp(Percent, 0, 100) / 100;

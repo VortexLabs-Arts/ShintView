@@ -23,6 +23,7 @@ public sealed class NotificationIcon : IDisposable
     private readonly HICON _icon;
     private HWND _window;
     private string _tooltip = "ShintView";
+    private Action? _whenPressed;
 
     public unsafe NotificationIcon(Func<IReadOnlyList<TrayItem>> menu)
     {
@@ -75,12 +76,13 @@ public sealed class NotificationIcon : IDisposable
         PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY, data);
     }
 
-    public void Notify(string title, string text)
+    public void Notify(string title, string text, bool isWarning, Action whenPressed)
     {
+        _whenPressed = whenPressed;
         var data = Data(NOTIFY_ICON_DATA_FLAGS.NIF_INFO);
         data.szInfoTitle = Shorten(title, 63);
         data.szInfo = Shorten(text, 255);
-        data.dwInfoFlags = NOTIFY_ICON_INFOTIP_FLAGS.NIIF_WARNING
+        data.dwInfoFlags = (isWarning ? NOTIFY_ICON_INFOTIP_FLAGS.NIIF_WARNING : NOTIFY_ICON_INFOTIP_FLAGS.NIIF_INFO)
             | NOTIFY_ICON_INFOTIP_FLAGS.NIIF_NOSOUND
             | NOTIFY_ICON_INFOTIP_FLAGS.NIIF_RESPECT_QUIET_TIME;
         PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY, data);
@@ -127,8 +129,10 @@ public sealed class NotificationIcon : IDisposable
         {
             switch ((uint)(second.Value & 0xFFFF))
             {
-                case PInvoke.NIN_SELECT:
                 case PInvoke.NIN_BALLOONUSERCLICK:
+                    _whenPressed?.Invoke();
+                    break;
+                case PInvoke.NIN_SELECT:
                 case PInvoke.NIN_SELECT | 1:
                     Opened?.Invoke();
                     break;

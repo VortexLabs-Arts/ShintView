@@ -44,7 +44,7 @@ public sealed partial class WidgetViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(
-        nameof(IsMini), nameof(IsNormal), nameof(IsNormalWithRings), nameof(IsComplete), nameof(IsNumbers), nameof(Direction))]
+        nameof(IsMini), nameof(IsNormal), nameof(IsNormalWithRings), nameof(IsComplete), nameof(IsNumbers), nameof(IsCreated), nameof(Direction))]
     public partial WidgetStyle Style { get; set; }
 
     [ObservableProperty]
@@ -64,6 +64,9 @@ public sealed partial class WidgetViewModel : ObservableObject
     public partial string GreediestText { get; private set; } = "";
 
     [ObservableProperty]
+    public partial PieceReading? Reading { get; private set; }
+
+    [ObservableProperty]
     public partial bool HasLines { get; private set; }
 
     public bool IsMini => Style.Model == WidgetModel.Mini;
@@ -75,6 +78,8 @@ public sealed partial class WidgetViewModel : ObservableObject
     public bool IsComplete => Style.Model == WidgetModel.Complete;
 
     public bool IsNumbers => Style.Model == WidgetModel.Numbers;
+
+    public bool IsCreated => Style.Model == WidgetModel.Created;
 
     public Orientation Direction => Style.IsColumn ? Orientation.Vertical : Orientation.Horizontal;
 
@@ -99,15 +104,23 @@ public sealed partial class WidgetViewModel : ObservableObject
             return;
         }
 
+        GreediestText = _greediest is { } program
+            ? Texts.Current.Format("widget.greediest", ("program", program.Name))
+            : "";
+        if (IsCreated)
+        {
+            Reading = Read(snapshot);
+            Slots.Clear();
+            HasLines = true;
+            return;
+        }
+
         Slots.Update(
             [.. Style.Values.Where(value => value.IsShown).Select(value => ($"{value.Measure}", Describe(value.Measure, snapshot)))],
             (key, line) => new WidgetLineSlot(key, line));
         HasLines = Slots.Count > 0;
         Level = _verdict.Main.Level == AlertLevel.Watch ? AlertLevel.Calm : _verdict.Main.Level;
         Title = Texts.Current[Level == AlertLevel.Calm ? "widget.calm" : $"diagnosis.{_verdict.Main.Message}.short"];
-        GreediestText = _greediest is { } program
-            ? Texts.Current.Format("widget.greediest", ("program", program.Name))
-            : "";
     }
 
     private WidgetLine Describe(Measure measure, SystemSnapshot snapshot)
@@ -118,7 +131,7 @@ public sealed partial class WidgetViewModel : ObservableObject
             value = value with { Level = AlertLevel.Calm };
         }
 
-        var hasCurve = IsComplete && Style.Display == WidgetDisplay.Bar && value.IsAvailable && measure != Measure.Disk;
+        var hasCurve = value.IsAvailable && IsComplete && Style.Display == WidgetDisplay.Bar && measure != Measure.Disk;
         return new WidgetLine(
             value,
             value.IsAvailable ? value.Value : NoValue,
@@ -128,12 +141,42 @@ public sealed partial class WidgetViewModel : ObservableObject
             Style.Display);
     }
 
-    private double[] CurveOf(Measure measure)
+    private PieceReading Read(SystemSnapshot snapshot)
+    {
+        var limits = Style.Design!.States.Limits;
+        return new PieceReading(
+            [.. Enum.GetValues<Measure>().Select(Percent)],
+            new SpeedReading(
+                snapshot.ReceivedPerSecond,
+                snapshot.SentPerSecond,
+                LastMinuteOf(point => point.ReceivedPerSecond),
+                LastMinuteOf(point => point.SentPerSecond)),
+            snapshot.Time,
+            _greediest);
+
+        PercentReading Percent(Measure measure)
+        {
+            var key = MeasureViewModel.NameKey(measure);
+            var percent = snapshot.PercentOf(measure);
+            var usual = Thresholds.FirstOrDefault(threshold => threshold.Measure == measure);
+            return new PercentReading(
+                Texts.Current.Format(key, ("disk", snapshot.DiskName)),
+                Texts.Current.Format($"{key}.short", ("disk", snapshot.DiskName)),
+                percent,
+                percent is not { } value ? AlertLevel.Calm : limits?.LevelOf(value) ?? _verdict.LevelOf(measure),
+                percent is null ? [] : CurveOf(measure),
+                point => limits?.LevelOf(point) ?? usual?.LevelOf(point) ?? AlertLevel.Calm);
+        }
+    }
+
+    private double[] CurveOf(Measure measure) => LastMinuteOf(snapshot => snapshot.PercentOf(measure));
+
+    private double[] LastMinuteOf(Func<SystemSnapshot, double?> value)
     {
         var points = new double[Math.Min(LastMinute, _history.Count)];
         for (var index = 0; index < points.Length; index++)
         {
-            points[index] = _history[_history.Count - points.Length + index].PercentOf(measure) ?? 0;
+            points[index] = value(_history[_history.Count - points.Length + index]) ?? 0;
         }
 
         return points;

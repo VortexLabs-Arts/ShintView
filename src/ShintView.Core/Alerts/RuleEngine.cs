@@ -22,8 +22,8 @@ public sealed class RuleEngine
     [
         "fine",
         "fine.busy",
-        .. Combine("memory", ["watch", "high", "critical"], ["program", "browser", "many"]),
-        .. Combine("processor", ["high", "critical"], ["program", "windows", "many"]),
+        .. Combine("memory", ["watch", "high", "critical"], ["program", "browser", "many", "unknown"]),
+        .. Combine("processor", ["high", "critical"], ["program", "windows", "many", "unknown"]),
         "disk.watch",
         "disk.high",
         "disk.critical",
@@ -114,7 +114,7 @@ public sealed class RuleEngine
             : ProcessorCulprit(snapshot, programs);
         var name = measure == Measure.Memory ? "memory" : "processor";
         return program is null
-            ? new Diagnosis(tracker.Level, measure, $"{name}.{level}.many", null, duration)
+            ? new Diagnosis(tracker.Level, measure, $"{name}.{level}.unknown", null, duration)
             : new Diagnosis(tracker.Level, measure, $"{name}.{level}.{cause}", program, duration);
     }
 }

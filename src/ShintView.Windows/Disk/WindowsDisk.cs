@@ -10,6 +10,7 @@ namespace ShintView.Windows.Disk;
 [SupportedOSPlatform("windows10.0.17763")]
 public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan, TimeProvider? clock = null) : IDiskActions
 {
+    private static readonly TimeSpan DatePrecision = TimeSpan.FromSeconds(2);
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly ConcurrentDictionary<string, PastScan?> _past = new();
 
@@ -38,7 +39,7 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
         () =>
         {
             var tree = readsProtected ? protectedScan.Run(drive, progress, cancellation) : FolderScan.Run(drive, progress, cancellation);
-            Remember(tree, $"{drive.Root[0]}-{SerialOf(drive.Root):X8}-{(readsProtected ? "all" : "normal")}.scan");
+            Remember(tree, $"{drive.Root[0]}-{SerialOf(drive.Root):X8}-{(readsProtected ? "all" : "normal")}.scan", cancellation);
             return tree;
         },
         cancellation);
@@ -47,17 +48,22 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
         DiskTree tree, DiskFilter filter, IProgress<double> progress, CancellationToken cancellation) =>
         Task.Run(() => Find(tree, filter, progress, cancellation), cancellation);
 
-    public Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies) => Task.Run(async () =>
+    public Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies, FoundItem? expected = null) => Task.Run(async () =>
     {
-        var answer = RecycleGuard.Check(path, out var realPath);
+        var answer = RecycleGuard.Check(path, out var item);
         if (answer != RecycleResult.Done)
         {
             return answer;
         }
 
-        return otherCopies.Count > 0 && !otherCopies.Any(copy => RecycleGuard.RealPath(copy) != realPath && DuplicateFinder.AreSame(copy, realPath))
+        if (expected is not null && !IsUnchanged(item.Path, expected))
+        {
+            return RecycleResult.Changed;
+        }
+
+        return otherCopies.Count > 0 && !otherCopies.Any(copy => RecycleGuard.RealPath(copy) != item.Path && DuplicateFinder.AreSame(copy, item.Path))
             ? RecycleResult.LastCopy
-            : await RecycleBin.MoveAsync(realPath);
+            : await RecycleBin.MoveAsync(item);
     });
 
     public unsafe void ShowInFolder(string path)
@@ -69,7 +75,13 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
         }
     }
 
-    public bool Uninstall(string applicationId) => InstalledPrograms.Uninstall(applicationId);
+    public Task<UninstallResult> UninstallAsync(string applicationId) => Task.Run(() => InstalledPrograms.Uninstall(applicationId));
+
+    public Task<IReadOnlyList<FoundItem>> FindApplicationsAsync() => Task.Run(InstalledPrograms.All);
+
+    public Task<IReadOnlySet<string>> FindInstalledAsync() => Task.Run(() => InstalledPrograms.Ids);
+
+    public Task<ProtectedPlaces> FindProtectedAsync() => Task.Run(RecycleGuard.Places);
 
     private static DiskDrive? Describe(DriveInfo drive)
     {
@@ -79,6 +91,7 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
                 ? new DiskDrive(drive.Name, drive.VolumeLabel, drive.TotalSize - drive.TotalFreeSpace, drive.TotalSize)
                 {
                     IsNtfs = drive.DriveFormat == "NTFS",
+                    Serial = SerialOf(drive.Name),
                 }
                 : null;
         }
@@ -86,6 +99,12 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
         {
             return null;
         }
+    }
+
+    private static bool IsUnchanged(string path, FoundItem expected)
+    {
+        var file = new FileInfo(path);
+        return file.Exists && expected.Modified is { } date && (file.LastWriteTimeUtc - date).Duration() <= DatePrecision;
     }
 
     private static uint SerialOf(string root) =>
@@ -96,7 +115,7 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
         DiskFilter.Largest => new(DiskFinder.Largest(tree)),
         DiskFilter.LargeAndOld => new(DiskFinder.LargeAndOld(tree, Now)),
         DiskFilter.Downloads => new(DiskFinder.Inside(tree, DownloadsFolder)),
-        DiskFilter.Duplicates => new(DuplicateFinder.Find(tree, progress, cancellation)),
+        DiskFilter.Duplicates => new(DuplicateFinder.Find(tree, RecycleGuard.Places(), progress, cancellation)),
         DiskFilter.Applications => new(InstalledPrograms.On(tree)),
         DiskFilter.Grown => FindGrown(tree),
         _ => new([]),
@@ -108,16 +127,17 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
             past.Time)
         : new([]);
 
-    private void Remember(DiskTree tree, string name)
+    private void Remember(DiskTree tree, string name, CancellationToken cancellation)
     {
         var path = Path.Combine(memoryFolder, name);
         var past = ScanMemory.Load(path);
+        cancellation.ThrowIfCancellationRequested();
         _past[tree.Name(DiskTree.Root)] = past;
         if (ScanMemory.IsWorthReplacing(past, Now))
         {
             try
             {
-                ScanMemory.Save(path, tree, Now);
+                ScanMemory.Save(path, tree, Now, cancellation);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {

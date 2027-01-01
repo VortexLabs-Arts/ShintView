@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <EmbeddedResource Include="Languages/*.json" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Languages/*.json;Programs/*.json" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

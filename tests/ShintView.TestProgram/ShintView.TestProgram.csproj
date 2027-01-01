@@ -8,6 +8,10 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Avalonia.BuildServices" ExcludeAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/ShintView.App/ShintView.App.csproj" />
     <ProjectReference Include="../../src/ShintView.Windows/ShintView.Windows.csproj" />
   </ItemGroup>
 </Project>

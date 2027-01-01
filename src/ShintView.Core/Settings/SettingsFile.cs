@@ -44,7 +44,12 @@ public sealed class SettingsFile(string path)
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(temporary, JsonSerializer.Serialize(settings, Options));
+            using (var file = File.Create(temporary))
+            {
+                JsonSerializer.Serialize(file, settings, Options);
+                file.Flush(flushToDisk: true);
+            }
+
             File.Move(temporary, path, overwrite: true);
             return true;
         }
@@ -82,6 +87,7 @@ public sealed class SettingsFile(string path)
             ShowsWidget = reader.Get("showsWidget", normal.ShowsWidget),
             LooksForUpdates = reader.Get("looksForUpdates", normal.LooksForUpdates),
             Widget = reader.Get("widget", normal.Widget, style => style.IsValid),
+            WorkInProgress = reader.Get("workInProgress", normal.WorkInProgress, style => style is { IsValid: true, Design: not null }),
             WidgetPlace = reader.Get("widgetPlace", normal.WidgetPlace, place => place.IsValid),
             SavedStyles = reader.Get(
                 "savedStyles", normal.SavedStyles, styles => styles.All(style => style is { IsValid: true })),
@@ -92,6 +98,7 @@ public sealed class SettingsFile(string path)
             Volume = reader.Get("volume", normal.Volume, value => value is >= 0 and <= 100),
             Quiet = reader.Get("quiet", normal.Quiet, Enum.IsDefined),
             QuietUntil = reader.Get("quietUntil", normal.QuietUntil),
+            ChosenAi = reader.Get("chosenAi", normal.ChosenAi, ai => ai is { IsValid: true }),
         };
         return new LoadedSettings(settings, reader.WasRepaired);
     }

@@ -28,7 +28,7 @@ public sealed class Updates(UpdateManager manager, Action quit) : IUpdates
         return _found?.TargetFullRelease.Version.ToString();
     }
 
-    public async Task<bool> InstallAsync(IProgress<double> progress)
+    public async Task<bool> InstallAsync(IProgress<double> progress, CancellationToken refusal)
     {
         if (_found is null)
         {
@@ -37,7 +37,8 @@ public sealed class Updates(UpdateManager manager, Action quit) : IUpdates
 
         try
         {
-            await manager.DownloadUpdatesAsync(_found, percent => progress.Report(percent));
+            await manager.DownloadUpdatesAsync(_found, percent => progress.Report(percent), refusal);
+            refusal.ThrowIfCancellationRequested();
             manager.WaitExitThenApplyUpdates(_found);
         }
         catch (Exception)

@@ -15,7 +15,7 @@ public static class ScanMemory
     private static readonly TimeSpan KeptAtLeast = TimeSpan.FromHours(1);
 
     // Only fingerprints of the paths are kept: this file reveals no name.
-    public static void Save(string path, DiskTree tree, DateTime now)
+    public static void Save(string path, DiskTree tree, DateTime now, CancellationToken cancellation)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temporary = path + ".new";
@@ -24,9 +24,15 @@ public static class ScanMemory
             var entries = new List<Entry>();
             Visit(tree, DiskTree.Root, 0, (_, key, size) => entries.Add(new Entry(key, size)));
             file.Write(Format);
-            file.Write(now.Ticks);
+            file.Write(now.ToUniversalTime().Ticks);
             file.Write(entries.Count);
             file.Write(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(entries)));
+        }
+
+        if (cancellation.IsCancellationRequested)
+        {
+            File.Delete(temporary);
+            throw new OperationCanceledException(cancellation);
         }
 
         File.Move(temporary, path, overwrite: true);

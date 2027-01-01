@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using ShintView.App.Theme;
 using ShintView.Core.Alerts;
+using ShintView.Core.Assistant;
 using ShintView.Core.Settings;
 using ShintView.Core.Widgets;
 
@@ -21,6 +22,7 @@ public sealed partial class Preferences : ObservableObject
         ShowsWidget = settings.ShowsWidget;
         LooksForUpdates = settings.LooksForUpdates;
         Widget = settings.Widget;
+        WorkInProgress = settings.WorkInProgress;
         WidgetPlace = settings.WidgetPlace;
         SavedStyles = settings.SavedStyles;
         Thresholds = settings.Thresholds;
@@ -30,6 +32,7 @@ public sealed partial class Preferences : ObservableObject
         Volume = settings.Volume;
         Quiet = settings.Quiet;
         _quietUntil = settings.QuietUntil;
+        ChosenAi = settings.ChosenAi;
     }
 
     [ObservableProperty]
@@ -49,6 +52,9 @@ public sealed partial class Preferences : ObservableObject
 
     [ObservableProperty]
     public partial WidgetStyle Widget { get; set; }
+
+    [ObservableProperty]
+    public partial WidgetStyle? WorkInProgress { get; set; }
 
     [ObservableProperty]
     public partial WidgetPlace WidgetPlace { get; set; }
@@ -73,6 +79,9 @@ public sealed partial class Preferences : ObservableObject
 
     [ObservableProperty]
     public partial Quiet Quiet { get; set; }
+
+    [ObservableProperty]
+    public partial ChosenAi? ChosenAi { get; set; }
 
     public bool IsQuietNow()
     {
@@ -101,6 +110,7 @@ public sealed partial class Preferences : ObservableObject
         ShowsWidget = ShowsWidget,
         LooksForUpdates = LooksForUpdates,
         Widget = Widget,
+        WorkInProgress = WorkInProgress,
         WidgetPlace = WidgetPlace,
         SavedStyles = SavedStyles,
         Thresholds = Thresholds,
@@ -110,6 +120,7 @@ public sealed partial class Preferences : ObservableObject
         Volume = Volume,
         Quiet = Quiet,
         QuietUntil = _quietUntil,
+        ChosenAi = ChosenAi,
     };
 
     partial void OnQuietChanged(Quiet value) => _quietUntil = QuietTime.EndOf(value, _clock.GetLocalNow());

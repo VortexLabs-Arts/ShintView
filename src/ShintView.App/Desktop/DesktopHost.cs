@@ -10,11 +10,15 @@ using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.App.Views;
 using ShintView.Core.Alerts;
+using ShintView.Core.Assistant;
+using ShintView.Core.Hardware;
 using ShintView.Core.Measures;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
+using ShintView.Windows.Assistant;
 using ShintView.Windows.Desktop;
 using ShintView.Windows.Disk;
+using ShintView.Windows.Hardware;
 using ShintView.Windows.Measures;
 using ShintView.Windows.Programs;
 
@@ -34,16 +38,17 @@ public sealed class DesktopHost : IDisposable
     private static readonly string? ScannerFingerprint = typeof(DesktopHost).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>().SingleOrDefault(data => data.Key == nameof(ScannerFingerprint))?.Value;
 
+    public static readonly SettingsFile File = new(Path.Combine(Folder, "settings.json"));
+
     private readonly IClassicDesktopStyleApplicationLifetime _lifetime;
-    private readonly SettingsFile _file = new(Path.Combine(Folder, "settings.json"));
+    private StartingWindow? _starting;
+    private readonly JournalFile _journal = new(Path.Combine(Folder, "accepted-actions.json"));
+    private readonly LocalAi _ai;
 
     private readonly DispatcherTimer _saving;
+    private Task _lastSave = Task.CompletedTask;
     private readonly DispatcherTimer _looking;
     private readonly SystemMeter _meter = new();
-    private readonly WindowsDisk _disk = new(
-        Path.Combine(Folder, "scans"),
-        new ProtectedScan(Path.Combine(AppContext.BaseDirectory, "ShintView.Scanner.exe"), ScannerFingerprint));
-
     private readonly SoundPlayer _sounds = new(LoadSound);
     private readonly Preferences _preferences;
     private readonly ShellViewModel _shell;
@@ -52,28 +57,53 @@ public sealed class DesktopHost : IDisposable
     private readonly WidgetHost _widget;
     private MainWindow? _window;
     private bool _isExplainingAnError;
+    private bool _isFollowingStartup;
 
-    public DesktopHost(IClassicDesktopStyleApplicationLifetime lifetime, SingleInstance instance)
+    public DesktopHost(
+        IClassicDesktopStyleApplicationLifetime lifetime, SingleInstance instance, LoadedSettings loaded, StartingWindow? starting)
     {
         _lifetime = lifetime;
+        _starting = starting;
         Dispatcher.UIThread.UnhandledException += OnUnexpectedError;
-        var loaded = _file.Load();
-        Texts.Current.Use(loaded.Settings.Language);
         _preferences = new Preferences(loaded.Settings);
+        _ai = new LocalAi(new AiPlaces(() => _shell?.Disk.Tree), SuggestedAi.Tested);
+        var protectedScan = new ProtectedScan(Path.Combine(AppContext.BaseDirectory, "ShintView.Scanner.exe"), ScannerFingerprint);
+        protectedScan.Answered += () => Dispatcher.UIThread.Post(ComeBack);
         _shell = new ShellViewModel(_preferences, new AppServices(
-            new ProgramCloser(_meter.Programs), _disk, _sounds, new ProgramIcons(),
-            Updates.FromGitHub(() => _lifetime.Shutdown())));
+            new ProgramCloser(_meter.Programs), new WindowsDisk(Path.Combine(Folder, "scans"), protectedScan), _sounds, new ProgramIcons(),
+            Updates.FromGitHub(() => _lifetime.Shutdown()), new WindowsHardware(),
+            new AnalysisServices(new AnalysisFile(Path.Combine(Folder, "components.json")), new WindowsPages()))
+        {
+            Assistant = new AssistantServices(_ai, new WindowsStartup(Path.Combine(Folder, "added-to-startup.json")), new ProgramCards(), new WindowsBin(), new Browser()),
+        });
         _shell.Settings.WasRepaired = loaded.WasRepaired;
+        foreach (var action in _journal.Load())
+        {
+            _shell.Journal.Add(action);
+        }
 
-        _saving = new DispatcherTimer(SaveDelay, DispatcherPriority.Background, (_, _) => Save()) { IsEnabled = false };
+        _shell.Journal.CollectionChanged += (_, _) => _journal.Save(_shell.Journal);
+
+        _saving = new DispatcherTimer(SaveDelay, DispatcherPriority.Background, (_, _) => SaveInBackground()) { IsEnabled = false };
         _preferences.PropertyChanged += (_, change) => OnPreferenceChanged(change.PropertyName);
         Texts.Current.PropertyChanged += (_, _) => _saving.Start();
         ApplyAppearance();
-        WindowsPreferences.StartWithWindows(_preferences.StartsWithWindows);
+        if (WindowsPreferences.StartsWithWindows != false)
+        {
+            WindowsPreferences.StartWithWindows(_preferences.StartsWithWindows);
+        }
+
+        FollowStartup();
+        _shell.Programs.Startup!.PropertyChanged += (_, _) => FollowStartup();
 
         var widget = new WidgetViewModel(_preferences.Widget, _preferences.Thresholds);
         _tray = new NotificationIcon(BuildMenu);
         _tray.Opened += OpenWindow;
+        _shell.Components.Told += new AnalysisNotice(
+            _shell.Components,
+            _preferences,
+            () => _window is { IsActive: true, WindowState: not WindowState.Minimized },
+            (title, text) => _tray.Notify(title, text, isWarning: false, OpenComponents)).Tell;
         _widget = new WidgetHost(_preferences, widget);
         _widget.Clicked += OpenWindow;
         _tray.DesktopChanged += () => Dispatcher.UIThread.Post(_widget.Refresh);
@@ -98,10 +128,13 @@ public sealed class DesktopHost : IDisposable
         Dispatcher.UIThread.UnhandledException -= OnUnexpectedError;
         _looking.Stop();
         _watcher.Dispose();
+        _ai.Dispose();
         _widget.Close();
         _tray.Dispose();
         _meter.Dispose();
-        Save();
+        _saving.Stop();
+        _lastSave.Wait();
+        File.Save(_preferences.ToSettings());
     }
 
     private static byte[] LoadSound(AlertSound sound)
@@ -118,7 +151,7 @@ public sealed class DesktopHost : IDisposable
         if (diagnosis.Level == AlertLevel.Critical)
         {
             var text = DiagnosisText.From(diagnosis, snapshot);
-            _tray.Notify(text.Title, $"{text.Cause}\n{text.Advice}");
+            _tray.Notify(text.Title, $"{text.Cause}\n{text.Advice}", isWarning: true, OpenWindow);
         }
     }
 
@@ -130,10 +163,17 @@ public sealed class DesktopHost : IDisposable
             case nameof(Preferences.Appearance):
                 ApplyAppearance();
                 break;
-            case nameof(Preferences.StartsWithWindows):
+            case nameof(Preferences.StartsWithWindows) when !_isFollowingStartup:
                 WindowsPreferences.StartWithWindows(_preferences.StartsWithWindows);
                 break;
         }
+    }
+
+    private void FollowStartup()
+    {
+        _isFollowingStartup = true;
+        _preferences.StartsWithWindows = WindowsPreferences.StartsWithWindows == true;
+        _isFollowingStartup = false;
     }
 
     private async void OnUnexpectedError(object sender, DispatcherUnhandledExceptionEventArgs e)
@@ -157,10 +197,16 @@ public sealed class DesktopHost : IDisposable
         await _shell.Update.LookAsync();
     }
 
-    private void Save()
+    private void SaveInBackground()
     {
+        if (!_lastSave.IsCompleted)
+        {
+            return;
+        }
+
         _saving.Stop();
-        _file.Save(_preferences.ToSettings());
+        var settings = _preferences.ToSettings();
+        _lastSave = Task.Run(() => File.Save(settings));
     }
 
     private void ApplyAppearance() => Application.Current!.RequestedThemeVariant = _preferences.Appearance switch
@@ -184,10 +230,16 @@ public sealed class DesktopHost : IDisposable
             _window.Closed += (_, _) =>
             {
                 _window = null;
+                _shell.Disk.Release();
                 _watcher.IsWindowOpen = false;
             };
             _watcher.IsWindowOpen = true;
             _window.Show();
+            if (_starting is { } starting)
+            {
+                _starting = null;
+                Dispatcher.UIThread.Post(starting.Dispose, DispatcherPriority.Background);
+            }
         }
 
         if (_window.WindowState == WindowState.Minimized)
@@ -196,6 +248,22 @@ public sealed class DesktopHost : IDisposable
         }
 
         _window.Activate();
+    }
+
+    // The question of Windows takes the front, and nothing gives it back to the window that asked.
+    private void ComeBack()
+    {
+        if (_window?.TryGetPlatformHandle()?.Handle is { } handle)
+        {
+            OpenWindow();
+            DesktopWindow.ShowAboveOthers(handle);
+        }
+    }
+
+    private void OpenComponents()
+    {
+        _shell.OpenComponents();
+        OpenWindow();
     }
 
     private void StayOnTopOrNot()

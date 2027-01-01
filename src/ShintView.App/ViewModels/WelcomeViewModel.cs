@@ -35,7 +35,8 @@ public sealed partial class WelcomeViewModel : PageViewModel
             Choice(WidgetModel.Complete, "widget.model.complete"),
             Choice(WidgetModel.Numbers, "widget.model.numbers"),
         ];
-        SelectedModel = Models[1];
+        SelectedModel = Models.FirstOrDefault(choice => choice.Model == preferences.Widget.Model) ?? Models[1];
+        StartsWithWindows = preferences.StartsWithWindows;
     }
 
     [ObservableProperty]
@@ -103,37 +104,19 @@ public sealed partial class WelcomeViewModel : PageViewModel
     [RelayCommand]
     private void Next()
     {
+        KeepStep();
         if (Step < LastStep)
         {
-            KeepStep();
             Step++;
             return;
         }
 
-        KeepStep();
-        Finish();
+        _preferences.HasFinishedWelcome = true;
+        _finished();
     }
 
     [RelayCommand]
     private void Back() => Step--;
-
-    [RelayCommand]
-    private void Skip()
-    {
-        if (Step < LastStep)
-        {
-            Step++;
-            return;
-        }
-
-        Finish();
-    }
-
-    private void Finish()
-    {
-        _preferences.HasFinishedWelcome = true;
-        _finished();
-    }
 
     private void KeepStep()
     {

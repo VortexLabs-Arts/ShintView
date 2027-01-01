@@ -8,8 +8,6 @@ namespace ShintView.App.Controls;
 
 public sealed class OutlinedText : Control
 {
-    private const double OutlineWidth = 1.5;
-
     public static readonly StyledProperty<string?> TextProperty =
         AvaloniaProperty.Register<OutlinedText, string?>(nameof(Text));
 
@@ -59,24 +57,32 @@ public sealed class OutlinedText : Control
     {
         if (_letters is not null)
         {
-            context.DrawGeometry(null, new Pen(Outline, 2 * OutlineWidth, lineJoin: PenLineJoin.Round), _letters);
+            Halo.DrawLetters(context, _letters, Outline);
             context.DrawGeometry(Foreground, null, _letters);
         }
     }
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        var text = Format(Text ?? "");
+        var height = Math.Ceiling(text.Height);
+        var digit = Format("0").BuildGeometry(default)?.Bounds.Center.Y ?? height / 2;
+        _letters = text.BuildGeometry(new Point(Halo.Width, Halo.Width + (height / 2) - digit));
+        return new Size(Math.Ceiling(text.WidthIncludingTrailingWhitespace), height).Inflate(new Thickness(Halo.Width));
+    }
+
+    private FormattedText Format(string content)
+    {
         var typeface = new Typeface(
             GetValue(TextElement.FontFamilyProperty), weight: GetValue(TextElement.FontWeightProperty));
         var text = new FormattedText(
-            Text ?? "",
+            content,
             System.Globalization.CultureInfo.InvariantCulture,
             FlowDirection.LeftToRight,
             typeface,
             GetValue(TextElement.FontSizeProperty),
             Foreground);
         text.SetFontFeatures([FontFeature.Parse("tnum")]);
-        _letters = text.BuildGeometry(new Point(OutlineWidth, OutlineWidth));
-        return new Size(Math.Ceiling(text.WidthIncludingTrailingWhitespace), Math.Ceiling(text.Height)).Inflate(new Thickness(OutlineWidth));
+        return text;
     }
 }

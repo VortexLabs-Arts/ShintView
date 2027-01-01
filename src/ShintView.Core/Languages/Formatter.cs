@@ -34,6 +34,10 @@ public sealed class Formatter(Localizer localizer)
 
     public string Date(DateTime date) => date.ToString("d MMM yyyy", localizer.Culture);
 
+    public string Moment(DateTime time) => time.ToString("d MMM, HH:mm", localizer.Culture);
+
+    public string Hour(DateTime time) => time.ToString("t", localizer.Culture);
+
     public string Minutes(int minutes) =>
         localizer.Format(minutes == 1 ? "duration.minute" : "duration.minutes", ("count", minutes.ToString(localizer.Culture)));
 

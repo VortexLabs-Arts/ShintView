@@ -1,3 +1,5 @@
+using ShintView.Core.Programs;
+
 namespace ShintView.Core.Measures;
 
 public enum Measure
@@ -16,7 +18,9 @@ public sealed record SystemSnapshot(
     double? GraphicsPercent,
     string DiskName,
     long DiskUsed,
-    long DiskTotal)
+    long DiskTotal,
+    double? ReceivedPerSecond = null,
+    double? SentPerSecond = null)
 {
     public double MemoryPercent => 100.0 * MemoryUsed / MemoryTotal;
 
@@ -43,6 +47,10 @@ public sealed record ProcessUsage(string Name, double ProcessorPercent, long Mem
 
 public sealed record ProgramUsage(string Id, string Name, ProgramLock Lock, IReadOnlyList<ProcessUsage> Processes)
 {
+    public string Name { get; init; } = PlainName.Of(Name);
+
+    public bool IsNamedAfterItsFile { get; init; }
+
     public double ProcessorPercent => Processes.Sum(process => process.ProcessorPercent);
 
     public long MemoryBytes => Processes.Sum(process => process.MemoryBytes);

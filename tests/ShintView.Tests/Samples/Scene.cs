@@ -6,6 +6,8 @@ using Avalonia.Threading;
 using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.App.Views;
+using ShintView.Core.Assistant;
+using ShintView.Core.Hardware;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
 
@@ -21,15 +23,23 @@ public sealed class Scene : IDisposable
         SampleState? state = null,
         bool isFirstLaunch = false,
         bool isMeasured = true,
-        SampleDiskActions? disk = null)
+        SampleDiskActions? disk = null,
+        TimeProvider? clock = null,
+        bool suggestsAnAi = true,
+        AnalysisFile? analysis = null)
     {
+        Analysis = analysis ?? SampleAnalysis.NewFile();
         Texts.Current.Use(language);
         Application.Current!.RequestedThemeVariant = theme ?? ThemeVariant.Dark;
         State = state ?? SamplePc.High;
         Disk = disk ?? new SampleDiskActions();
+        Ai.Suggestion = suggestsAnAi ? Ai.Suggestion : null;
         Shell = new ShellViewModel(
             new Preferences(new AppSettings { HasFinishedWelcome = !isFirstLaunch }),
-            new AppServices(Programs, Disk, Sounds, new SampleIcons(), Updates));
+            new AppServices(Programs, Disk, Sounds, new SampleIcons(), Updates, Hardware, new AnalysisServices(Analysis, Pages) { Clock = clock ?? TimeProvider.System })
+            {
+                Assistant = new AssistantServices(Ai, Startup, new SampleCards(), Bin, Browser) { Clock = clock ?? TimeProvider.System },
+            });
         if (isMeasured)
         {
             Measure();
@@ -50,7 +60,23 @@ public sealed class Scene : IDisposable
 
     public SampleUpdates Updates { get; } = new();
 
+    public SampleHardware Hardware { get; } = new();
+
+    public AnalysisFile Analysis { get; }
+
+    public SamplePages Pages { get; } = new();
+
+    public SampleAi Ai { get; } = new();
+
+    public SampleStartup Startup { get; } = new();
+
+    public SampleBin Bin { get; } = new();
+
+    public SampleBrowser Browser { get; } = new();
+
     public ShellViewModel Shell { get; }
+
+    public AssistantViewModel Assistant => Shell.Assistant!;
 
     public MainWindow Window { get; }
 
@@ -69,10 +95,50 @@ public sealed class Scene : IDisposable
         Settle();
     }
 
+    public ComponentsViewModel AnalyzeComponents()
+    {
+        GoTo(Shell.Components);
+        Shell.Components.AnalyzeCommand.Execute(null);
+        Settle();
+        return Shell.Components;
+    }
+
+    public WorkshopViewModel OpenWorkshop()
+    {
+        GoTo(Shell.Widget);
+        Shell.Widget.CreateCommand.Execute(null);
+        Settle();
+        return Shell.Workshop!;
+    }
+
     public void ScanDisk()
     {
         GoTo(Shell.Disk);
         Shell.Disk.AnalyzeCommand.Execute(null);
+        Settle();
+    }
+
+    public AssistantViewModel OpenAssistant(AiSearch? search = null)
+    {
+        Ai.Search = search ?? Ai.Search;
+        GoTo(Assistant);
+        return Assistant;
+    }
+
+    public AssistantViewModel Connect()
+    {
+        OpenAssistant(SampleAi.Loaded).ChooseAiCommand.Execute(null);
+        Assistant.Choice.SearchAgainCommand.Execute(null);
+        Settle();
+        Assistant.Choice.ConnectCommand.Execute(null);
+        Settle();
+        return Assistant;
+    }
+
+    public void Ask(string question)
+    {
+        Assistant.Typed = question;
+        Assistant.AskCommand.Execute(null);
         Settle();
     }
 
@@ -81,6 +147,7 @@ public sealed class Scene : IDisposable
     private void Measure()
     {
         Shell.Home.Show(State.Snapshot, State.Verdict, State.Programs, SamplePc.LastHour(State));
+        Shell.Home.Show(SamplePc.PastOf(State));
         Shell.Programs.Show(State.Programs);
     }
 }

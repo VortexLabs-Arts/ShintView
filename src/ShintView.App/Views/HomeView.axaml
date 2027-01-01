@@ -30,21 +30,29 @@
               <TextBlock Classes="display" Text="{Binding Diagnosis.Title}" />
               <TextBlock Classes="lead" Margin="0,4,0,0" Text="{Binding Diagnosis.Cause}" />
               <TextBlock Classes="lead soft" Text="{Binding Diagnosis.Advice}" />
-              <Button Classes="primary"
-                      Margin="0,12,0,0"
-                      Command="{Binding ActCommand}"
-                      Content="{Binding ActionText}"
-                      IsVisible="{Binding HasAction}" />
+              <StackPanel Margin="0,12,0,0" IsVisible="{Binding HasAction}" Orientation="Horizontal" Spacing="8">
+                <Button Classes="primary" Command="{Binding ActCommand}" Content="{Binding ActionText}" />
+                <Button Command="{Binding Extras.Explain}" Content="{t:Tr home.explain}" IsVisible="{Binding HasExtras}" />
+              </StackPanel>
             </StackPanel>
-            <ListBox Grid.Column="2"
-                     Classes="segments"
-                     Margin="24,0,0,0"
-                     VerticalAlignment="Top"
-                     AutomationProperties.Name="{t:Tr language.label}"
-                     SelectedIndex="{Binding LanguageIndex}">
-              <ListBoxItem Content="{t:Tr language.english}" />
-              <ListBoxItem Content="{t:Tr language.french}" />
-            </ListBox>
+            <StackPanel Grid.Column="2" Margin="24,0,0,0" Spacing="8">
+              <ListBox Classes="segments"
+                       HorizontalAlignment="Right"
+                       AutomationProperties.Name="{t:Tr language.label}"
+                       SelectedIndex="{Binding LanguageIndex}">
+                <ListBoxItem Content="{t:Tr language.english}" />
+                <ListBoxItem Content="{t:Tr language.french}" />
+              </ListBox>
+              <Button Classes="quiet"
+                      HorizontalAlignment="Right"
+                      Command="{Binding Extras.Ask}"
+                      IsVisible="{Binding HasExtras}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Ask}" />
+                  <TextBlock Text="{t:Tr home.ask}" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
           </Grid>
 
           <Border Classes="card">
@@ -105,7 +113,13 @@
               <ItemsControl Margin="0,0,0,8" ItemsSource="{Binding Greediest}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ProgramLineSlot">
-                    <Border DataContext="{Binding Content}" Margin="20,0" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                    <Button Classes="row"
+                            DataContext="{Binding Content}"
+                            AutomationProperties.Name="{Binding Name}"
+                            Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).Extras.OpenSheet}"
+                            CommandParameter="{Binding Id}"
+                            Focusable="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).HasExtras}"
+                            IsHitTestVisible="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).HasExtras}">
                       <Grid Height="39" ColumnDefinitions="Auto,*,112,112,112">
                         <c:ProgramPicture Initial="{Binding Initial}" Picture="{Binding Picture}" />
                         <TextBlock Grid.Column="1" Classes="trim" Margin="12,0" Text="{Binding Name}" />
@@ -113,6 +127,31 @@
                         <TextBlock Grid.Column="3" Classes="number" Text="{Binding Memory}" />
                         <TextBlock Grid.Column="4" Classes="number" Text="{Binding Disk}" />
                       </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card" IsVisible="{Binding ShowsPast}">
+            <StackPanel>
+              <TextBlock Classes="heading" Margin="20,16,20,12" Text="{t:Tr past.title}" />
+              <DockPanel Margin="20,0,20,16" HorizontalSpacing="12" IsVisible="{Binding HasNoSlowdown}">
+                <c:StateIcon Width="20" Height="20" Level="Calm" />
+                <TextBlock Text="{Binding PastText}" />
+              </DockPanel>
+              <ItemsControl ItemsSource="{Binding Slowdowns}" IsVisible="{Binding HasSlowdowns}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SlowdownRow">
+                    <Border Padding="20,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                      <DockPanel HorizontalSpacing="12">
+                        <c:StateIcon Width="20" Height="20" VerticalAlignment="Top" AutomationProperties.Name="{Binding LevelText}" Level="{Binding Level}" />
+                        <StackPanel Spacing="4">
+                          <TextBlock Classes="body" Text="{Binding Title}" />
+                          <TextBlock Classes="body soft" Text="{Binding Programs}" />
+                        </StackPanel>
+                      </DockPanel>
                     </Border>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -120,12 +159,20 @@
             </StackPanel>
           </Border>
 
-          <Button Command="{Binding ToggleDetailsCommand}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Chart}" />
-              <TextBlock Text="{t:Tr home.details}" />
-            </StackPanel>
-          </Button>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Command="{Binding ToggleDetailsCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Chart}" />
+                <TextBlock Text="{t:Tr home.details}" />
+              </StackPanel>
+            </Button>
+            <Button Command="{Binding Extras.CopyDiagnosis}" IsVisible="{Binding HasExtras}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Copy}" />
+                <TextBlock Text="{t:Tr home.report}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
         </StackPanel>
       </ScrollViewer>
 

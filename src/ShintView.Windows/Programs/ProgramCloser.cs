@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Win32.SafeHandles;
 using ShintView.Core.Measures;
@@ -11,11 +12,14 @@ namespace ShintView.Windows.Programs;
 
 public sealed class ProgramCloser(ProgramReader reader, TimeSpan? patience = null) : IProgramActions
 {
+    private readonly ConcurrentDictionary<string, HashSet<ProcessKey>> _asked = new(StringComparer.OrdinalIgnoreCase);
     private readonly TimeSpan _patience = patience ?? TimeSpan.FromSeconds(10);
 
     public async Task<bool> CloseAsync(string programId, CancellationToken cancellation)
     {
-        var processes = Open(programId);
+        var asked = reader.MembersOf(programId).ToHashSet();
+        _asked[programId] = asked;
+        var processes = Open(asked);
         try
         {
             AskWindowsToClose([.. processes.Select(process => (uint)process.Key.Id)]);
@@ -30,7 +34,7 @@ public sealed class ProgramCloser(ProgramReader reader, TimeSpan? patience = nul
                 await Task.Delay(200, cancellation);
             }
 
-            return true;
+            return !HasOthers(asked, processes);
         }
         finally
         {
@@ -38,9 +42,14 @@ public sealed class ProgramCloser(ProgramReader reader, TimeSpan? patience = nul
         }
     }
 
-    public async Task ForceCloseAsync(string programId, CancellationToken cancellation)
+    public async Task<bool> ForceCloseAsync(string programId, CancellationToken cancellation)
     {
-        var processes = Open(programId);
+        if (!_asked.TryRemove(programId, out var asked))
+        {
+            return false;
+        }
+
+        var processes = Open(asked);
         try
         {
             foreach (var (_, handle) in processes)
@@ -52,12 +61,17 @@ public sealed class ProgramCloser(ProgramReader reader, TimeSpan? patience = nul
             {
                 await Task.Delay(100, cancellation);
             }
+
+            return processes.All(process => HasEnded(process.Handle)) && !HasOthers(asked, processes);
         }
         finally
         {
             processes.ForEach(process => process.Handle.Dispose());
         }
     }
+
+    private static bool HasOthers(HashSet<ProcessKey> asked, List<(ProcessKey Key, SafeFileHandle Handle)> opened) =>
+        ProcessList.Read().Any(process => asked.Contains(process.Key) && !opened.Exists(other => other.Key == process.Key));
 
     private static bool HasEnded(SafeFileHandle handle) => PInvoke.WaitForSingleObject(handle, 0) == WAIT_EVENT.WAIT_OBJECT_0;
 
@@ -76,11 +90,11 @@ public sealed class ProgramCloser(ProgramReader reader, TimeSpan? patience = nul
         },
         default);
 
-    private List<(ProcessKey Key, SafeFileHandle Handle)> Open(string programId)
+    private static List<(ProcessKey Key, SafeFileHandle Handle)> Open(HashSet<ProcessKey> asked)
     {
         var current = ProcessList.Read().ToDictionary(process => process.Key);
         var opened = new List<(ProcessKey, SafeFileHandle)>();
-        foreach (var key in reader.MembersOf(programId))
+        foreach (var key in asked)
         {
             if (!current.TryGetValue(key, out var process) || ProcessIdentity.Of(process).Lock != ProgramLock.None)
             {

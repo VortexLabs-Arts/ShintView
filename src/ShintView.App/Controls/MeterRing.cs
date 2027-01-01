@@ -11,12 +11,22 @@ public sealed class MeterRing : MeterBar
 
     public override void Render(DrawingContext context)
     {
-        var radius = (Math.Min(Bounds.Width, Bounds.Height) - Thickness) / 2;
-        var center = new Point(Bounds.Width / 2, Bounds.Height / 2);
-        context.DrawEllipse(null, new Pen(Track, Thickness), center, radius, radius);
+        Draw(context, new Rect(Bounds.Size), Percent, Track, Fill, Thickness, Halo.Around(this, Fill));
+    }
 
-        var share = Math.Clamp(Percent, 0, 100) / 100;
-        var pen = new Pen(Fill, Thickness, lineCap: PenLineCap.Round);
+    public static void Draw(DrawingContext context, Rect area, double percent, IBrush? track, IBrush? fill, double thickness, IBrush? around = null)
+    {
+        var radius = (Math.Min(area.Width, area.Height) - thickness) / 2;
+        var center = area.Center;
+        if (around is not null)
+        {
+            context.DrawEllipse(null, new Pen(around, thickness + (2 * Halo.Width)), center, radius, radius);
+        }
+
+        context.DrawEllipse(null, new Pen(track, thickness), center, radius, radius);
+
+        var share = Math.Clamp(percent, 0, 100) / 100;
+        var pen = new Pen(fill, thickness, lineCap: PenLineCap.Round);
         if (share >= 1)
         {
             context.DrawEllipse(null, pen, center, radius, radius);

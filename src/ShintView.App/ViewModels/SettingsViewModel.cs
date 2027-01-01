@@ -11,7 +11,7 @@ namespace ShintView.App.ViewModels;
 public sealed partial class SettingsViewModel : PageViewModel
 {
     private static readonly string ProductVersion = typeof(SettingsViewModel).Assembly
-        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
 
     private readonly ISoundPlayer _sounds;
 
