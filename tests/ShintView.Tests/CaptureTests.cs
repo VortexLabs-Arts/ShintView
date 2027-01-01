@@ -306,6 +306,11 @@ public sealed class CaptureTests
 
         disk.Selected = SampleDisk.Find(SampleDisk.Tree, "Users", "Camille", "Videos", "Vacances Bretagne 2024.mp4");
         Save(scene, "04-disque-3-carte", theme, language);
+        disk.EnlargeMapCommand.Execute(null);
+        Save(scene, "04-disque-20-carte-agrandie", theme, language);
+        disk.EnlargeFoldersCommand.Execute(null);
+        Save(scene, "04-disque-21-dossiers-agrandis", theme, language);
+        disk.EnlargeFoldersCommand.Execute(null);
 
         disk.RecycleCommand.Execute(null);
         Save(scene, "04-disque-4-corbeille", theme, language);

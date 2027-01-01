@@ -43,6 +43,8 @@ public sealed class SettingsTests : IDisposable
             HighSound = AlertSound.Glass,
             CriticalSound = AlertSound.Drop,
             Volume = 12,
+            DiskMapShare = 0.35,
+            EnlargedDiskPane = DiskPane.Folders,
             Quiet = Quiet.UntilTomorrow,
             QuietUntil = new DateTimeOffset(2026, 3, 15, 8, 0, 0, TimeSpan.FromHours(1)),
         };

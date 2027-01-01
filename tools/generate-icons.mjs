@@ -69,6 +69,8 @@ const icons = {
   Shield: "shield-check",
   Speed: "gauge",
   Unplug: "unplug",
+  Enlarge: "maximize-2",
+  Reduce: "minimize-2",
 };
 
 const number = (value) => Number(value ?? 0);

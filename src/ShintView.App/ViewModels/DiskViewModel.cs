@@ -4,10 +4,11 @@ using ShintView.App.Theme;
 using ShintView.Core.Disk;
 using ShintView.Core.Measures;
 using ShintView.Core.Services;
+using ShintView.Core.Settings;
 
 namespace ShintView.App.ViewModels;
 
-public sealed record DriveChoice(DiskDrive Drive, string Name, string Usage, double Percent)
+public sealed record DriveChoice(DiskDrive Drive, string Name, string Usage, double Percent, string Used, string Free, string Total)
 {
     public override string ToString() => $"{Name}, {Usage}";
 }
@@ -77,6 +78,7 @@ public sealed partial class DiskViewModel : PageViewModel
     private static readonly TimeSpan ElapsedPace = TimeSpan.FromSeconds(1);
 
     private readonly IRecycleBin? _bin;
+    private readonly Preferences _preferences;
     private readonly TimeProvider _clock;
     private ScanProgress _progress = new(0, 0);
     private FoundItems _found = new([]);
@@ -91,8 +93,9 @@ public sealed partial class DiskViewModel : PageViewModel
     private bool _isListingDrives;
     private bool _isRefreshingPlace;
 
-    public DiskViewModel(IDiskActions actions, Func<DialogViewModel, Task<bool>> ask, TimeProvider? clock = null, IRecycleBin? bin = null)
+    public DiskViewModel(IDiskActions actions, Func<DialogViewModel, Task<bool>> ask, TimeProvider? clock = null, IRecycleBin? bin = null, Preferences? preferences = null)
     {
+        _preferences = preferences ?? new Preferences(new AppSettings());
         _bin = bin;
         _actions = actions;
         _ask = ask;
@@ -120,7 +123,7 @@ public sealed partial class DiskViewModel : PageViewModel
     public partial IReadOnlyList<DriveChoice> Drives { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OffersFastScan), nameof(IsAnalyzeMain))]
+    [NotifyPropertyChangedFor(nameof(OffersFastScan), nameof(IsAnalyzeMain), nameof(HasDrive))]
     [NotifyCanExecuteChangedFor(nameof(AnalyzeCommand))]
     public partial DriveChoice? SelectedDrive { get; set; }
 
@@ -128,11 +131,11 @@ public sealed partial class DiskViewModel : PageViewModel
     public partial IReadOnlyList<Choice<DiskFilter>> Filters { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsMap), nameof(ShowsList), nameof(Asked))]
+    [NotifyPropertyChangedFor(nameof(ShowsMap), nameof(OffersToReadAll), nameof(IsWholePage), nameof(ShowsList), nameof(Asked))]
     public partial int FilterIndex { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSearch), nameof(ShowsMap), nameof(ShowsList), nameof(Asked))]
+    [NotifyPropertyChangedFor(nameof(HasSearch), nameof(ShowsMap), nameof(OffersToReadAll), nameof(IsWholePage), nameof(ShowsList), nameof(Asked))]
     public partial string Search { get; set; } = "";
 
     [ObservableProperty]
@@ -183,11 +186,11 @@ public sealed partial class DiskViewModel : PageViewModel
     public partial bool SuggestsLastResult { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanReadProtected))]
+    [NotifyPropertyChangedFor(nameof(CanReadProtected), nameof(OffersToReadAll))]
     public partial bool HasReadProtected { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanReadProtected))]
+    [NotifyPropertyChangedFor(nameof(CanReadProtected), nameof(OffersToReadAll))]
     public partial string Unread { get; private set; } = "";
 
     [ObservableProperty]
@@ -197,6 +200,33 @@ public sealed partial class DiskViewModel : PageViewModel
     public Func<IReadOnlyList<ProgramUsage>> Running { get; init; } = () => [];
 
     public Action<string> ShowInstalled { get; init; } = _ => { };
+
+    public bool HasDrive => SelectedDrive is not null;
+
+    public double MapPaneShare
+    {
+        get => _preferences.DiskMapShare;
+        set => _preferences.DiskMapShare = Math.Clamp(value, 0.1, 0.9);
+    }
+
+    public DiskPane EnlargedPane
+    {
+        get => _preferences.EnlargedDiskPane;
+        private set
+        {
+            _preferences.EnlargedDiskPane = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsMapEnlarged));
+            OnPropertyChanged(nameof(AreFoldersEnlarged));
+            OnPropertyChanged(nameof(IsWholePage));
+        }
+    }
+
+    public bool IsMapEnlarged => EnlargedPane == DiskPane.Map;
+
+    public bool AreFoldersEnlarged => EnlargedPane == DiskPane.Folders;
+
+    public bool IsWholePage => EnlargedPane == DiskPane.None || !ShowsMap;
 
     public bool HasBin => _bin is not null;
 
@@ -210,6 +240,8 @@ public sealed partial class DiskViewModel : PageViewModel
     public DriveChoice? PreparedDrive => SelectedDrive ?? (Drives.Count > 0 ? Drives[0] : null);
 
     public bool CanReadProtected => Unread.Length > 0 && !HasReadProtected;
+
+    public bool OffersToReadAll => CanReadProtected && ShowsMap;
 
     public Func<int, string> MapDescription { get; }
 
@@ -302,6 +334,8 @@ public sealed partial class DiskViewModel : PageViewModel
         if (e.PropertyName == nameof(State))
         {
             OnPropertyChanged(nameof(ShowsMap));
+            OnPropertyChanged(nameof(IsWholePage));
+            OnPropertyChanged(nameof(OffersToReadAll));
             OnPropertyChanged(nameof(ShowsList));
             OnPropertyChanged(nameof(OffersFastScan));
             OnPropertyChanged(nameof(IsAnalyzeMain));
@@ -534,11 +568,7 @@ public sealed partial class DiskViewModel : PageViewModel
         _isListingDrives = true;
         Drives =
         [
-            .. drives.Select(drive => new DriveChoice(
-                drive,
-                $"{drive.Label} ({drive.Root[..2]})",
-                Text.Format("measure.used", ("used", Format.Size(drive.Used)), ("total", Format.Size(drive.Total))),
-                100.0 * drive.Used / drive.Total)),
+            .. drives.Select(DescribeDrive),
         ];
         SelectedDrive = Drives.FirstOrDefault(choice => choice.Drive.Root == root) ?? (Drives.Count == 1 ? Drives[0] : null);
         _isListingDrives = false;
@@ -546,6 +576,23 @@ public sealed partial class DiskViewModel : PageViewModel
         {
             ShowAnotherDrive();
         }
+    }
+
+    private static DriveChoice DescribeDrive(DiskDrive drive)
+    {
+        var percent = 100.0 * drive.Used / drive.Total;
+        var shown = percent is > 0 and < 100 ? Math.Clamp(Math.Round(percent), 1, 99) : percent;
+        return new DriveChoice(
+            drive,
+            $"{drive.Label} ({drive.Root[..2]})",
+            Text.Format("measure.used", ("used", Format.Size(drive.Used)), ("total", Format.Size(drive.Total))),
+            percent,
+            WithShare(drive.Used, shown),
+            WithShare(drive.Total - drive.Used, 100 - shown),
+            Format.Size(drive.Total));
+
+        static string WithShare(long size, double percent) =>
+            Text.Format("disk.space.share", ("size", Format.Size(size)), ("percent", Format.Percent(percent)));
     }
 
     private static bool IsSame(DiskDrive drive, DiskDrive other) => drive.Root == other.Root && drive.Serial == other.Serial && drive.Total == other.Total;
@@ -704,6 +751,12 @@ public sealed partial class DiskViewModel : PageViewModel
         ProtectionOf(item));
 
     private static string PathOf(FoundItem item) => $@"{item.Location.TrimEnd('\\')}\{item.Name}";
+
+    [RelayCommand]
+    private void EnlargeMap() => EnlargedPane = IsMapEnlarged ? DiskPane.None : DiskPane.Map;
+
+    [RelayCommand]
+    private void EnlargeFolders() => EnlargedPane = AreFoldersEnlarged ? DiskPane.None : DiskPane.Folders;
 
     private bool CanAnalyze() => SelectedDrive is not null && !IsMoving;
 

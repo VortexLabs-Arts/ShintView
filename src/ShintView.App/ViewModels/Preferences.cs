@@ -36,6 +36,8 @@ public sealed partial class Preferences : ObservableObject
         Quiet = settings.Quiet;
         _quietUntil = settings.QuietUntil;
         ChosenAi = settings.ChosenAi;
+        DiskMapShare = settings.DiskMapShare;
+        EnlargedDiskPane = settings.EnlargedDiskPane;
     }
 
     [ObservableProperty]
@@ -88,6 +90,12 @@ public sealed partial class Preferences : ObservableObject
 
     [ObservableProperty]
     public partial ChosenAi? ChosenAi { get; set; }
+
+    [ObservableProperty]
+    public partial double DiskMapShare { get; set; }
+
+    [ObservableProperty]
+    public partial DiskPane EnlargedDiskPane { get; set; }
 
     public string HiddenWidgetText => WidgetHiddenUntil is { } end
         ? Texts.Current.Format("widget.hidden.until", ("time", Texts.Format.Hour(end.LocalDateTime)))
@@ -146,6 +154,8 @@ public sealed partial class Preferences : ObservableObject
         Quiet = Quiet,
         QuietUntil = _quietUntil,
         ChosenAi = ChosenAi,
+        DiskMapShare = DiskMapShare,
+        EnlargedDiskPane = EnlargedDiskPane,
     };
 
     partial void OnShowsWidgetChanged(bool value)

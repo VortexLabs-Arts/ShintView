@@ -1,6 +1,9 @@
+using System.Numerics;
 using System.Text.RegularExpressions;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using Avalonia.Styling;
+using ShintView.App.Controls;
 using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.Core.Design;
@@ -38,6 +41,23 @@ public sealed partial class PaletteTests
     public void NamesAreReadableOnEveryMapColor() => Assert.All(Themes, theme =>
         Assert.All(Enum.GetValues<FileCategory>(), category =>
             Assert.True(Ratio("Ink", $"Map.{category}", theme) >= Contrast.Minimum, $"{category}, {theme}")));
+
+    [AvaloniaFact]
+    public void NamesStayReadableOnTheFaintestTiles() => Assert.All(Themes, theme =>
+        Assert.All(Enum.GetValues<FileCategory>(), category =>
+        {
+            var tile = Blend(WidgetColors.Named($"Map.{category}", theme), WidgetColors.Named("Hover", theme), DiskMap.FaintestColor);
+            Assert.True(Contrast.Ratio(WidgetColors.Named("Ink", theme), tile) >= Contrast.Minimum, $"{category}, {theme}");
+        }));
+
+    [AvaloniaFact]
+    public void TwoMapColorsAreNeverAlike() => Assert.All(Themes, theme =>
+    {
+        var colors = Enum.GetValues<FileCategory>().Select(category => (category, Place: PerceivedPlace($"Map.{category}", theme))).ToArray();
+        var pairs = colors.SelectMany((first, index) => colors.Skip(index + 1).Select(second => (first, second)));
+        Assert.All(pairs, pair => Assert.True(
+            Vector3.Distance(pair.first.Place, pair.second.Place) >= 0.08f, $"{pair.first.category} and {pair.second.category}, {theme}"));
+    });
 
     [Fact]
     public void ContrastMatchesTheKnownExtremes()
@@ -77,6 +97,29 @@ public sealed partial class PaletteTests
         var expected = WidgetColors.Named(outline, outline == "Ground" ? ThemeVariant.Dark : ThemeVariant.Light);
         Assert.Equal(expected, WidgetColors.OutlineOf(letters));
         Assert.True(WidgetColors.AreReadable(new WidgetStyle { Model = WidgetModel.Numbers, Text = letters, Opacity = 0.2 }));
+    }
+
+    private static string Blend(string above, string below, double opacity)
+    {
+        var (first, second) = (Color.Parse(above), Color.Parse(below));
+        byte Mix(byte a, byte b) => (byte)Math.Round((a * opacity) + (b * (1 - opacity)));
+        return $"#{Mix(first.R, second.R):X2}{Mix(first.G, second.G):X2}{Mix(first.B, second.B):X2}";
+    }
+
+    /// <summary>The color in Oklab, where equal distances look equally different.</summary>
+    private static Vector3 PerceivedPlace(string key, ThemeVariant theme)
+    {
+        var color = Color.Parse(WidgetColors.Named(key, theme));
+        var (r, g, b) = (Linear(color.R), Linear(color.G), Linear(color.B));
+        var l = MathF.Cbrt((0.4122f * r) + (0.5363f * g) + (0.0514f * b));
+        var m = MathF.Cbrt((0.2119f * r) + (0.6807f * g) + (0.1074f * b));
+        var s = MathF.Cbrt((0.0883f * r) + (0.2817f * g) + (0.6300f * b));
+        return new Vector3(
+            (0.2105f * l) + (0.7936f * m) - (0.0041f * s),
+            (1.9780f * l) - (2.4286f * m) + (0.4506f * s),
+            (0.0259f * l) + (0.7828f * m) - (0.8087f * s));
+
+        static float Linear(byte part) => part / 255f is var x && x <= 0.04045f ? x / 12.92f : MathF.Pow((x + 0.055f) / 1.055f, 2.4f);
     }
 
     private static double Ratio(string text, string background, ThemeVariant theme) =>

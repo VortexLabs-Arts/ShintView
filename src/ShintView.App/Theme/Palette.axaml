@@ -31,14 +31,14 @@
       <SolidColorBrush x:Key="State.High" Color="#E5935A" />
       <SolidColorBrush x:Key="State.Critical" Color="#EC7F7B" />
       <SolidColorBrush x:Key="Accent" Color="#5BB8E0" />
-      <SolidColorBrush x:Key="Map.Games" Color="#5059A0" />
-      <SolidColorBrush x:Key="Map.Videos" Color="#874D83" />
-      <SolidColorBrush x:Key="Map.Images" Color="#1E7367" />
-      <SolidColorBrush x:Key="Map.Applications" Color="#2E6A91" />
-      <SolidColorBrush x:Key="Map.Documents" Color="#776526" />
-      <SolidColorBrush x:Key="Map.Archives" Color="#8E5239" />
-      <SolidColorBrush x:Key="Map.System" Color="#4A525B" />
-      <SolidColorBrush x:Key="Map.Other" Color="#5F666E" />
+      <SolidColorBrush x:Key="Map.Games" Color="#6A48E8" />
+      <SolidColorBrush x:Key="Map.Videos" Color="#BE2490" />
+      <SolidColorBrush x:Key="Map.Images" Color="#007A56" />
+      <SolidColorBrush x:Key="Map.Applications" Color="#00689C" />
+      <SolidColorBrush x:Key="Map.Documents" Color="#6E5500" />
+      <SolidColorBrush x:Key="Map.Archives" Color="#BE4213" />
+      <SolidColorBrush x:Key="Map.System" Color="#34485F" />
+      <SolidColorBrush x:Key="Map.Other" Color="#656A71" />
       <SolidColorBrush x:Key="Scrim" Color="#121416" Opacity="0.72" />
       <StaticResource x:Key="ThemeBackgroundBrush" ResourceKey="Ground" />
       <StaticResource x:Key="ThemeForegroundBrush" ResourceKey="Ink" />
@@ -75,14 +75,14 @@
       <SolidColorBrush x:Key="State.High" Color="#EA580C" />
       <SolidColorBrush x:Key="State.Critical" Color="#DC2626" />
       <SolidColorBrush x:Key="Accent" Color="#0B6E9E" />
-      <SolidColorBrush x:Key="Map.Games" Color="#B9BFF2" />
-      <SolidColorBrush x:Key="Map.Videos" Color="#E6B9DF" />
-      <SolidColorBrush x:Key="Map.Images" Color="#9EDACB" />
-      <SolidColorBrush x:Key="Map.Applications" Color="#A6D2EF" />
-      <SolidColorBrush x:Key="Map.Documents" Color="#EADB9F" />
-      <SolidColorBrush x:Key="Map.Archives" Color="#F2C2A9" />
-      <SolidColorBrush x:Key="Map.System" Color="#B7BFC8" />
-      <SolidColorBrush x:Key="Map.Other" Color="#D9DCE0" />
+      <SolidColorBrush x:Key="Map.Games" Color="#9F90FF" />
+      <SolidColorBrush x:Key="Map.Videos" Color="#FF8FDB" />
+      <SolidColorBrush x:Key="Map.Images" Color="#3FDCA8" />
+      <SolidColorBrush x:Key="Map.Applications" Color="#5CC8FF" />
+      <SolidColorBrush x:Key="Map.Documents" Color="#FFD84D" />
+      <SolidColorBrush x:Key="Map.Archives" Color="#FF925C" />
+      <SolidColorBrush x:Key="Map.System" Color="#92A4BF" />
+      <SolidColorBrush x:Key="Map.Other" Color="#DADDE2" />
       <SolidColorBrush x:Key="Scrim" Color="#F6F7F8" Opacity="0.72" />
       <StaticResource x:Key="ThemeBackgroundBrush" ResourceKey="Ground" />
       <StaticResource x:Key="ThemeForegroundBrush" ResourceKey="Ink" />

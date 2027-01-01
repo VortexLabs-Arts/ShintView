@@ -30,7 +30,7 @@ public sealed partial class ShellViewModel : ObservableObject
             new AsyncRelayCommand(ExplainAsync),
             new RelayCommand<string>(OpenSheet),
             new AsyncRelayCommand(ShowDiagnosisAsync)));
-        Disk = new DiskViewModel(services.Disk, AskAsync, bin: services.Assistant?.Bin) 
+        Disk = new DiskViewModel(services.Disk, AskAsync, bin: services.Assistant?.Bin, preferences: preferences) 
         {
             Running = () => Programs!.Running,
             ShowInstalled = OpenInstalled,
