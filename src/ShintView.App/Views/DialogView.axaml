@@ -30,15 +30,28 @@
             <ItemsControl ItemsSource="{Binding Choices}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:DialogChoice">
-                  <CheckBox MinHeight="52" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding}" IsChecked="{Binding IsChecked}">
-                    <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel VerticalAlignment="Center">
-                        <TextBlock Classes="trim" Text="{Binding Name}" ToolTip.Tip="{Binding Name}" />
-                        <TextBlock Classes="small soft trim" Text="{Binding Location}" ToolTip.Tip="{Binding Location}" />
-                      </StackPanel>
-                      <TextBlock Grid.Column="1" Margin="12,0" Text="{Binding SizeText}" />
-                    </Grid>
-                  </CheckBox>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <CheckBox MinHeight="52" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding}" IsChecked="{Binding IsChecked}">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Margin="0,8" VerticalAlignment="Center">
+                          <TextBlock Classes="trim" Text="{Binding Name}" ToolTip.Tip="{Binding Name}" />
+                          <TextBlock Classes="small soft trim" Text="{Binding Location}" ToolTip.Tip="{Binding Location}" />
+                          <TextBlock Classes="small soft" Text="{Binding Reason}" TextWrapping="Wrap" IsVisible="{Binding Reason, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                          <DockPanel Margin="0,4,0,0" HorizontalSpacing="8" IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <c:StateIcon Width="16" Height="16" VerticalAlignment="Top" Level="Watch" />
+                            <TextBlock Classes="small" Text="{Binding Warning}" TextWrapping="Wrap" />
+                          </DockPanel>
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Margin="12,0" Text="{Binding SizeText}" />
+                      </Grid>
+                    </CheckBox>
+                    <Button Grid.Column="1"
+                            Classes="small"
+                            AutomationProperties.Name="{Binding ShowLabel}"
+                            Command="{Binding Show}"
+                            Content="{t:Tr leftovers.show}"
+                            IsVisible="{Binding Show, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>

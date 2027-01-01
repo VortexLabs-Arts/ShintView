@@ -104,7 +104,7 @@ public sealed class Scene : IDisposable
     public void GoTo(PageViewModel page)
     {
         Shell.Current = Shell.Navigation.Single(item => item.Page == page);
-        Settle();
+        WaitFor(page is PastViewModel past ? past.LookAsync() : Task.CompletedTask);
     }
 
     public ComponentsViewModel AnalyzeComponents()
@@ -133,8 +133,7 @@ public sealed class Scene : IDisposable
     public PastViewModel OpenPast()
     {
         GoTo(Shell.Past!);
-        WaitFor(Shell.Past!.LookAsync());
-        return Shell.Past;
+        return Shell.Past!;
     }
 
     public static void WaitFor(Task work)

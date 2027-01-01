@@ -41,6 +41,18 @@ public static class FileClassifier
         return category == FileCategory.Games || isAtRoot ? category : parent;
     }
 
+    private static readonly FrozenSet<string> PersonalDocuments =
+        "doc docx docm odt rtf pdf epub xls xlsx xlsm ods ppt pptx odp one pst ost kdbx sav".Split(' ').ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether someone may have made this file, unlike the pictures and the texts that programs keep for themselves.</summary>
+    public static bool IsPersonal(string name)
+    {
+        var extension = Path.GetExtension(name).TrimStart('.');
+        return PersonalDocuments.Contains(extension)
+            || extension.Equals("jpg", StringComparison.OrdinalIgnoreCase)
+            || OfFile(name, null) == FileCategory.Videos;
+    }
+
     public static FileCategory OfFile(ReadOnlySpan<char> name, FileCategory? folder)
     {
         if (folder is { } known)

@@ -18,10 +18,19 @@ public sealed partial class DialogChoice(string name, string location, long? siz
 
     public string SizeText { get; } = size is { } known ? Texts.Format.Size(known) : "";
 
+    public string? Reason { get; init; }
+
+    public IRelayCommand? Show { get; init; }
+
+    public string ShowLabel => Texts.Current.Format("leftovers.show.named", ("path", Location));
+
+    public string? Warning { get; init; }
+
     [ObservableProperty]
     public partial bool IsChecked { get; set; } = isChecked;
 
-    public override string ToString() => $"{Name}, {(Size is null ? Location : SizeText)}";
+    public override string ToString() =>
+        string.Join(", ", new[] { Name, Size is null ? Location : SizeText, Reason, Warning }.Where(text => !string.IsNullOrEmpty(text)));
 }
 
 public enum CopyState

@@ -21,11 +21,14 @@ public static partial class ApplicationVersions
     public static IReadOnlyList<IReadOnlyList<FoundItem>> Groups(IReadOnlyList<FoundItem> all) =>
     [
         .. all.Where(item => item is { Version: not null, InstallFolder: not null, Publisher: not null }
-                && !MadeToStayTogether.Any(name => item.Name.Contains(name, StringComparison.OrdinalIgnoreCase)))
+                && !IsMadeToStayTogether(item))
             .GroupBy(item => (NameWithoutVersion(item).ToUpperInvariant(), item.Publisher!.ToUpperInvariant()))
             .Select(InDifferentFolders)
             .Where(group => group.Count > 1),
     ];
+
+    public static bool IsMadeToStayTogether(FoundItem item) =>
+        MadeToStayTogether.Any(name => item.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
 
     public static FoundItem? OwnerOf(string path, IReadOnlyList<FoundItem> all) => all
         .Where(item => item.InstallFolder is { } folder && !KnownFolders.IsShared(folder) && FolderPath.IsSameOrInside(path, folder))
@@ -46,10 +49,10 @@ public static partial class ApplicationVersions
     }
 
     // "App 4.5 (x64 fr)" and "App 4.2" are the same application. "Game 2" and "Game 3" are not.
-    private static string NameWithoutVersion(FoundItem item)
+    public static string NameWithoutVersion(FoundItem item)
     {
         var name = Kind().Replace(item.Name, " ");
-        name = Number().Replace(name, number => IsVersion(number.Groups["number"].Value, item.Version!) ? " " : number.Value);
+        name = Number().Replace(name, number => IsVersion(number.Groups["number"].Value, item.Version ?? "") ? " " : number.Value);
         return Spaces().Replace(name, " ").Trim(' ', '-');
     }
 

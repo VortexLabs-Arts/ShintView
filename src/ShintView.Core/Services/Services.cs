@@ -121,6 +121,9 @@ public interface IDiskActions
     Task<IReadOnlySet<string>> FindInstalledAsync();
 
     Task<ProtectedPlaces> FindProtectedAsync();
+
+    /// <summary>The folders that this application surely left. Empty while it is still installed.</summary>
+    Task<IReadOnlyList<Leftover>> FindLeftoversAsync(FoundItem application);
 }
 
 public interface ISoundPlayer

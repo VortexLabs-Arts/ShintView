@@ -49,6 +49,16 @@ public static class RecycleGuard
 
     internal static string[] PersonalFolders => [.. PlacesOfPrograms.Select(Environment.GetFolderPath).Concat(PlacesOfFiles).SelectMany(BothPaths)];
 
+    internal static string[] PlacesOfSettings =>
+    [
+        .. new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "LocalLow"),
+        }.Select(RealPath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase),
+    ];
+
     private static IEnumerable<string> PlacesOfFiles => KnownPlacesOfFiles.Select(Environment.GetFolderPath)
         .Append(WindowsDisk.DownloadsFolder)
         .Concat(OneDriveNames.Select(name => Environment.GetEnvironmentVariable(name) ?? ""));

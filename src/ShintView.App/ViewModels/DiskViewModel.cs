@@ -1094,6 +1094,7 @@ public sealed partial class DiskViewModel : PageViewModel
         if (result == UninstallResult.Opened)
         {
             _ = ForgetUninstalledAsync(looks: 20);
+            _ = new LeftoverSearch(_actions, _ask, RecycleLeftoverAsync, _clock).FollowAsync(application);
         }
 
         DialogViewModel? problem = result switch
@@ -1129,6 +1130,27 @@ public sealed partial class DiskViewModel : PageViewModel
             }
 
             await Task.Delay(UninstallPace, _clock);
+        }
+    }
+
+    private async Task<RecycleResult> RecycleLeftoverAsync(Leftover leftover)
+    {
+        var tree = Tree;
+        IsMoving = true;
+        try
+        {
+            var result = await _actions.RecycleAsync(leftover.Path, []);
+            if (result is RecycleResult.Done or RecycleResult.Erased && tree?.Find(leftover.Path) is { } node)
+            {
+                Forget(tree, DiskFinder.Describe(tree, node));
+            }
+
+            return result;
+        }
+        finally
+        {
+            IsMoving = false;
+            await RefreshBinAsync();
         }
     }
 
@@ -1221,7 +1243,7 @@ public sealed partial class DiskViewModel : PageViewModel
         }
     }
 
-    private static string RefusalKey(RecycleResult result) => result switch
+    internal static string RefusalKey(RecycleResult result) => result switch
     {
         RecycleResult.Locked => "recycle.refused.locked",
         RecycleResult.NotThere => "recycle.refused.gone",
@@ -1233,6 +1255,7 @@ public sealed partial class DiskViewModel : PageViewModel
         RecycleResult.LastCopy => "recycle.refused.lastcopy",
         RecycleResult.OnlyOnline => "recycle.refused.online",
         RecycleResult.Link => "recycle.refused.link",
+        RecycleResult.Erased => "recycle.erased.text",
         _ => "recycle.refused.windows",
     };
 

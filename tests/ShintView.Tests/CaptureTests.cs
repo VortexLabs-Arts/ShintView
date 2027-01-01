@@ -287,6 +287,10 @@ public sealed class CaptureTests
         Save(scene, "03-programmes-8-deux-versions", theme, language);
         scene.Shell.Programs.Sheet!.CloseCommand.Execute(null);
 
+        LeftoverTests.Search(scene);
+        Save(scene, "03-programmes-12-restes", theme, language);
+        scene.Shell.Dialog!.CancelCommand.Execute(null);
+
         scene.Shell.Programs.TabIndex = 3;
         Save(scene, "03-programmes-9-mises-a-jour-depart", theme, language);
         var updates = scene.Shell.Programs.Software!;

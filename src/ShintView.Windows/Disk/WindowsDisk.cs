@@ -83,6 +83,14 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
 
     public Task<ProtectedPlaces> FindProtectedAsync() => Task.Run(RecycleGuard.Places);
 
+    public Task<IReadOnlyList<Leftover>> FindLeftoversAsync(FoundItem application) => Task.Run(() =>
+        InstalledPrograms.Ids.Contains(application.ApplicationId ?? "")
+            ? []
+            : LeftoverFinder.Find(application, InstalledPrograms.EveryName(), RecycleGuard.PlacesOfSettings, CanGo));
+
+    private static bool CanGo(string folder) =>
+        RecycleGuard.Check(folder, out var item) == RecycleResult.Done && item.Path.Equals(folder, StringComparison.OrdinalIgnoreCase);
+
     private static DiskDrive? Describe(DriveInfo drive)
     {
         try
