@@ -155,7 +155,8 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
         var kept = JsonNode.Parse(File.ReadAllText(settings))!.AsObject();
         output.WriteLine(kept.ToJsonString());
         Assert.NotEqual(changed["showsWidget"]?.ToJsonString(), kept["showsWidget"]?.ToJsonString());
-        Assert.All(changed.Where(one => one.Key != "showsWidget"), one => Assert.True(JsonNode.DeepEquals(one.Value, kept[one.Key]), one.Key));
+        changed.Remove("showsWidget");
+        AssertKept(changed, kept, "settings");
         Assert.Equal($"\"{App}\" --background", Registry.CurrentUser.OpenSubKey(RunKey)?.GetValue("ShintView"));
         Remove();
         Assert.False(Directory.Exists(Places.Settings));
@@ -184,6 +185,19 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
         }
 
         Remove();
+    }
+
+    /// <summary>A new version may add settings, but each old one keeps its value.</summary>
+    private static void AssertKept(JsonNode? before, JsonNode? after, string name)
+    {
+        if (before is JsonObject group)
+        {
+            Assert.All(group, one => AssertKept(one.Value, Assert.IsType<JsonObject>(after)[one.Key], $"{name}.{one.Key}"));
+        }
+        else
+        {
+            Assert.True(JsonNode.DeepEquals(before, after), name);
+        }
     }
 
     private static void Remove()

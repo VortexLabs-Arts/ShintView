@@ -136,7 +136,7 @@
 
           <Border Classes="card" IsVisible="{Binding ShowsPast}">
             <StackPanel>
-              <Grid Margin="20,16,20,12" ColumnDefinitions="*,Auto">
+              <Grid Margin="20,16,20,8" ColumnDefinitions="*,Auto">
                 <TextBlock Classes="heading" Text="{t:Tr past.title}" />
                 <Button Grid.Column="1"
                         Classes="link"
