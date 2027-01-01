@@ -18,6 +18,9 @@ public enum PartKind
     Update,
     Power,
     Protection,
+    InstalledUpdates,
+    WaitingUpdates,
+    Security,
 }
 
 public enum DriveKind
@@ -43,6 +46,9 @@ public enum DriveKind
 [JsonDerivedType(typeof(UpdatePart), nameof(PartKind.Update))]
 [JsonDerivedType(typeof(PowerPart), nameof(PartKind.Power))]
 [JsonDerivedType(typeof(ProtectionPart), nameof(PartKind.Protection))]
+[JsonDerivedType(typeof(InstalledUpdatesPart), nameof(PartKind.InstalledUpdates))]
+[JsonDerivedType(typeof(WaitingUpdatesPart), nameof(PartKind.WaitingUpdates))]
+[JsonDerivedType(typeof(SecurityPart), nameof(PartKind.Security))]
 public abstract record PcPart;
 
 public sealed record ProcessorPart : PcPart
@@ -163,6 +169,8 @@ public sealed record WindowsPart : PcPart
 {
     public string? Edition { get; init; }
 
+    public string? EditionId { get; init; }
+
     public string? Version { get; init; }
 
     public string? Build { get; init; }
@@ -196,9 +204,52 @@ public sealed record PowerPart : PcPart
     public bool? SavesEnergy { get; init; }
 }
 
+public readonly record struct SecurityProduct(string? Name, bool IsOn);
+
 public sealed record ProtectionPart : PcPart
 {
     public bool? HasAntivirus { get; init; }
 
+    public string? Antivirus { get; init; }
+
     public bool? HasFirewall { get; init; }
+
+    /// <summary>Names the antivirus that works. When none does, names the ones that are off, unless Windows says that one is active.</summary>
+    public static string? NameOf(IReadOnlyCollection<SecurityProduct> products, bool? isActive)
+    {
+        var working = products.Where(product => product.IsOn).ToArray();
+        var names = (working.Length > 0 || isActive == true ? working : products).Select(product => MakerText.Clean(product.Name)).OfType<string>().Distinct().ToArray();
+        return names.Length > 0 ? string.Join(", ", names) : null;
+    }
+}
+
+public sealed record InstalledUpdatesPart(DateOnly? Last) : PcPart
+{
+    /// <summary>A date in the future is a clock or reading mistake: it says nothing.</summary>
+    public DateOnly? LastBefore(DateOnly day) => Last is { } last && last.DayNumber <= day.DayNumber + 1 ? last : null;
+}
+
+public sealed record WaitingUpdatesPart(int Count, DateOnly? Searched) : PcPart
+{
+    private const int LongestDaysWithoutSearch = 30;
+
+    /// <summary>Zero only means something when Windows searched not long ago.</summary>
+    public int? CountOn(DateOnly day) => Count > 0 ? Count
+        : Count == 0 && Searched is { } searched && Math.Abs(day.DayNumber - searched.DayNumber) <= LongestDaysWithoutSearch ? 0
+        : null;
+}
+
+public sealed record SecurityPart : PcPart
+{
+    public bool? StartsSafely { get; init; }
+
+    public SecurityChip? Chip { get; init; }
+
+    public bool? IsEncrypted { get; init; }
+
+    public bool? AsksBeforeChanges { get; init; }
+
+    public bool? ProtectsMemory { get; init; }
+
+    public bool? AcceptsRemoteDesktop { get; init; }
 }

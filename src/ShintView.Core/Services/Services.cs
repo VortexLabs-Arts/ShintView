@@ -149,6 +149,9 @@ public enum WindowsPage
     Security,
     Drives,
     Applications,
+    Encryption,
+    AccountControl,
+    RemoteDesktop,
 }
 
 public interface IWindowsPages

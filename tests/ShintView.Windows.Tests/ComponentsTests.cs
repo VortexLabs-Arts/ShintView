@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.UIA3;
 using ShintView.Core.Hardware;
@@ -122,6 +123,7 @@ public sealed class ComponentsTests(ITestOutputHelper output)
     [InlineData(WindowsPage.Security, "Windows Security")]
     [InlineData(WindowsPage.Drives, "Disks & volumes")]
     [InlineData(WindowsPage.Applications, "Installed apps")]
+    [InlineData(WindowsPage.RemoteDesktop, "Remote Desktop")]
     public void EachPageOfWindowsOpens(WindowsPage page, string title)
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true", "This test closes the settings of Windows.");
@@ -138,6 +140,17 @@ public sealed class ComponentsTests(ITestOutputHelper output)
             settings.Kill();
             settings.WaitForExit();
         }
+    }
+
+    [Fact]
+    public void TheAccountControlPageOpens()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true", "This test closes a window of Windows.");
+        new WindowsPages().Open(WindowsPage.AccountControl);
+        using var automation = new UIA3Automation();
+        var found = RunningApp.WaitFor("the account control", () => automation.GetDesktop().FindFirstChild(condition => condition.ByName("User Account Control Settings")));
+        RunningApp.Capture("9 page de Windows AccountControl");
+        found.AsWindow().Close();
     }
 
     private Dictionary<string, string> Secrets()

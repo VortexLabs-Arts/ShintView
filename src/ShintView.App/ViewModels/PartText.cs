@@ -32,6 +32,9 @@ public static class PartText
         PartKind.Update => "check.update.name",
         PartKind.Power => "check.power.name",
         PartKind.Protection => "part.protection",
+        PartKind.InstalledUpdates => "part.updates.installed",
+        PartKind.WaitingUpdates => "part.updates.waiting",
+        PartKind.Security => "part.security",
         _ => "part.windows",
     }];
 

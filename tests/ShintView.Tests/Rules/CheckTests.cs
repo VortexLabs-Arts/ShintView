@@ -47,15 +47,50 @@ public sealed class CheckTests
         { "power, to look at", CheckKind.Power, Power(true, true), CheckResult.Watch, "The PC is plugged in, but Windows saves energy." },
         { "power, unknown mode", CheckKind.Power, Power(true, null), CheckResult.Unknown, Unknown },
         { "power, unknown plug", CheckKind.Power, Power(null, true), CheckResult.Unknown, Unknown },
-        { "antivirus, normal", CheckKind.Antivirus, new ProtectionPart { HasAntivirus = true }, CheckResult.Good, "Active, according to Windows." },
+        { "antivirus, normal", CheckKind.Antivirus, new ProtectionPart { HasAntivirus = true, Antivirus = "Avast" }, CheckResult.Good, "Avast: active, according to Windows." },
+        { "antivirus without a name", CheckKind.Antivirus, new ProtectionPart { HasAntivirus = true }, CheckResult.Good, "Active, according to Windows." },
+        { "named antivirus, to look at", CheckKind.Antivirus, new ProtectionPart { HasAntivirus = false, Antivirus = "Avast" }, CheckResult.Watch, "Avast: Windows says it is off or out of date." },
+        { "only the name of the antivirus", CheckKind.Antivirus, new ProtectionPart { Antivirus = "Avast" }, CheckResult.Unknown, Unknown },
         { "antivirus, to look at", CheckKind.Antivirus, new ProtectionPart { HasAntivirus = false }, CheckResult.Watch, "Windows says it is off or out of date." },
         { "antivirus, unknown", CheckKind.Antivirus, new ProtectionPart(), CheckResult.Unknown, Unknown },
         { "firewall, normal", CheckKind.Firewall, new ProtectionPart { HasFirewall = true }, CheckResult.Good, "Active, according to Windows." },
         { "firewall, to look at", CheckKind.Firewall, new ProtectionPart { HasFirewall = false }, CheckResult.Watch, "Windows says it is off or badly set." },
         { "firewall, unknown", CheckKind.Firewall, new ProtectionPart(), CheckResult.Unknown, Unknown },
+        { "version, normal", CheckKind.WindowsVersion, Windows("Core", "26200.7462"), CheckResult.Good, "Windows 11 25H2: Microsoft plans updates until 12 Oct 2027." },
+        { "version of a company, normal", CheckKind.WindowsVersion, Windows("Enterprise", "22631.4602"), CheckResult.Good, "Windows 11 23H2: Microsoft plans updates until 10 Nov 2026." },
+        { "version, to look at", CheckKind.WindowsVersion, Windows("Professional", "22631.4602"), CheckResult.Watch, "Windows 11 23H2: Microsoft stopped its normal updates on 11 Nov 2025." },
+        { "version, Windows 10", CheckKind.WindowsVersion, Windows("Core", "19045.5247"), CheckResult.Watch, "Windows 10 22H2: Microsoft stopped its normal updates on 14 Oct 2025." },
+        { "version, other edition", CheckKind.WindowsVersion, Windows("EnterpriseS", "26100.2605"), CheckResult.Unknown, UnknownVersion },
+        { "version, server", CheckKind.WindowsVersion, Windows("ServerDatacenter", "26100.2605"), CheckResult.Unknown, UnknownVersion },
+        { "version, not known yet", CheckKind.WindowsVersion, Windows("Core", "29999.1"), CheckResult.Unknown, UnknownVersion },
+        { "version, unexpected", CheckKind.WindowsVersion, Windows("Core", "-26200"), CheckResult.Unknown, UnknownVersion },
+        { "version, without edition", CheckKind.WindowsVersion, Windows(null, "26200.7462"), CheckResult.Unknown, UnknownVersion },
+        { "version, unknown", CheckKind.WindowsVersion, new WindowsPart { EditionId = "Core" }, CheckResult.Unknown, Unknown },
+        { "restart for an update, unknown", CheckKind.Update, new WindowsPart(), CheckResult.Unknown, Unknown },
+        { "account control, normal", CheckKind.AccountControl, new SecurityPart { AsksBeforeChanges = true }, CheckResult.Good, "Windows asks before a program makes an important change." },
+        { "account control, to look at", CheckKind.AccountControl, new SecurityPart { AsksBeforeChanges = false }, CheckResult.Watch, "Windows lets programs make important changes without asking." },
+        { "account control, unknown", CheckKind.AccountControl, new SecurityPart(), CheckResult.Unknown, Unknown },
+        { "remote desktop, normal", CheckKind.RemoteDesktop, new SecurityPart { AcceptsRemoteDesktop = false }, CheckResult.Good, "Off." },
+        { "remote desktop, to look at", CheckKind.RemoteDesktop, new SecurityPart { AcceptsRemoteDesktop = true }, CheckResult.Watch, "On: another PC can ask to connect to this one." },
+        { "remote desktop, unknown", CheckKind.RemoteDesktop, new SecurityPart(), CheckResult.Unknown, Unknown },
+        { "encryption, normal", CheckKind.Encryption, new SecurityPart { IsEncrypted = true }, CheckResult.Good, "On." },
+        { "encryption, to look at", CheckKind.Encryption, new SecurityPart { IsEncrypted = false }, CheckResult.Watch, "Off." },
+        { "encryption, unknown", CheckKind.Encryption, new SecurityPart(), CheckResult.Unknown, Unknown },
+        { "secure boot, normal", CheckKind.SecureBoot, new SecurityPart { StartsSafely = true }, CheckResult.Good, "On." },
+        { "secure boot, to look at", CheckKind.SecureBoot, new SecurityPart { StartsSafely = false }, CheckResult.Watch, "Off." },
+        { "secure boot, unknown", CheckKind.SecureBoot, new SecurityPart(), CheckResult.Unknown, Unknown },
+        { "chip, normal", CheckKind.SecurityChip, new SecurityPart { Chip = SecurityChip.Current }, CheckResult.Good, "Present, version 2.0." },
+        { "chip, old", CheckKind.SecurityChip, new SecurityPart { Chip = SecurityChip.Old }, CheckResult.Watch, "Present, but in an old version." },
+        { "chip, missing", CheckKind.SecurityChip, new SecurityPart { Chip = SecurityChip.Missing }, CheckResult.Watch, "Windows sees none." },
+        { "chip, unknown", CheckKind.SecurityChip, new SecurityPart(), CheckResult.Unknown, Unknown },
+        { "memory integrity, normal", CheckKind.MemoryIntegrity, new SecurityPart { ProtectsMemory = true }, CheckResult.Good, "On." },
+        { "memory integrity, to look at", CheckKind.MemoryIntegrity, new SecurityPart { ProtectsMemory = false }, CheckResult.Watch, "Off." },
+        { "memory integrity, unknown", CheckKind.MemoryIntegrity, new SecurityPart(), CheckResult.Unknown, Unknown },
     };
 
     private static string Unknown => "Windows does not give this information.";
+
+    private static string UnknownVersion => "ShintView does not know until when Microsoft updates this version.";
 
     [AvaloniaTheory]
     [MemberData(nameof(Cases))]
@@ -76,6 +111,16 @@ public sealed class CheckTests
     [InlineData(CheckKind.Cable)]
     [InlineData(CheckKind.Power)]
     [InlineData(CheckKind.Battery)]
+    [InlineData(CheckKind.Antivirus)]
+    [InlineData(CheckKind.Firewall)]
+    [InlineData(CheckKind.WindowsVersion)]
+    [InlineData(CheckKind.WindowsUpdates)]
+    [InlineData(CheckKind.AccountControl)]
+    [InlineData(CheckKind.RemoteDesktop)]
+    [InlineData(CheckKind.Encryption)]
+    [InlineData(CheckKind.SecureBoot)]
+    [InlineData(CheckKind.SecurityChip)]
+    [InlineData(CheckKind.MemoryIntegrity)]
     public void WhatWasNotReadIsNeverAProblem(CheckKind kind)
     {
         var checks = PcChecks.Of(Of(new WindowsPart()));
@@ -150,13 +195,13 @@ public sealed class CheckTests
     }
 
     [AvaloniaFact]
-    public void EverythingIsFineIsOnlySaidWhenEverythingWasChecked()
+    public void NothingToReportIsOnlySaidWhenEverythingWasChecked()
     {
         Texts.Current.Use("en");
         var fine = new PcCheck(CheckKind.Update, CheckResult.Good);
         var unknown = new PcCheck(CheckKind.Antivirus, CheckResult.Unknown);
         var watch = new PcCheck(CheckKind.Restart, CheckResult.Watch, AlertLevel.Watch);
-        Assert.Equal("Everything is fine", CheckText.Headline([fine]));
+        Assert.Equal("Nothing to report", CheckText.Headline([fine]));
         Assert.Equal("Nothing to report in what was checked", CheckText.Headline([fine, unknown]));
         Assert.Equal("1 thing to look at", CheckText.Headline([fine, unknown, watch]));
         Assert.Equal("2 things to look at", CheckText.Headline([watch, watch]));
@@ -184,6 +229,8 @@ public sealed class CheckTests
     }
 
     private static ComponentsAnalysis Of(params PcPart[] parts) => new(new DateTimeOffset(2026, 3, 14, 15, 42, 0, TimeSpan.Zero), parts);
+
+    private static WindowsPart Windows(string? edition, string build) => new() { EditionId = edition, Build = build };
 
     private static ScreensPart Screen(double used, double? best) =>
         new([new PcScreen { Name = "Sample", Width = 1920, Height = 1080, Hertz = used, BestHertz = best }]);

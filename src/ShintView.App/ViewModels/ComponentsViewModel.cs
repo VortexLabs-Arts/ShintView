@@ -97,7 +97,7 @@ public sealed partial class ComponentsViewModel : PageViewModel
     public double DonePercent => 100.0 * Steps.Count(step => step.IsDone) / Steps.Count;
 
     [ObservableProperty]
-    public partial IReadOnlyList<CheckGroup> Groups { get; private set; } = [];
+    public partial IReadOnlyList<CheckSection> Sections { get; private set; } = [];
 
     [ObservableProperty]
     public partial string Headline { get; private set; } = "";
@@ -281,15 +281,11 @@ public sealed partial class ComponentsViewModel : PageViewModel
         }
 
         var checks = PcChecks.Of(analysis);
-        var rows = checks.Select(check => new CheckRow(check, analysis, _services.Pages)).ToLookup(row => row.Result);
-        Groups =
+        var rows = checks.Select(check => new CheckRow(check, analysis, _services.Pages)).ToLookup(row => PcChecks.IsAboutSecurity(row.Kind));
+        Sections =
         [
-            .. new[]
-            {
-                (Key: "check.group.watch", Result: CheckResult.Watch),
-                (Key: "check.group.good", Result: CheckResult.Good),
-                (Key: "check.group.unknown", Result: CheckResult.Unknown),
-            }.Where(group => rows[group.Result].Any()).Select(group => new CheckGroup(Text[group.Key], [.. rows[group.Result]])),
+            new(Text["components.security"], Text["components.security.note"], InGroups(rows[true])),
+            new(Text["components.hardware"], null, InGroups(rows[false])),
         ];
         Headline = CheckText.Headline(checks);
         Level = checks.Max(check => check.Level);
@@ -301,5 +297,19 @@ public sealed partial class ComponentsViewModel : PageViewModel
         }
 
         State = PageState.Ready;
+    }
+
+    private static IReadOnlyList<CheckGroup> InGroups(IEnumerable<CheckRow> rows)
+    {
+        var results = rows.ToLookup(row => row.Result);
+        return
+        [
+            .. new[]
+            {
+                (Key: "check.group.watch", Result: CheckResult.Watch),
+                (Key: "check.group.good", Result: CheckResult.Good),
+                (Key: "check.group.unknown", Result: CheckResult.Unknown),
+            }.Where(group => results[group.Result].Any()).Select(group => new CheckGroup(Text[group.Key], [.. results[group.Result]])),
+        ];
     }
 }

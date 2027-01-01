@@ -4,11 +4,19 @@ namespace ShintView.Core.Hardware;
 
 public enum CheckKind
 {
-    DriveHealth,
     Antivirus,
     Firewall,
-    Devices,
+    WindowsVersion,
+    WindowsUpdates,
     Update,
+    AccountControl,
+    RemoteDesktop,
+    Encryption,
+    SecureBoot,
+    SecurityChip,
+    MemoryIntegrity,
+    DriveHealth,
+    Devices,
     WindowsDrive,
     MemoryModules,
     MemorySpeed,
@@ -36,6 +44,7 @@ public sealed record PcCheck(CheckKind Kind, CheckResult Result, AlertLevel Leve
 public static class PcChecks
 {
     public const int LongestDaysWithoutRestart = 7;
+    public const int LongestDaysWithoutUpdate = 60;
     private const long SlowCable = 100_000_000;
     private const int WornBattery = 60;
     private const double SameSpeed = 0.95;
@@ -44,9 +53,11 @@ public static class PcChecks
     /// <summary>Tells what deserves attention, most serious first. A check without meaning on this PC, like the battery of a tower, is left out.</summary>
     public static IReadOnlyList<PcCheck> Of(ComponentsAnalysis analysis) => [.. All(analysis).OrderByDescending(check => check.Level)];
 
-    /// <summary>The time since the last restart is always known: alone, it does not make an analysis.</summary>
+    /// <summary>The version of Windows and the time since the last restart are always known: alone, they do not make an analysis.</summary>
     public static bool SaysSomething(ComponentsAnalysis analysis) =>
-        All(analysis).Any(check => check.Result != CheckResult.Unknown && check.Kind != CheckKind.Restart);
+        All(analysis).Any(check => check.Result != CheckResult.Unknown && check.Kind is not (CheckKind.WindowsVersion or CheckKind.Restart));
+
+    public static bool IsAboutSecurity(CheckKind kind) => kind < CheckKind.DriveHealth;
 
     private static IEnumerable<PcCheck> All(ComponentsAnalysis analysis)
     {
@@ -57,12 +68,25 @@ public static class PcChecks
         yield return Told(CheckKind.Antivirus, protection?.HasAntivirus, AlertLevel.High);
         yield return Told(CheckKind.Firewall, protection?.HasFirewall, AlertLevel.High);
 
+        var day = analysis.Day;
+        yield return Told(CheckKind.WindowsVersion, WindowsSupport.Find(analysis.Find<WindowsPart>()) is { } release ? day <= release.LastUpdate : null, AlertLevel.High);
+        yield return Told(CheckKind.WindowsUpdates, AreUpToDate(
+            analysis.Find<InstalledUpdatesPart>()?.LastBefore(day), analysis.Find<WaitingUpdatesPart>()?.CountOn(day), day));
+        yield return Told(CheckKind.Update, !analysis.Find<UpdatePart>()?.WaitsForRestart);
+
+        var security = analysis.Find<SecurityPart>();
+        yield return Told(CheckKind.AccountControl, security?.AsksBeforeChanges, AlertLevel.High);
+        yield return Told(CheckKind.RemoteDesktop, !security?.AcceptsRemoteDesktop);
+        yield return Told(CheckKind.Encryption, security?.IsEncrypted);
+        yield return Told(CheckKind.SecureBoot, security?.StartsSafely);
+        yield return Told(CheckKind.SecurityChip, security?.Chip is { } chip ? chip == SecurityChip.Current : null);
+        yield return Told(CheckKind.MemoryIntegrity, security?.ProtectsMemory);
+
         foreach (var check in ChecksOf(analysis.Find<DevicesPart>()))
         {
             yield return check;
         }
 
-        yield return Told(CheckKind.Update, !analysis.Find<UpdatePart>()?.WaitsForRestart);
         yield return Told(CheckKind.WindowsDrive, IsFast(drives.FirstOrDefault(drive => drive.HoldsWindows)?.Kind));
 
         var memory = analysis.Find<MemoryPart>();
@@ -95,6 +119,13 @@ public static class PcChecks
             yield return Told(CheckKind.Battery, battery?.KeptPercent is { } kept ? kept >= WornBattery : null);
         }
     }
+
+    private static bool? AreUpToDate(DateOnly? installed, int? waiting, DateOnly day) =>
+        waiting > 0 ? false
+        : installed is not { } last ? null
+        : day.DayNumber - last.DayNumber > LongestDaysWithoutUpdate ? false
+        : waiting == 0 ? true
+        : null;
 
     private static bool? AreHealthy(IReadOnlyList<PhysicalDrive> drives) =>
         drives.Any(drive => drive.Health is DriveHealth.Errors or DriveHealth.FailurePredicted) ? false

@@ -190,3 +190,13 @@ WM_DESTROY
 GetSystemMetrics
 ExtractIconEx
 MsiGetProductInfo
+WSCProductList
+IWSCProductList
+Tbsi_GetDeviceInfo
+TPM_DEVICE_INFO
+TBS_E_TPM_NOT_FOUND
+IUpdateSession
+IUpdateSearcher
+IAutomaticUpdates2
+IShellItem2
+PSGetPropertyKeyFromName

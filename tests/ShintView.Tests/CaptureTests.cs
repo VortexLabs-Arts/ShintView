@@ -199,13 +199,13 @@ public sealed class CaptureTests
     [MemberData(nameof(Looks))]
     public void Components(string theme, string language)
     {
-        using var scene = Open(theme, language);
+        using var scene = Open(theme, language, clock: new SampleWatch());
         scene.GoTo(scene.Shell.Components);
         Save(scene, "10-composants-0-premiere-fois", theme, language);
         var components = scene.AnalyzeComponents();
         Save(scene, "10-composants-1-tour-exemple", theme, language);
         components.Rows[3].IsOpen = true;
-        components.Groups[1].Rows[0].IsOpen = true;
+        components.Sections[0].Groups[0].Rows[0].IsOpen = true;
         Save(scene, "10-composants-2-details-exemple", theme, language, height: 2300);
         for (var turn = 1; turn <= AnalysisLimit.MostPerPeriod; turn++)
         {
@@ -216,13 +216,13 @@ public sealed class CaptureTests
 
         foreach (var (pc, number) in new[] { (ExamplePc.Laptop, 3), (ExamplePc.OldTower, 4) })
         {
-            using var other = Open(theme, language);
+            using var other = Open(theme, language, clock: new SampleWatch());
             other.Hardware.Pc = pc;
             other.AnalyzeComponents();
             Save(other, $"10-composants-{number}-{pc.Name}-exemple", theme, language, height: 1400);
         }
 
-        using var waiting = Open(theme, language);
+        using var waiting = Open(theme, language, clock: new SampleWatch());
         waiting.Hardware.Slow.UnionWith([PartKind.Graphics, PartKind.Drives]);
         waiting.Hardware.Broken.Add(PartKind.Board);
         waiting.AnalyzeComponents();
@@ -937,8 +937,8 @@ public sealed class CaptureTests
         Scene.Settle();
     }
 
-    private static Scene Open(string theme, string language, SampleState? state = null, bool isFirstLaunch = false) =>
-        new(ThemeOf(theme), language, state: state, isFirstLaunch: isFirstLaunch);
+    private static Scene Open(string theme, string language, SampleState? state = null, bool isFirstLaunch = false, TimeProvider? clock = null) =>
+        new(ThemeOf(theme), language, state: state, isFirstLaunch: isFirstLaunch, clock: clock);
 
     private static ThemeVariant ThemeOf(string theme) => theme == "clair" ? ThemeVariant.Light : ThemeVariant.Dark;
 

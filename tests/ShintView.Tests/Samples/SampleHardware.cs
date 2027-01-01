@@ -29,13 +29,16 @@ public sealed record ExamplePc(string Name, params PcPart[] Parts)
             new PcScreen { Name = "DELL U2419H", Width = 1920, Height = 1080, Hertz = 60, BestHertz = 75 },
         ]),
         new BatteryPart { IsPresent = false },
-        new WindowsPart { Edition = "Windows 11 Home", Version = "24H2", Build = "26100.2605" },
+        new WindowsPart { Edition = "Windows 11 Home", EditionId = "Core", Version = "24H2", Build = "26100.2605" },
         new DevicesPart([]),
         new CablePart { IsPlugged = true, BitsPerSecond = 1_000_000_000 },
         new RestartPart(TimeSpan.FromHours(9)),
         new UpdatePart(WaitsForRestart: false),
         new PowerPart { IsPluggedIn = true, SavesEnergy = false },
-        new ProtectionPart { HasAntivirus = true, HasFirewall = true });
+        new ProtectionPart { HasAntivirus = true, Antivirus = "Microsoft Defender Antivirus", HasFirewall = true },
+        new InstalledUpdatesPart(new DateOnly(2026, 3, 11)),
+        new WaitingUpdatesPart(0, new DateOnly(2026, 3, 14)),
+        new SecurityPart { StartsSafely = true, Chip = SecurityChip.Current, IsEncrypted = true, AsksBeforeChanges = true, ProtectsMemory = true, AcceptsRemoteDesktop = false });
 
     public static ExamplePc Laptop { get; } = new(
         "portable-amd",
@@ -46,13 +49,16 @@ public sealed record ExamplePc(string Name, params PcPart[] Parts)
         new DrivesPart([new PhysicalDrive { Name = "WD PC SN740", HoldsWindows = true, Kind = DriveKind.NvmeSsd, Size = 512 * DriveGigabyte, Health = DriveHealth.Good }]),
         new ScreensPart([new PcScreen { Width = 1920, Height = 1200, Hertz = 60, BestHertz = 60 }]),
         new BatteryPart { DesignedCapacity = 52_500, FullCapacity = 44_100 },
-        new WindowsPart { Edition = "Windows 11 Pro", Version = "23H2", Build = "22631.4602" },
+        new WindowsPart { Edition = "Windows 11 Pro", EditionId = "Professional", Version = "25H2", Build = "26200.7462" },
         new DevicesPart([new FaultyDevice(DeviceFault.NoDriver, "Fingerprint sensor")]),
         new CablePart(),
         new RestartPart(TimeSpan.FromDays(12)),
         new UpdatePart(WaitsForRestart: true),
         new PowerPart { IsPluggedIn = true, SavesEnergy = true },
-        new ProtectionPart { HasAntivirus = true, HasFirewall = true });
+        new ProtectionPart { HasAntivirus = true, Antivirus = "Microsoft Defender Antivirus", HasFirewall = true },
+        new InstalledUpdatesPart(new DateOnly(2026, 2, 12)),
+        new WaitingUpdatesPart(2, new DateOnly(2026, 3, 13)),
+        new SecurityPart { StartsSafely = true, Chip = SecurityChip.Current, IsEncrypted = false, AsksBeforeChanges = true, ProtectsMemory = false, AcceptsRemoteDesktop = false });
 
     public static ExamplePc OldTower { get; } = new(
         "vieux-pc-peu-bavard",
@@ -62,10 +68,12 @@ public sealed record ExamplePc(string Name, params PcPart[] Parts)
         new GraphicsPart([new GraphicsCard { Name = "AMD Radeon RX 560", IsDedicated = true }]),
         new DrivesPart([new PhysicalDrive { HoldsWindows = true, Kind = DriveKind.HardDisk, Size = 1000 * DriveGigabyte, Health = DriveHealth.Errors }]),
         new BatteryPart { IsPresent = false },
-        new WindowsPart { Edition = "Windows 10 Home", Version = "22H2", Build = "19045.5247" },
+        new WindowsPart { Edition = "Windows 10 Home", EditionId = "Core", Version = "22H2", Build = "19045.5247" },
         new DevicesPart([]),
         new CablePart { IsPlugged = true, BitsPerSecond = 100_000_000 },
-        new RestartPart(TimeSpan.FromDays(1)));
+        new RestartPart(TimeSpan.FromDays(1)),
+        new InstalledUpdatesPart(new DateOnly(2025, 10, 15)),
+        new SecurityPart { StartsSafely = false, Chip = SecurityChip.Missing, AsksBeforeChanges = true, AcceptsRemoteDesktop = false });
 }
 
 public sealed class SampleHardware : IHardware
