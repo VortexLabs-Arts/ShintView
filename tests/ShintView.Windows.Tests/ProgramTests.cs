@@ -28,8 +28,27 @@ public sealed class ProgramTests(ITestOutputHelper output)
         var closer = new ProgramCloser(_reader, TimeSpan.FromSeconds(2));
         Assert.False(await closer.CloseAsync(TestProgram.Location, TestContext.Current.CancellationToken));
         Assert.False(program.Process.HasExited);
-        await closer.ForceCloseAsync(TestProgram.Location, TestContext.Current.CancellationToken);
+        Assert.True(await closer.ForceCloseAsync(TestProgram.Location, TestContext.Current.CancellationToken));
         Assert.True(program.Process.HasExited);
+    }
+
+    [Fact]
+    public async Task ForcingLeavesAloneWhatWasOpenedAfterTheQuestion()
+    {
+        using var first = new TestProgram("stubborn");
+        first.WaitForWindow();
+        _reader.Read();
+        var closer = new ProgramCloser(_reader, TimeSpan.FromSeconds(2));
+        Assert.False(await closer.ForceCloseAsync(TestProgram.Location, TestContext.Current.CancellationToken));
+        Assert.False(first.Process.HasExited);
+        Assert.False(await closer.CloseAsync(TestProgram.Location, TestContext.Current.CancellationToken));
+
+        using var second = new TestProgram("stubborn");
+        second.WaitForWindow();
+        _reader.Read();
+        Assert.True(await closer.ForceCloseAsync(TestProgram.Location, TestContext.Current.CancellationToken));
+        Assert.True(first.Process.HasExited);
+        Assert.False(second.Process.HasExited);
     }
 
     [Fact]

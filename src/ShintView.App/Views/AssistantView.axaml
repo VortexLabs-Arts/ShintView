@@ -1,0 +1,170 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
+             xmlns:v="using:ShintView.App.Views"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.AssistantView"
+             x:DataType="vm:AssistantViewModel">
+  <Grid Margin="32,44,32,24" MaxWidth="1120" RowDefinitions="Auto,*">
+    <Grid Margin="0,0,0,20" ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="4" IsVisible="{Binding ShowsQuestions}">
+        <TextBlock Classes="display" Text="{t:Tr nav.assistant}" />
+        <TextBlock Classes="body soft" Text="{t:Tr assistant.help}" />
+      </StackPanel>
+      <StackPanel IsVisible="{Binding ShowsAnswer}">
+        <Button Classes="link" Margin="0,0,0,8" Command="{Binding ShowQuestionsCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Back}" />
+            <TextBlock Text="{t:Tr assistant.back}" />
+          </StackPanel>
+        </Button>
+        <TextBlock Classes="display" Text="{Binding Answer.Question}" />
+      </StackPanel>
+      <StackPanel IsVisible="{Binding ShowsChoice}">
+        <Button Classes="link" Margin="0,0,0,8" Command="{Binding ShowQuestionsCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Back}" />
+            <TextBlock Text="{t:Tr ai.back}" />
+          </StackPanel>
+        </Button>
+        <TextBlock Classes="display" Text="{t:Tr assistant.choose}" />
+        <TextBlock Classes="body soft" Margin="0,4,0,0" Text="{t:Tr ai.help}" />
+      </StackPanel>
+      <StackPanel IsVisible="{Binding ShowsJournal}">
+        <Button Classes="link" Margin="0,0,0,8" Command="{Binding ShowQuestionsCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Back}" />
+            <TextBlock Text="{t:Tr ai.back}" />
+          </StackPanel>
+        </Button>
+        <TextBlock Classes="display" Text="{t:Tr journal.title}" />
+        <TextBlock Classes="body soft" Margin="0,4,0,0" Text="{t:Tr journal.text}" />
+      </StackPanel>
+
+      <StackPanel Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Top" IsVisible="{Binding IsConnected}" Spacing="8">
+        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+          <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Spark}" Foreground="{DynamicResource InkSoft}" />
+          <TextBlock Classes="soft" Text="{Binding ConnectedText}" />
+        </StackPanel>
+        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+          <Button Classes="quiet small" Command="{Binding ChooseAiCommand}" Content="{t:Tr assistant.change}" IsVisible="{Binding !ShowsChoice}" />
+          <Button Classes="small" Command="{Binding DisconnectCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Unplug}" />
+              <TextBlock Text="{t:Tr assistant.disconnect}" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </StackPanel>
+    </Grid>
+
+    <ScrollViewer Grid.Row="1" IsVisible="{Binding ShowsQuestions}">
+      <StackPanel Margin="0,0,0,8" Spacing="20">
+        <c:Notice Text="{Binding LostText}" Dismiss="{Binding ForgetLostCommand}" IsVisible="{Binding HasLost}">
+          <Button Classes="small" Margin="0,0,8,0" Command="{Binding ChooseAiCommand}" Content="{t:Tr assistant.choose}" />
+        </c:Notice>
+
+        <v:QuestionField IsVisible="{Binding IsConnected}" />
+
+        <StackPanel Spacing="12">
+          <TextBlock Classes="heading" Text="{t:Tr assistant.questions}" IsVisible="{Binding !IsConnected}" />
+          <TextBlock Classes="heading" Text="{t:Tr assistant.questions.ready}" IsVisible="{Binding IsConnected}" />
+          <ItemsControl ItemsSource="{Binding Questions}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Columns="2" ColumnSpacing="12" RowSpacing="12" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ReadyQuestion">
+                <Button Classes="choice"
+                        AutomationProperties.Name="{Binding Text.Value}"
+                        Command="{Binding $parent[UserControl].((vm:AssistantViewModel)DataContext).AskQuestionCommand}"
+                        CommandParameter="{Binding}">
+                  <DockPanel HorizontalSpacing="12">
+                    <c:LineIcon Width="20" Height="20" Data="{Binding Icon, Converter={x:Static t:Converters.Icon}}" Foreground="{DynamicResource InkSoft}" />
+                    <TextBlock Classes="body" Text="{Binding Text.Value}" />
+                  </DockPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <Border Classes="card" Padding="20,16" IsVisible="{Binding ShowsInvitation}">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <c:LineIcon Width="24" Height="24" Data="{StaticResource Icon.Spark}" Foreground="{DynamicResource InkSoft}" />
+            <StackPanel Grid.Column="1" Margin="16,0" Spacing="4">
+              <TextBlock Classes="strong" Text="{t:Tr assistant.invite.title}" />
+              <TextBlock Classes="body soft" AutomationProperties.LiveSetting="Polite" Text="{Binding Invitation}" />
+            </StackPanel>
+            <Button Grid.Column="2" Command="{Binding ChooseAiCommand}" Content="{t:Tr assistant.choose}" />
+          </Grid>
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding HasEarlier}">
+          <StackPanel>
+            <DockPanel Margin="20,16,20,12">
+              <TextBlock DockPanel.Dock="Right" Classes="small soft" Text="{t:Tr assistant.earlier.kept}" />
+              <TextBlock Classes="heading" Text="{t:Tr assistant.earlier}" />
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Earlier}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AnswerViewModel">
+                  <Button Classes="row"
+                          MinHeight="44"
+                          AutomationProperties.Name="{Binding Question}"
+                          Command="{Binding $parent[UserControl].((vm:AssistantViewModel)DataContext).ShowEarlierCommand}"
+                          CommandParameter="{Binding}">
+                    <DockPanel HorizontalSpacing="12">
+                      <c:LineIcon DockPanel.Dock="Right" Width="16" Height="16" Data="{StaticResource Icon.Right}" Foreground="{DynamicResource InkSoft}" />
+                      <TextBlock Classes="trim" Text="{Binding Question}" />
+                    </DockPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Button Classes="link" Command="{Binding ShowJournalCommand}" IsVisible="{Binding HasJournal}">
+          <TextBlock Text="{t:Tr journal.title}" />
+        </Button>
+      </StackPanel>
+    </ScrollViewer>
+
+    <ScrollViewer Grid.Row="1" IsVisible="{Binding ShowsAnswer}">
+      <StackPanel Margin="0,0,0,8" Spacing="20">
+        <v:AnswerView DataContext="{Binding Answer}" />
+        <v:QuestionField IsVisible="{Binding IsConnected}" IsFollowUp="True" />
+      </StackPanel>
+    </ScrollViewer>
+
+    <v:AiChoiceView Grid.Row="1" DataContext="{Binding Choice}" IsVisible="{Binding $parent[UserControl].((vm:AssistantViewModel)DataContext).ShowsChoice}" />
+
+    <ScrollViewer Grid.Row="1" IsVisible="{Binding ShowsJournal}">
+      <StackPanel Margin="0,0,0,8" Spacing="16">
+        <TextBlock Classes="soft" Text="{t:Tr journal.empty}" IsVisible="{Binding !HasJournal}" />
+        <Border Classes="card" IsVisible="{Binding HasJournal}">
+          <ItemsControl ItemsSource="{Binding Journal}">
+            <ItemsControl.Styles>
+              <Style Selector="ContentPresenter:not(:nth-child(1)) > Border.entry">
+                <Setter Property="BorderThickness" Value="0,1,0,0" />
+              </Style>
+            </ItemsControl.Styles>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:JournalRow">
+                <Border Classes="entry" MinHeight="44" Padding="20,0" BorderBrush="{DynamicResource Line}">
+                  <DockPanel HorizontalSpacing="16">
+                    <TextBlock DockPanel.Dock="Right" Classes="soft" Text="{Binding Time}" />
+                    <TextBlock Classes="trim" Text="{Binding Text}" />
+                  </DockPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+        <Button Command="{Binding ClearJournalCommand}" Content="{t:Tr journal.clear}" IsVisible="{Binding HasJournal}" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

@@ -18,10 +18,10 @@ public sealed class SamplePrograms : IProgramActions
         return Task.FromResult(ClosesNicely);
     }
 
-    public Task ForceCloseAsync(string programId, CancellationToken cancellation)
+    public Task<bool> ForceCloseAsync(string programId, CancellationToken cancellation)
     {
         Forced.Add(programId);
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
 }
 
@@ -39,23 +39,55 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
 
     public ScanProgress? Progress { get; set; }
 
+    public TimeSpan Pace { get; set; }
+
     public List<string> Recycled { get; } = [];
 
     public List<bool> Scans { get; } = [];
+
+    public int ScansNow { get; private set; }
+
+    public int MostScansAtOnce { get; private set; }
+
+    public TaskCompletionSource? PendingEnd { get; set; }
 
     public async Task<DiskTree> ScanAsync(
         DiskDrive drive, bool readsProtected, IProgress<ScanProgress> progress, CancellationToken cancellation)
     {
         Scans.Add(readsProtected);
         ScannedRoots.Add(drive.Root);
+        MostScansAtOnce = Math.Max(MostScansAtOnce, ++ScansNow);
+        try
+        {
+            return await ReadAsync(readsProtected, progress, cancellation);
+        }
+        finally
+        {
+            if (PendingEnd is { } end)
+            {
+                await end.Task;
+            }
+
+            ScansNow--;
+        }
+    }
+
+    private async Task<DiskTree> ReadAsync(bool readsProtected, IProgress<ScanProgress> progress, CancellationToken cancellation)
+    {
         if (readsProtected && !CanReadProtected)
         {
-            throw new IOException();
+            throw RefusesRights ? new OperationCanceledException() : new IOException();
         }
 
         if (Progress is { } reached)
         {
             progress.Report(reached);
+        }
+
+        for (var percent = 0; percent < 100 && Pace > TimeSpan.Zero; percent += 5)
+        {
+            progress.Report(new ScanProgress(percent * 6_800, percent));
+            await Task.Delay(Pace / 20, cancellation);
         }
 
         return PendingScan is { } pending ? await pending.Task.WaitAsync(cancellation) : SampleDisk.Build();
@@ -67,6 +99,8 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
 
     public bool CanReadProtected { get; set; } = true;
 
+    public bool RefusesRights { get; set; }
+
     public UninstallResult UninstallResult { get; set; }
 
     public HashSet<string> NoLongerInstalled { get; } = [];
@@ -77,6 +111,8 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
 
     private static readonly string[] Applications =
         ["Baldur's Gate 3", "Hogwarts Legacy", "Adobe Photoshop 2025", "Microsoft Office", "Blender 4.5"];
+
+    public List<FoundItem> MoreApplications { get; } = [];
 
     public List<DiskFilter> Searches { get; } = [];
 
@@ -108,6 +144,7 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
                 Application("Adobe Photoshop 2025", FileCategory.Applications, 300, "Program Files", "Adobe"),
                 Application("Microsoft Office", FileCategory.Applications, 640, "Program Files", "Microsoft Office") with { IsEstimated = true },
                 Application("Blender 4.5", FileCategory.Applications, 45, "Program Files", "Blender") with { Size = 0 },
+                .. MoreApplications,
             ]),
             DiskFilter.Grown => new(
                 [Grown(9.1, "Users", "Camille", "AppData", "Local"), Grown(6.4, "Users", "Camille", "Videos", "Captures")],
@@ -132,7 +169,7 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
         FoundItem Grown(double gigabytes, params string[] path) => Item(path) with { Growth = (long)(gigabytes * (1L << 30)) };
     }
 
-    public async Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies)
+    public async Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies, FoundItem? expected = null)
     {
         if (PendingRecycle is { } pending)
         {
@@ -148,6 +185,13 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
         return RecycleResult;
     }
 
+    public ProtectedPlaces Places { get; set; } = new(
+        Installed.Where(application => application.InstallFolder is not null)
+            .Select(application => new ApplicationPlace(application.InstallFolder!, application.Name, IsProven: true)),
+        [], [], []);
+
+    public Task<ProtectedPlaces> FindProtectedAsync() => Task.FromResult(Places);
+
     public void ShowInFolder(string path)
     {
     }
@@ -158,13 +202,66 @@ public sealed class SampleDiskActions(params DiskDrive[] drives) : IDiskActions
         return Task.FromResult(UninstallResult);
     }
 
+    public static IReadOnlyList<FoundItem> Installed { get; } =
+    [
+        Registered("Hogwarts Legacy", "Warner Bros. Games", @"C:\Program Files (x86)\Steam\steamapps\common\Hogwarts Legacy", "1.0.3", 78.4, 210),
+        Registered("Baldur's Gate 3", "Larian Studios", @"C:\Program Files (x86)\Steam\steamapps\common\Baldurs Gate 3", "4.1.1", 61.2, 75),
+        Registered("Adobe Photoshop 2025", "Adobe Inc.", @"C:\Program Files\Adobe", "26.1", 4.9, 300),
+        Registered("Microsoft Office", "Microsoft Corporation", @"C:\Program Files\Microsoft Office", "16.0.17928", 3.2, 640),
+        Registered("Blender 4.2", "Blender Foundation", @"C:\Users\Camille\AppData\Local\Programs\Blender 4.2", "4.2.1", 0.9, 400),
+        Registered("Google Chrome", "Google LLC", @"C:\Program Files\Google\Chrome\Application", "133.0.6943.98", 0.7, 9),
+        Registered("Discord", "Discord Inc.", @"C:\Users\Camille\AppData\Local\Discord", "1.0.9184", 0.4, 31),
+        Registered("Spotify", "Spotify AB", @"C:\Users\Camille\AppData\Roaming\Spotify", "1.2.57", 0.3, 120),
+        Registered("Ollama", "Ollama", @"C:\Users\Camille\AppData\Local\Programs\Ollama", "0.5.7", 0.2, 18),
+        Registered("HandBrake", null, "", "1.9.0", 0.1, null),
+        Registered("Blender 4.5", "Blender Foundation", @"C:\Program Files\Blender", "4.5.0", 0, 45),
+    ];
+
+    public bool CannotReadApplications { get; set; }
+
+    public async Task<IReadOnlyList<FoundItem>> FindApplicationsAsync() => CannotReadApplications
+        ? throw new IOException()
+        : await Task.FromResult<FoundItem[]>([.. Installed.Where(application => !NoLongerInstalled.Contains(application.Name))]);
+
+    private static FoundItem Registered(string name, string? publisher, string folder, string version, double gigabytes, int? days) => new(
+        name, folder.Length > 0 ? folder : publisher ?? "", (long)(gigabytes * (1L << 30)), days is { } age ? SamplePc.Now.AddDays(-age) : null, FileCategory.Applications)
+    {
+        ApplicationId = name,
+        Publisher = publisher,
+        Version = version,
+        Icon = folder.Length > 0 ? $@"{folder}\{name}.exe" : null,
+        IsEstimated = gigabytes > 0,
+    };
+
     public Task<IReadOnlySet<string>> FindInstalledAsync() =>
         Task.FromResult<IReadOnlySet<string>>(Applications.Except(NoLongerInstalled).ToHashSet());
 }
 
 public sealed class SampleIcons : IProgramIcons
 {
-    public IconPixels? Load(string programId) => null;
+    private const int Side = 32;
+
+    // A plain disc for the installed applications only.
+    public IconPixels? Load(string programId)
+    {
+        var index = SampleDiskActions.Installed.Index().FirstOrDefault(one => one.Item.Icon == programId, (-1, null!)).Index;
+        if (index < 0)
+        {
+            return null;
+        }
+
+        var pixels = new byte[Side * Side * 4];
+        for (var place = 0; place < Side * Side; place++)
+        {
+            var (x, y) = (place % Side - 15.5, place / Side - 15.5);
+            pixels[place * 4] = (byte)(60 + (index * 90 % 180));
+            pixels[place * 4 + 1] = (byte)(60 + (index * 50 % 130));
+            pixels[place * 4 + 2] = (byte)(60 + (index * 130 % 190));
+            pixels[place * 4 + 3] = (byte)(255 * Math.Clamp(15.5 - Math.Sqrt((x * x) + (y * y)), 0, 1));
+        }
+
+        return new IconPixels(Side, Side, pixels);
+    }
 }
 
 public sealed class SampleSounds : ISoundPlayer

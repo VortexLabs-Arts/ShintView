@@ -11,13 +11,13 @@ public static class PartText
 
     public static void Describe(PartRow row)
     {
-        row.Name = Text[NameKey(row.Kind)];
-        row.Sentence = row.IsRead ? SentenceOf(row.Part) : Text["part.reading"];
+        row.Name = NameOf(row.Kind);
+        row.Sentence = SentenceOf(row.Part);
         row.HasProblem = row.Part is DrivesPart failing && failing.Drives.Any(IsSick);
-        row.Groups = row.IsRead && row.Part is { } part and not BatteryPart { IsPresent: false } ? FactsOf(part) : [];
+        row.Groups = row.Part is { } part and not BatteryPart { IsPresent: false } ? FactsOf(part) : [];
     }
 
-    private static string NameKey(PartKind kind) => kind switch
+    public static string NameOf(PartKind kind) => Text[kind switch
     {
         PartKind.Processor => "measure.processor.any",
         PartKind.Board => "part.board",
@@ -26,8 +26,21 @@ public static class PartText
         PartKind.Drives => "part.drives",
         PartKind.Screens => "part.screens",
         PartKind.Battery => "part.battery",
+        PartKind.Devices => "check.devices.name",
+        PartKind.Cable => "check.cable.name",
+        PartKind.Restart => "check.restart.name",
+        PartKind.Update => "check.update.name",
+        PartKind.Power => "check.power.name",
+        PartKind.Protection => "part.protection",
+        PartKind.InstalledUpdates => "part.updates.installed",
+        PartKind.WaitingUpdates => "part.updates.waiting",
+        PartKind.Security => "part.security",
         _ => "part.windows",
-    };
+    }];
+
+    public static string? Rate(double? hertz) => hertz is { } rate ? $"{rate.ToString("0.#", Culture)}\u00A0Hz" : null;
+
+    public static string MemorySpeed(int speed) => $"{Number(speed)}\u00A0MT/s";
 
     private static string SentenceOf(PcPart? part) => part switch
     {
@@ -98,7 +111,7 @@ public static class PartText
     private static string ScreensSentence(IReadOnlyList<PcScreen> screens)
     {
         var list = string.Join(", ", screens.Select(screen => Definition(screen) is { } definition
-            ? Rate(screen) is { } rate ? Text.Format("part.screens.item", ("definition", definition), ("rate", rate)) : definition
+            ? Rate(screen.Hertz) is { } rate ? Text.Format("part.screens.item", ("definition", definition), ("rate", rate)) : definition
             : Text["measure.unavailable"]));
         return screens.Count == 1 ? $"{list}." : Text.Format("part.screens.many", ("count", Number(screens.Count)), ("list", list));
     }
@@ -131,7 +144,7 @@ public static class PartText
             [
                 Fact("part.memory.amount", memory.Total is { } total ? Texts.Format.Size(total) : null),
                 Fact("part.memory.kind", memory.Kind),
-                Fact("part.memory.speed", memory.Speed is { } speed ? $"{Number(speed)}\u00A0MT/s" : null),
+                Fact("part.memory.speed", memory.Speed is { } speed ? MemorySpeed(speed) : null),
                 Fact("part.memory.modules", Number(memory.Modules)),
                 Fact("part.memory.free", Number(memory.Slots - memory.Modules)),
             ]),
@@ -161,7 +174,7 @@ public static class PartText
         ScreensPart screens => Groups(screens.Screens, screen => screen.Name, screen =>
         [
             Fact("part.screens.definition", Definition(screen)),
-            Fact("part.screens.rate", Rate(screen)),
+            Fact("part.screens.rate", Rate(screen.Hertz)),
         ]),
         BatteryPart battery =>
         [
@@ -201,8 +214,6 @@ public static class PartText
 
     private static string? Definition(PcScreen screen) =>
         screen is { Width: { } width, Height: { } height } ? $"{width}\u00A0×\u00A0{height}" : null;
-
-    private static string? Rate(PcScreen screen) => screen.Hertz is { } hertz ? $"{hertz.ToString("0.#", Culture)}\u00A0Hz" : null;
 
     private static string? Energy(long? milliwattHours) =>
         milliwattHours is { } energy ? $"{(energy / 1000.0).ToString("0.0", Culture)}\u00A0Wh" : null;

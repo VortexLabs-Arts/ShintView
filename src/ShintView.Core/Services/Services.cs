@@ -1,7 +1,9 @@
 using ShintView.Core.Alerts;
+using ShintView.Core.Assistant;
 using ShintView.Core.Disk;
 using ShintView.Core.Hardware;
 using ShintView.Core.Measures;
+using ShintView.Core.Programs;
 
 namespace ShintView.Core.Services;
 
@@ -16,7 +18,7 @@ public interface IProgramActions
 {
     Task<bool> CloseAsync(string programId, CancellationToken cancellation);
 
-    Task ForceCloseAsync(string programId, CancellationToken cancellation);
+    Task<bool> ForceCloseAsync(string programId, CancellationToken cancellation);
 }
 
 public sealed record IconPixels(int Width, int Height, byte[] Bgra);
@@ -54,6 +56,14 @@ public sealed record FoundItem(string Name, string Location, long Size, DateTime
 
     public string? ApplicationId { get; init; }
 
+    public string? Publisher { get; init; }
+
+    public string? InstallFolder => ApplicationId is not null && Location.Contains('\\', StringComparison.Ordinal) ? Location : null;
+
+    public string? Version { get; init; }
+
+    public string? Icon { get; init; }
+
     public bool IsEstimated { get; init; }
 
     public long? Growth { get; init; }
@@ -61,7 +71,10 @@ public sealed record FoundItem(string Name, string Location, long Size, DateTime
     public CopyOf? Copy { get; init; }
 }
 
-public sealed record FoundItems(IReadOnlyList<FoundItem> Items, DateTime? ComparedWith = null);
+public sealed record FoundItems(IReadOnlyList<FoundItem> Items, DateTime? ComparedWith = null)
+{
+    public int Total { get; init; } = Items.Count;
+}
 
 public enum RecycleResult
 {
@@ -96,13 +109,17 @@ public interface IDiskActions
 
     Task<FoundItems> FindAsync(DiskTree tree, DiskFilter filter, IProgress<double> progress, CancellationToken cancellation);
 
-    Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies);
+    Task<RecycleResult> RecycleAsync(string path, IReadOnlyList<string> otherCopies, FoundItem? expected = null);
 
     void ShowInFolder(string path);
 
     Task<UninstallResult> UninstallAsync(string applicationId);
 
+    Task<IReadOnlyList<FoundItem>> FindApplicationsAsync();
+
     Task<IReadOnlySet<string>> FindInstalledAsync();
+
+    Task<ProtectedPlaces> FindProtectedAsync();
 }
 
 public interface ISoundPlayer
@@ -122,4 +139,108 @@ public interface IHardware
     Task<PcPart?> ReadAsync(PartKind kind);
 }
 
-public sealed record AppServices(IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds, IProgramIcons Icons, IUpdates Updates, IHardware Hardware);
+public enum WindowsPage
+{
+    Display,
+    Cable,
+    Update,
+    Drivers,
+    Power,
+    Security,
+    Drives,
+    Applications,
+    Encryption,
+    AccountControl,
+    RemoteDesktop,
+}
+
+public interface IWindowsPages
+{
+    void Open(WindowsPage page);
+}
+
+public sealed record AnalysisServices(AnalysisFile File, IWindowsPages Pages)
+{
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+}
+
+public enum AiTrial
+{
+    Passed,
+    NoAnswer,
+    CannotUseTools,
+}
+
+public enum AiInstall
+{
+    Done,
+    Cut,
+    NoSpace,
+}
+
+public interface ILocalAi
+{
+    SuggestedAi? Suggestion { get; }
+
+    Task<AiSearch> FindAsync(string? address, CancellationToken cancellation);
+
+    Task<bool> OpenAsync(AiSoftware software);
+
+    long FreeSpaceFor(AiSoftware software);
+
+    Task<AiTrial> TryAsync(LocalModel model, CancellationToken cancellation);
+
+    Task<AssistantReply?> AskAsync(LocalModel model, AiQuestion question, CancellationToken cancellation);
+
+    Task<AiSentence> SayAsync(LocalModel model, AssistantReply reply, AiFacts facts, CancellationToken cancellation);
+
+    Task ReleaseAsync(LocalModel model);
+
+    Task<AiInstall> InstallAsync(AiSoftware software, IProgress<double> progress, CancellationToken cancellation);
+}
+
+public interface IStartupPrograms
+{
+    Task<IReadOnlyList<StartupEntry>> FindAsync();
+
+    Task ChangeAsync(StartupEntry entry, bool isEnabled);
+
+    Task<IReadOnlyList<StartupApplication>> FindApplicationsAsync();
+
+    Task AddAsync(StartupApplication application);
+
+    Task<RecycleResult> RemoveAsync(StartupEntry entry);
+
+    void OpenWindowsSettings();
+}
+
+public interface IProgramCards
+{
+    Task<ProgramCard> ReadAsync(string programId);
+
+    Task<ProgramCard> FindAsync(string? folder, string? publisher);
+}
+
+public interface IRecycleBin
+{
+    Task<long?> MeasureAsync();
+
+    void Open();
+}
+
+public interface IBrowser
+{
+    void Open(Uri page);
+}
+
+public sealed record AssistantServices(
+    ILocalAi Ai, IStartupPrograms Startup, IProgramCards Cards, IRecycleBin Bin, IBrowser Browser)
+{
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+}
+
+public sealed record AppServices(
+    IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds, IProgramIcons Icons, IUpdates Updates, IHardware Hardware, AnalysisServices Analysis)
+{
+    public AssistantServices? Assistant { get; init; }
+}

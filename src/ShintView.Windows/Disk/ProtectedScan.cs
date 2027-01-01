@@ -20,6 +20,8 @@ public sealed class ProtectedScan(string scanner, string? fingerprint)
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
+    public event Action? Answered;
+
     public DiskTree Run(DiskDrive drive, IProgress<ScanProgress> progress, CancellationToken cancellation)
     {
         // Kept open until the end, so that nobody can replace the program after its fingerprint was checked.
@@ -42,6 +44,8 @@ public sealed class ProtectedScan(string scanner, string? fingerprint)
         }
         catch (Exception) when (cancellation.IsCancellationRequested)
         {
+            pipe.Dispose();
+            PInvoke.WaitForSingleObject(process, (uint)Patience.TotalMilliseconds);
             throw new OperationCanceledException(cancellation);
         }
         catch (InvalidDataException error)
@@ -71,6 +75,7 @@ public sealed class ProtectedScan(string scanner, string? fingerprint)
 
     private unsafe SafeProcessHandle Start(string arguments)
     {
+        int error;
         fixed (char* verb = "runas", file = scanner, parameters = arguments)
         {
             var request = new SHELLEXECUTEINFOW
@@ -82,13 +87,15 @@ public sealed class ProtectedScan(string scanner, string? fingerprint)
                 lpFile = file,
                 lpParameters = parameters,
             };
-            if (PInvoke.ShellExecuteEx(ref request))
+            var isStarted = PInvoke.ShellExecuteEx(ref request);
+            error = Marshal.GetLastPInvokeError();
+            Answered?.Invoke();
+            if (isStarted)
             {
                 return new SafeProcessHandle(request.hProcess, ownsHandle: true);
             }
         }
 
-        var error = Marshal.GetLastPInvokeError();
         throw error == (int)WIN32_ERROR.ERROR_CANCELLED
             ? new OperationCanceledException()
             : new IOException("The scanner did not start.", new Win32Exception(error));

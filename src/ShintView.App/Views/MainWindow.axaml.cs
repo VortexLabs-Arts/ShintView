@@ -10,7 +10,15 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Activated += async (_, _) => await ((DataContext as ShellViewModel)?.Disk.ForgetUninstalledAsync() ?? Task.CompletedTask);
+        Activated += (_, _) =>
+        {
+            if (DataContext is ShellViewModel shell)
+            {
+                _ = shell.Disk.RefreshPlaceAsync();
+                _ = shell.Disk.ForgetUninstalledAsync();
+                _ = shell.Programs.RefreshAsync();
+            }
+        };
     }
 
     public void FitInto(Size area)

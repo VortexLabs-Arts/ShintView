@@ -3,6 +3,7 @@ using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
+using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using ShintView.Core.Disk;
 using ShintView.Core.Services;
@@ -138,6 +139,39 @@ public sealed class DiskTests(ITestOutputHelper output) : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task AnAnalysisStoppedAtTheVeryEndIsNotRemembered(int look)
+    {
+        using var drive = new TestDrive();
+        drive.Write(@"Work\small.bin", Megabyte, 1);
+        using var stop = new CancellationTokenSource();
+        _clock.WhenRead = () =>
+        {
+            if (--look == 0)
+            {
+                stop.Cancel();
+            }
+        };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Disk.ScanAsync(drive.Drive, readsProtected: false, new Progress<ScanProgress>(), stop.Token));
+        Assert.Empty(Directory.GetFiles(_memory));
+    }
+
+    [Fact]
+    public void AStoppedScannerIsReallyGone()
+    {
+        var drive = WindowsDisk.Drives.Single(drive => drive.Root == @"C:\");
+        var scan = new ProtectedScan(Places.Scanner, FingerprintOf(Places.Scanner));
+        for (var time = 0; time < 3; time++)
+        {
+            using var stop = new CancellationTokenSource();
+            Assert.ThrowsAny<OperationCanceledException>(() => scan.Run(drive, new Direct(_ => stop.Cancel()), stop.Token));
+            Assert.Empty(Process.GetProcessesByName("ShintView.Scanner"));
+        }
+    }
+
     [Fact]
     public void TheRealWindowShowsTheRealDrive()
     {
@@ -163,6 +197,94 @@ public sealed class DiskTests(ITestOutputHelper output) : IDisposable
         app.Find("Holidays.mkv, 1.3\u00A0GB");
         RunningApp.Capture("13 disque gros et anciens");
         app.Quit();
+    }
+
+    [Fact]
+    public void TheRealWindowOffersTheFastAnalysisFirst()
+    {
+        using var drive = new TestDrive();
+        drive.Reserve(@"Archives\Backup.zip", 700L * Megabyte, DateTime.UtcNow);
+        drive.Reserve(@"Closed\hidden.bin", 1200L * Megabyte, DateTime.UtcNow);
+        Close(drive.Root + "Closed");
+        using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, Language = "en" });
+        app.ChooseDrive(drive.Root);
+        app.Find("Fast analysis", ControlType.Button);
+        RunningApp.Capture("19 disque analyse rapide");
+        app.Click("Fast analysis", ControlType.Button);
+        app.Find("Analyze again", ControlType.Button);
+        app.Find("Closed, 1.2\u00A0GB");
+        app.Quit();
+    }
+
+    [Fact]
+    public void TheRealWindowFollowsTheBinEmptiedByWindows()
+    {
+        using var drive = new TestDrive();
+        var file = drive.Write(@"Work\big.bin", 300 * Megabyte, 1);
+        using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, Language = "en" });
+        app.AnalyzeDrive(drive.Root);
+        PowerShell.Run($"Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('{file}', 'OnlyErrorDialogs', 'SendToRecycleBin')");
+        Assert.False(File.Exists(file));
+        var total = Format(drive.Drive.Total);
+        var full = Wait("the full bin", $"Recycle Bin: {Format(BinSize())}");
+        var usedBefore = Wait("the place used", $"{Format(drive.Drive.Used)} of {total}");
+        RunningApp.Capture("15 corbeille pleine");
+
+        PowerShell.Run($"Clear-RecycleBin -DriveLetter {drive.Root[0]} -Force");
+        var now = BinSize();
+        var empty = Wait("the emptied bin", now == 0 ? "Recycle Bin empty" : $"Recycle Bin: {Format(now)}");
+        var usedAfter = Wait("the place freed", $"{Format(drive.Drive.Used)} of {total}");
+        RunningApp.Capture("16 corbeille videe par Windows");
+        output.WriteLine($"{full}, {usedBefore}, then {empty}, {usedAfter}");
+        Assert.NotEqual(full, empty);
+        Assert.NotEqual(usedBefore, usedAfter);
+        app.Quit();
+
+        static long BinSize() => new WindowsBin().MeasureAsync().Result!.Value;
+
+        static string Format(long size) => new Core.Languages.Formatter(new Core.Languages.Localizer()).Size(size);
+
+        string Wait(string what, string text) => RunningApp.WaitFor(what, () => app.Shows(text) ? text : null, seconds: 15);
+    }
+
+    [Fact]
+    public void TheRealWindowSortsAndSearchesWithoutReadingAgain()
+    {
+        using var drive = new TestDrive();
+        drive.Reserve("Alpha.bin", 100 * Megabyte, new DateTime(2024, 1, 5, 0, 0, 0, DateTimeKind.Utc));
+        drive.Reserve("bravo.bin", 300 * Megabyte, new DateTime(2022, 1, 5, 0, 0, 0, DateTimeKind.Utc));
+        drive.Reserve("Été.bin", 200 * Megabyte, new DateTime(2023, 1, 5, 0, 0, 0, DateTimeKind.Utc));
+        drive.Reserve(@"Holiday\summer été.bin", 50 * Megabyte, new DateTime(2021, 1, 5, 0, 0, 0, DateTimeKind.Utc));
+        using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, Language = "en" });
+        app.AnalyzeDrive(drive.Root);
+        Expect("Folders and files", "bravo", "Été", "Alpha");
+        app.Click("Name", ControlType.Button);
+        Expect("Folders and files", "Alpha", "bravo", "Été");
+        app.Click("Name", ControlType.Button);
+        Expect("Folders and files", "Été", "bravo", "Alpha");
+        app.Click("Modified", ControlType.Button);
+        Expect("Folders and files", "Alpha", "Été", "bravo");
+        RunningApp.Capture("17 tri par date");
+        app.Click("Size", ControlType.Button);
+        app.Click("Size", ControlType.Button);
+        Expect("Folders and files", "Alpha", "Été", "bravo");
+
+        drive.Write("ete too late.bin", 1000, 1);
+        app.Find("Search by name", ControlType.Edit).AsTextBox().Text = "ete";
+        const string Note = "Items found: 2. Double-click one to see it on the map.";
+        app.Find(Note, ControlType.Text);
+        Expect(Note, "summer été", "Été");
+        RunningApp.Capture("18 recherche");
+        app.Quit();
+
+        void Expect(string list, params string[] names) => RunningApp.WaitFor($"{string.Join(", ", names)} in this order", () =>
+        {
+            var rows = app.Find(list, ControlType.List).FindAllChildren(condition => condition.ByControlType(ControlType.ListItem))
+                .OrderBy(row => row.BoundingRectangle.Top)
+                .Select(row => names.FirstOrDefault(name => row.Name.StartsWith($"{name}.bin", StringComparison.Ordinal)))
+                .OfType<string>();
+            return rows.SequenceEqual(names) ? "found" : null;
+        });
     }
 
     [Fact]
@@ -266,7 +388,13 @@ public sealed class DiskTests(ITestOutputHelper output) : IDisposable
     {
         public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
 
-        public override DateTimeOffset GetUtcNow() => Now;
+        public Action? WhenRead { get; set; }
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            WhenRead?.Invoke();
+            return Now;
+        }
     }
 
     [Fact]

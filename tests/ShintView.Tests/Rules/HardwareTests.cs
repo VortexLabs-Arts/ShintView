@@ -56,7 +56,7 @@ public sealed class HardwareTests
             SampleMemoryTable.Bank(1), SampleMemoryTable.Module(1, 0x7FFF, 0x22, 5600, longSize: 32768, realSpeed: 6000),
             SampleMemoryTable.Empty(1), SampleMemoryTable.Module(1, 16384, 0x22, 6000, realSpeed: 5200), SampleMemoryTable.Empty(1));
         Assert.Equal(
-            new MemoryPart { Total = 48L << 30, Kind = "DDR5", Speed = 5200, Modules = 2, Slots = 4 }, MemoryTable.Read(table));
+            new MemoryPart { Total = 48L << 30, Kind = "DDR5", Speed = 5200, RatedSpeed = 5600, Modules = 2, Slots = 4 }, MemoryTable.Read(table));
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class HardwareTests
         var table = SampleMemoryTable.Of(
             SampleMemoryTable.Bank(1, use: 5), SampleMemoryTable.Module(1, 16, 9, 0),
             SampleMemoryTable.Bank(2), SampleMemoryTable.Module(2, 8192, 0x1A, 3200, realSpeed: 3200));
-        Assert.Equal(new MemoryPart { Total = 8L << 30, Kind = "DDR4", Speed = 3200, Modules = 1, Slots = 1 }, MemoryTable.Read(table));
+        Assert.Equal(new MemoryPart { Total = 8L << 30, Kind = "DDR4", Speed = 3200, RatedSpeed = 3200, Modules = 1, Slots = 1 }, MemoryTable.Read(table));
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class HardwareTests
     {
         var chip = SampleMemoryTable.Module(1, 2048, 0x23, 6400, realSpeed: 6400, shape: shape);
         var table = SampleMemoryTable.Of([SampleMemoryTable.Bank(1), .. Enumerable.Repeat(chip, 8)]);
-        Assert.Equal(new MemoryPart { Total = 16L << 30, Kind = "LPDDR5", Speed = 6400 }, MemoryTable.Read(table));
+        Assert.Equal(new MemoryPart { Total = 16L << 30, Kind = "LPDDR5", Speed = 6400, RatedSpeed = 6400 }, MemoryTable.Read(table));
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class HardwareTests
         Texts.Current.Use("en");
         var found = DriveStatus.Of(health, states);
         Assert.Equal(expected, found);
-        var row = new PartRow(PartKind.Drives) { IsRead = true, Part = new DrivesPart([new PhysicalDrive { Health = found }]) };
+        var row = new PartRow(PartKind.Drives) { Part = new DrivesPart([new PhysicalDrive { Health = found }]) };
         PartText.Describe(row);
         Assert.Equal(expected is DriveHealth.Errors or DriveHealth.FailurePredicted, row.HasProblem);
         Assert.EndsWith(sentence is null ? "Disk." : "", row.Sentence, StringComparison.Ordinal);

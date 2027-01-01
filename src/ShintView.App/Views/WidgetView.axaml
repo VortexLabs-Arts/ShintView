@@ -110,7 +110,7 @@
                 <Grid DataContext="{Binding Content}" AutomationProperties.Name="{Binding Measure.SpokenText}">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" SharedSizeGroup="Name" />
-                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="Alert" />
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
                   <c:OutlinedText Text="{Binding Measure.ShortName}" />

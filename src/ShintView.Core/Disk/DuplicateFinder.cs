@@ -9,10 +9,11 @@ public static class DuplicateFinder
     private const int SampleLength = 1 << 16;
     private const int BufferLength = 1 << 20;
 
-    public static IReadOnlyList<FoundItem> Find(DiskTree tree, IProgress<double>? progress, CancellationToken cancellation)
+    public static IReadOnlyList<FoundItem> Find(
+        DiskTree tree, ProtectedPlaces places, IProgress<double>? progress, CancellationToken cancellation)
     {
         var sameSizes = DiskFinder.Files(tree, MinimumSize)
-            .Where(node => !tree.Is(node, NodeKinds.OnlineOnly | NodeKinds.Link) && !KnownFolders.IsLocked(tree.FullPath(node)))
+            .Where(node => !tree.Is(node, NodeKinds.OnlineOnly | NodeKinds.Link) && !places.IsLocked(tree.FullPath(node)))
             .GroupBy(tree.Size)
             .Where(group => group.Count() > 1)
             .OrderByDescending(group => group.Key)

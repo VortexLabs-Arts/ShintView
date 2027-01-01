@@ -1,4 +1,5 @@
 using ShintView.Core.Alerts;
+using ShintView.Core.Assistant;
 using ShintView.Core.Languages;
 using ShintView.Core.Widgets;
 
@@ -53,4 +54,6 @@ public sealed record AppSettings
     public Quiet Quiet { get; init; }
 
     public DateTimeOffset? QuietUntil { get; init; }
+
+    public ChosenAi? ChosenAi { get; init; }
 }

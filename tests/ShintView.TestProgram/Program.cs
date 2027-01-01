@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
+using ShintView.Core.Hardware;
 using ShintView.Windows.Desktop;
+using ShintView.Windows.Hardware;
 using Velopack;
 using Velopack.Locators;
 using Velopack.Sources;
@@ -32,6 +34,12 @@ internal static class Program
 
                 Thread.Sleep(TimeSpan.FromMinutes(2));
                 break;
+            case "consent-yes":
+                SendKeys.SendWait("%y");
+                break;
+            case "consent-no":
+                SendKeys.SendWait("{ESC}");
+                break;
             case "window":
                 Application.Run(new Form { Text = "ShintView test", ShowInTaskbar = true });
                 break;
@@ -55,12 +63,31 @@ internal static class Program
             case "preview":
                 PreviewAndWidget.Run(arguments[1], arguments.Contains("dark"), int.Parse(arguments[3], null));
                 break;
+            case "security":
+                ReadSecurity(arguments[1]).Wait();
+                break;
             case "stubborn":
                 var stubborn = new Form { Text = "ShintView stubborn test" };
                 stubborn.FormClosing += (_, closing) => closing.Cancel = true;
                 Application.Run(stubborn);
                 break;
         }
+    }
+
+    private static async Task ReadSecurity(string file)
+    {
+        var hardware = new WindowsHardware();
+        PartKind[] kinds = [PartKind.Windows, PartKind.Protection, PartKind.Update, PartKind.InstalledUpdates, PartKind.WaitingUpdates, PartKind.Security];
+        var parts = new List<PcPart>();
+        foreach (var kind in kinds)
+        {
+            if (await hardware.ReadAsync(kind) is { } part)
+            {
+                parts.Add(part);
+            }
+        }
+
+        new AnalysisFile(file).Save(new ComponentsAnalysis(DateTimeOffset.Now, parts));
     }
 
     private static async Task Update(string installed, string version, string source)

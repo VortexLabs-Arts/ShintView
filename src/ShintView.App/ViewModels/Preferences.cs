@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using ShintView.App.Theme;
 using ShintView.Core.Alerts;
+using ShintView.Core.Assistant;
 using ShintView.Core.Settings;
 using ShintView.Core.Widgets;
 
@@ -31,6 +32,7 @@ public sealed partial class Preferences : ObservableObject
         Volume = settings.Volume;
         Quiet = settings.Quiet;
         _quietUntil = settings.QuietUntil;
+        ChosenAi = settings.ChosenAi;
     }
 
     [ObservableProperty]
@@ -78,6 +80,9 @@ public sealed partial class Preferences : ObservableObject
     [ObservableProperty]
     public partial Quiet Quiet { get; set; }
 
+    [ObservableProperty]
+    public partial ChosenAi? ChosenAi { get; set; }
+
     public bool IsQuietNow()
     {
         if (QuietTime.HasEnded(Quiet, _quietUntil, _clock.GetLocalNow()))
@@ -115,6 +120,7 @@ public sealed partial class Preferences : ObservableObject
         Volume = Volume,
         Quiet = Quiet,
         QuietUntil = _quietUntil,
+        ChosenAi = ChosenAi,
     };
 
     partial void OnQuietChanged(Quiet value) => _quietUntil = QuietTime.EndOf(value, _clock.GetLocalNow());

@@ -9,6 +9,7 @@ namespace ShintView.Tests.Rules;
 public sealed partial class LanguageTests
 {
     private static readonly string[] Endings = [".any", ".short", ".note", ".title", ".cause", ".advice"];
+    private static readonly string[] CheckEndings = [".name", ".good", ".watch", ".why", ".todo"];
 
     private static readonly Dictionary<string, string> English = Localizer.Load(Localizer.English);
     private static readonly Dictionary<string, string> French = Localizer.Load(Localizer.French);
@@ -82,7 +83,7 @@ public sealed partial class LanguageTests
     private static string Readable(string text) => text.Replace('\u00A0', ' ');
 
     private static string WithoutEnding(string key) =>
-        Endings.FirstOrDefault(ending => key.EndsWith(ending, StringComparison.Ordinal)) is { } found
+        (key.StartsWith("check.", StringComparison.Ordinal) ? CheckEndings : Endings).FirstOrDefault(ending => key.EndsWith(ending, StringComparison.Ordinal)) is { } found
         && !English.Keys.Any(other => other == key && IsWritten(other))
             ? key[..^found.Length]
             : key;

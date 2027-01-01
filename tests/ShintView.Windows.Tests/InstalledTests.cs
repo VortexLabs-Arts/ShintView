@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.Versioning;
+using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using Microsoft.Win32;
 using ShintView.Core.Disk;
@@ -203,6 +204,61 @@ public sealed class InstalledTests(ITestOutputHelper output)
         }
     }
 
+    [Fact]
+    public void TheInstalledTabListsRealApplicationsAndForgetsTheUninstalledOne()
+    {
+        using var drive = new TestDrive();
+        DeclareWithUninstaller(drive.Root, "uninstall-silent");
+        using (var key = Registry.CurrentUser.CreateSubKey(Uninstall))
+        {
+            key.SetValue("Publisher", "ShintView tests");
+            key.SetValue("DisplayVersion", "1.2.3");
+            key.SetValue("DisplayIcon", $"{Environment.SystemDirectory}\\shell32.dll,3");
+        }
+
+        try
+        {
+            using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, Language = "en", Appearance = Appearance.Light });
+            app.Click("Programs", ControlType.ListItem);
+            app.Click("Installed");
+            WaitForTheList(app, "Uninstall ");
+            RunningApp.Capture("19 installees clair");
+            app.Find("Search for a program", ControlType.Edit).AsTextBox().Enter("Test Game");
+            app.Find("ShintView tests");
+            app.Find("Unknown size");
+            RunningApp.Capture("20 installees recherche");
+            app.Click("Test Game");
+            app.Find("1.2.3");
+            RunningApp.Capture("21 fiche d'une application");
+            app.Click("Back", ControlType.Button);
+            app.Click("Uninstall Test Game", ControlType.Button);
+            RunningApp.Capture("22 desinstaller depuis installees");
+            app.Click("Uninstall", ControlType.Button);
+            app.WaitUntilGone("Test Game");
+            app.Find("No installed application is called “Test Game”");
+            app.Quit();
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKey(Uninstall, throwOnMissingSubKey: false);
+        }
+
+        using var dark = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, Language = "fr", Appearance = Appearance.Dark });
+        dark.Click("Programmes", ControlType.ListItem);
+        dark.Click("Installées");
+        WaitForTheList(dark, "Désinstaller ");
+        RunningApp.Capture("23 installees sombre");
+        dark.Quit("Quitter ShintView");
+
+        static void WaitForTheList(RunningApp app, string button)
+        {
+            RunningApp.WaitFor("the installed applications", () => app.Window
+                .FindAllDescendants(condition => condition.ByControlType(ControlType.Button))
+                .FirstOrDefault(found => found.Name.StartsWith(button, StringComparison.Ordinal)));
+            Thread.Sleep(2000);
+        }
+    }
+
     private static void DeclareWithUninstaller(string root, string kind = "uninstall", string address = "")
     {
         using var key = Registry.CurrentUser.CreateSubKey(Uninstall);
@@ -215,6 +271,149 @@ public sealed class InstalledTests(ITestOutputHelper output)
         Process.GetProcessesByName(Path.GetFileNameWithoutExtension(TestProgram.Location)) is [{ MainWindowTitle: "ShintView test uninstaller" } alone]
             ? alone
             : null);
+
+    [Fact]
+    public async Task AnApplicationInAppDataNeverGoesToTheBinAndPersonalFilesStillDo()
+    {
+        var name = $"ShintViewTest{Guid.NewGuid():N}";
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var downloads = WindowsDisk.DownloadsFolder;
+        var maker = Path.Combine(local, name);
+        var application = Path.Combine(maker, "Test App");
+        var silent = Path.Combine(local, $"{name} silent");
+        var installers = Path.Combine(downloads, name);
+        var sandbox = @"C:\avast! sandbox";
+        var ownsSandbox = !Directory.Exists(sandbox);
+        var program = Write(application, @"current\app.exe", 2 << 20);
+        var uninstaller = Write(application, "uninstall.exe", 10);
+        var silentProgram = Write(silent, "app.exe", 10);
+        var silentUninstaller = Write(silent, "remove.exe", 10);
+        var installer = Write(installers, "setup.exe", 2 << 20);
+        var letter = Write(installers, "letter.txt", 10);
+        var left = Write(local, $@"{name} left\cache.bin", 10);
+        var trapped = Write(sandbox, $"{name}.bin", 10);
+        string[] keys = ["", " silent", " wide", " installer", " profile"];
+        try
+        {
+            Declare("", "Test App", application, program, uninstaller);
+            Declare(" silent", "Silent App", "", silentProgram, silentUninstaller);
+            Declare(" wide", "Wide App", downloads, "", "cmd.exe");
+            Declare(" installer", "Careless App", installers, "", "cmd.exe");
+            Declare(" profile", "Huge App", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "", "cmd.exe");
+
+            var disk = new WindowsDisk(Path.GetTempPath(), new ProtectedScan("", null));
+            var places = await disk.FindProtectedAsync();
+            foreach (var path in new[] { application, program, uninstaller, Path.GetDirectoryName(program)!, maker })
+            {
+                Assert.Equal(RecycleResult.Locked, await disk.RecycleAsync(path, []));
+                Assert.Equal(new Protection(ProtectionKind.Application, "Test App"), places.Of(path));
+            }
+
+            Assert.Equal(RecycleResult.Locked, await disk.RecycleAsync(program.ToUpperInvariant(), []));
+            Assert.Equal(RecycleResult.Locked, await disk.RecycleAsync(silentProgram, []));
+            Assert.Equal(new Protection(ProtectionKind.Application, "Silent App"), places.Of(silent));
+            Assert.Equal(RecycleResult.Locked, await disk.RecycleAsync(trapped, []));
+            Assert.Equal(ProtectionKind.Antivirus, places.Of(trapped).Kind);
+            Assert.Equal(RecycleResult.Locked, await disk.RecycleAsync(sandbox, []));
+            Assert.True(File.Exists(program) && File.Exists(uninstaller) && File.Exists(silentProgram) && File.Exists(trapped));
+
+            var tree = new DiskTreeBuilder(@"C:\");
+            var folder = DiskTree.Root;
+            foreach (var part in maker[3..].Split('\\').Append("Test App").Append("current"))
+            {
+                folder = tree.AddFolder(folder, part, default);
+            }
+
+            tree.AddFile(folder, "app.exe", 2 << 20, default, FileCategory.Applications);
+            folder = DiskTree.Root;
+            foreach (var part in installers[3..].Split('\\'))
+            {
+                folder = tree.AddFolder(folder, part, default);
+            }
+
+            File.Copy(program, Path.Combine(installers, "copy.exe"));
+            tree.AddFile(folder, "setup.exe", 2 << 20, default, FileCategory.Applications);
+            tree.AddFile(folder, "copy.exe", 2 << 20, default, FileCategory.Applications);
+            File.Copy(program, installer, overwrite: true);
+            var copies = await disk.FindAsync(tree.Build(), DiskFilter.Duplicates, new Progress<double>(), TestContext.Current.CancellationToken);
+            Assert.Equal(["copy.exe", "setup.exe"], copies.Items.Select(item => item.Name).Order());
+
+            foreach (var path in new[] { installer, letter, installers, Path.GetDirectoryName(left)! })
+            {
+                Assert.False(places.IsLocked(path));
+                Assert.Equal(RecycleResult.Done, await disk.RecycleAsync(path, []));
+                Assert.False(Path.Exists(path));
+            }
+        }
+        finally
+        {
+            foreach (var key in keys)
+            {
+                Registry.CurrentUser.DeleteSubKey(Uninstall + key, throwOnMissingSubKey: false);
+            }
+
+            foreach (var folder in new[] { maker, silent, installers, Path.GetDirectoryName(left)! }.Where(Directory.Exists))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+
+            File.Delete(trapped);
+            if (ownsSandbox)
+            {
+                Directory.Delete(sandbox);
+            }
+        }
+
+        static string Write(string folder, string name, int length)
+        {
+            var path = Path.Combine(folder, name);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, new byte[length]);
+            return path;
+        }
+
+        static void Declare(string key, string name, string folder, string icon, string uninstaller)
+        {
+            using var entry = Registry.CurrentUser.CreateSubKey(Uninstall + key);
+            entry.SetValue("DisplayName", name);
+            entry.SetValue("InstallLocation", folder);
+            entry.SetValue("DisplayIcon", icon);
+            entry.SetValue("UninstallString", $"\"{uninstaller}\"");
+        }
+    }
+
+    [Fact]
+    public void TheRealWindowSendsToTheUninstallerInsteadOfTheBin()
+    {
+        using var drive = new TestDrive();
+        drive.Write(@"Users\Test\AppData\Local\Test Game\data.bin", 9 << 20, 1);
+        drive.Write(@"Users\Test\Downloads\data copy.bin", 9 << 20, 1);
+        DeclareWithUninstaller(drive.Root + @"Users\Test\AppData\Local\");
+        try
+        {
+            using var app = new RunningApp(settings: new AppSettings { HasFinishedWelcome = true, Language = "en", Appearance = Appearance.Light });
+            app.AnalyzeDrive(drive.Root);
+            app.Find("Search by name", ControlType.Edit).AsTextBox().Text = "data";
+            Assert.NotNull(Row("data copy.bin").FindFirstDescendant(condition => condition.ByName("Move to Recycle Bin")));
+            var row = Row("data.bin");
+            Assert.Null(row.FindFirstDescendant(condition => condition.ByName("Move to Recycle Bin")));
+            row.FindFirstDescendant(condition => condition.ByControlType(ControlType.Button))!.Click();
+            RunningApp.WaitFor("the reason", () => app.OnDesktop("Test Game, an installed application, is here. Uninstall it to free this space."));
+            RunningApp.Capture("24 application protegee");
+            app.OnDesktop("See in Installed")!.Click();
+            app.Find("Uninstall Test Game", ControlType.Button);
+            RunningApp.Capture("25 vers le desinstalleur");
+            app.Quit();
+
+            AutomationElement Row(string name) => RunningApp.WaitFor(name, () => app.Window
+                .FindAllDescendants(condition => condition.ByControlType(ControlType.ListItem))
+                .FirstOrDefault(item => item.Name.StartsWith($"{name},", StringComparison.Ordinal)));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKey(Uninstall, throwOnMissingSubKey: false);
+        }
+    }
 
     [Fact]
     public void AProgramBehindAJunctionIsLocked()
@@ -253,6 +452,29 @@ public sealed class InstalledTests(ITestOutputHelper output)
         }
 
         Assert.NotEmpty(programs);
+    }
+
+    [Fact]
+    public void TheApplicationsOfThisPcHaveTheirRealIcons()
+    {
+        var icons = new ProgramIcons();
+        Assert.NotNull(icons.Load($"{Environment.SystemDirectory}\\shell32.dll,3"));
+        Assert.NotNull(icons.Load($"{Environment.SystemDirectory}\\shell32.dll,-4"));
+        Assert.NotNull(icons.Load($"{Environment.SystemDirectory}\\notepad.exe,0"));
+        Assert.Null(icons.Load(@"C:\Nothing\gone.exe,0"));
+        var copy = Path.Combine(Path.GetTempPath(), $"shintview-{Guid.NewGuid():N}");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "notepad.exe"), copy);
+        Assert.Equal(icons.Load($"{Environment.SystemDirectory}\\notepad.exe,0")!.Bgra, icons.Load(copy)!.Bgra);
+        File.Delete(copy);
+        var applications = InstalledPrograms.All();
+        foreach (var application in applications)
+        {
+            output.WriteLine($"{(application.Icon is { } icon && icons.Load(icon) is not null ? "icon" : "none")}  {application.Name}  {application.Version}  {application.Icon}");
+        }
+
+        Assert.Equal(applications.Count, applications.Select(application => application.ApplicationId).Distinct().Count());
+        Assert.NotNull(icons.Load(applications.First(application => application.Name == "Google Chrome").Icon!));
+        Assert.True(applications.Count(application => application.Icon is { } icon && icons.Load(icon) is not null) > applications.Count / 4);
     }
 
     [Fact]

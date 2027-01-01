@@ -8,6 +8,8 @@ namespace ShintView.Windows.Programs;
 
 internal sealed record ProcessIdentity(string? Path, string Name, string Company, ProgramLock Lock)
 {
+    public bool IsNamedAfterItsFile { get; private init; }
+
     private static readonly int OwnSession = Process.GetCurrentProcess().SessionId;
     private static readonly string OwnFolder = AppContext.BaseDirectory;
     private static readonly string WindowsFolder = WithSeparator(Environment.GetFolderPath(Environment.SpecialFolder.Windows));
@@ -32,12 +34,15 @@ internal sealed record ProcessIdentity(string? Path, string Name, string Company
         var path = handle.IsInvalid ? null : PathOf(handle);
         if (path is null)
         {
-            return new ProcessIdentity(null, WithoutExtension(process.ImageName), "", ProgramLock.Windows);
+            return new ProcessIdentity(null, WithoutExtension(process.ImageName), "", ProgramLock.Windows) { IsNamedAfterItsFile = true };
         }
 
         var (name, company) = Describe(path);
         var isCritical = PInvoke.IsProcessCritical(handle, out var critical) && critical;
-        return new ProcessIdentity(path, name, company, LockOf(process, path, isCritical));
+        return new ProcessIdentity(path, name ?? WithoutExtension(System.IO.Path.GetFileName(path)), company, LockOf(process, path, isCritical))
+        {
+            IsNamedAfterItsFile = name is null,
+        };
     }
 
     public static bool IsPartOfWindows(string path) =>
@@ -74,17 +79,17 @@ internal sealed record ProcessIdentity(string? Path, string Name, string Company
             : null;
     }
 
-    private static (string Name, string Company) Describe(string path)
+    private static (string? Name, string Company) Describe(string path)
     {
         try
         {
             var version = FileVersionInfo.GetVersionInfo(path);
             var name = version.FileDescription?.Trim();
-            return (string.IsNullOrEmpty(name) ? WithoutExtension(System.IO.Path.GetFileName(path)) : name, version.CompanyName?.Trim() ?? "");
+            return (string.IsNullOrEmpty(name) ? null : name, version.CompanyName?.Trim() ?? "");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            return (WithoutExtension(System.IO.Path.GetFileName(path)), "");
+            return (null, "");
         }
     }
 

@@ -98,6 +98,7 @@ public sealed class SettingsFile(string path)
             Volume = reader.Get("volume", normal.Volume, value => value is >= 0 and <= 100),
             Quiet = reader.Get("quiet", normal.Quiet, Enum.IsDefined),
             QuietUntil = reader.Get("quietUntil", normal.QuietUntil),
+            ChosenAi = reader.Get("chosenAi", normal.ChosenAi, ai => ai is { IsValid: true }),
         };
         return new LoadedSettings(settings, reader.WasRepaired);
     }

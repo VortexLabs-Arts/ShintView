@@ -3,6 +3,7 @@ using System.Security.Principal;
 using System.Text;
 using FlaUI.Core.Definitions;
 using Microsoft.Win32;
+using ShintView.Core.Disk;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
 using ShintView.Windows.Disk;
@@ -198,6 +199,20 @@ public sealed class RecycleTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(RecycleResult.Done, await _disk.RecycleAsync(first, [second]));
         Assert.False(File.Exists(first));
         Assert.True(File.Exists(second));
+    }
+
+    [Fact]
+    public async Task AFileChangedSinceTheScanStaysWhereItIs()
+    {
+        var path = Write("report.txt");
+        var file = new FileInfo(path);
+        FoundItem seen = new(file.Name, file.DirectoryName!, file.Length, file.LastWriteTimeUtc, FileCategory.Documents);
+        File.SetLastWriteTimeUtc(path, file.LastWriteTimeUtc.AddMinutes(1));
+        Assert.Equal(RecycleResult.Changed, await _disk.RecycleAsync(path, [], seen));
+        Assert.True(File.Exists(path));
+        File.SetLastWriteTimeUtc(path, seen.Modified!.Value);
+        Assert.Equal(RecycleResult.Done, await _disk.RecycleAsync(path, [], seen));
+        Assert.False(File.Exists(path));
     }
 
     [Fact]
