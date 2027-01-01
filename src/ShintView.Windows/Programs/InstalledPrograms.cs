@@ -6,6 +6,7 @@ using System.Runtime.Versioning;
 using System.Security;
 using Microsoft.Win32;
 using ShintView.Core.Disk;
+using ShintView.Core.Past;
 using ShintView.Core.Programs;
 using ShintView.Core.Services;
 using ShintView.Windows.Disk;
@@ -34,6 +35,12 @@ public static class InstalledPrograms
     public static IReadOnlyList<string> Folders => [.. Read().Select(program => program.Folder).Where(folder => folder.Length > 0)];
 
     public static IReadOnlySet<string> Ids => Read().Select(program => program.Id).ToHashSet();
+
+    public static IReadOnlyList<InstalledItem> Inventory() =>
+    [
+        .. Read(mustBeComplete: true).Select(program => new InstalledItem(
+            program.Name, program.Version, program.Installed is { } date ? DateOnly.FromDateTime(date) : null)).Distinct(),
+    ];
 
     public static IReadOnlyList<FoundItem> All() => InOrder(Distinct(Read()).Select(program => Describe(null, program, isAlone: false)));
 
@@ -165,7 +172,7 @@ public static class InstalledPrograms
         };
     }
 
-    private static List<Program> Read()
+    private static List<Program> Read(bool mustBeComplete = false)
     {
         var programs = new List<Program>();
         foreach (var (name, hive, view) in Lists)
@@ -182,7 +189,7 @@ public static class InstalledPrograms
                         programs.Add(program);
                     }
                 }
-                catch (Exception error) when (error is SecurityException or UnauthorizedAccessException or IOException)
+                catch (Exception error) when (!mustBeComplete && error is (SecurityException or UnauthorizedAccessException or IOException))
                 {
                     Trace.TraceWarning("The program {0} was not read: {1}", child, error.Message);
                 }

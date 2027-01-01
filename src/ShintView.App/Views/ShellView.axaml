@@ -65,6 +65,7 @@
           <DataTemplate DataType="vm:ProgramsViewModel"><v:ProgramsView /></DataTemplate>
           <DataTemplate DataType="vm:DiskViewModel"><v:DiskView /></DataTemplate>
           <DataTemplate DataType="vm:ComponentsViewModel"><v:ComponentsView /></DataTemplate>
+          <DataTemplate DataType="vm:PastViewModel"><v:PastView /></DataTemplate>
           <DataTemplate DataType="vm:WidgetEditorViewModel"><v:WidgetEditorView /></DataTemplate>
           <DataTemplate DataType="vm:SettingsViewModel"><v:SettingsView /></DataTemplate>
         </ContentControl.DataTemplates>

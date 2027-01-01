@@ -290,6 +290,17 @@ public sealed class CaptureTests
 
     [AvaloniaTheory]
     [MemberData(nameof(Looks))]
+    public void Past(string theme, string language)
+    {
+        using var scene = new Scene(ThemeOf(theme), language, clock: new SampleClock(SamplePast.Now));
+        scene.ChangeFile.Save(SamplePast.Memory);
+        scene.Inventory.Now = SamplePast.Memory.Seen;
+        scene.OpenPast();
+        Save(scene, "10-historique-1-changements", theme, language);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
     public void Disk(string theme, string language)
     {
         using var scene = Open(theme, language);

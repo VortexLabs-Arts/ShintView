@@ -43,6 +43,7 @@ public sealed partial class ShellViewModel : ObservableObject
             Journal.Add,
             new InstalledViewModel(services.Disk, Disk, Pictures, services.Analysis.Pages, AskAsync, services.Assistant?.Clock));
         Components = new ComponentsViewModel(services.Hardware, services.Analysis);
+        Past = services.Past is null ? null : new PastViewModel(services.Past, AskAsync);
         Widget = new WidgetEditorViewModel(preferences, OpenWorkshop);
         Settings = new SettingsViewModel(preferences, services.Sounds);
         Update = new UpdateViewModel(preferences, services.Updates);
@@ -69,6 +70,7 @@ public sealed partial class ShellViewModel : ObservableObject
             new("Icon.Programs", new LiveText("nav.programs"), Programs),
             new("Icon.Disk", new LiveText("nav.disk"), Disk),
             new("Icon.Processor", new LiveText("nav.components"), Components),
+            .. Past is null ? (NavigationItem[])[] : [new("Icon.Clock", new LiveText("nav.past"), Past)],
             new("Icon.Widget", new LiveText("nav.widget"), Widget),
             new("Icon.Settings", new LiveText("nav.settings"), Settings),
         ];
@@ -101,6 +103,8 @@ public sealed partial class ShellViewModel : ObservableObject
     public DiskViewModel Disk { get; }
 
     public ComponentsViewModel Components { get; }
+
+    public PastViewModel? Past { get; }
 
     public WidgetEditorViewModel Widget { get; }
 
@@ -166,6 +170,10 @@ public sealed partial class ShellViewModel : ObservableObject
         else if (value.Page == Components)
         {
             Components.Open();
+        }
+        else if (value.Page == Past)
+        {
+            _ = Past?.LookAsync();
         }
         else if (value.Page == Assistant)
         {

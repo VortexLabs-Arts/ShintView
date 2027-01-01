@@ -34,6 +34,17 @@ public sealed class Formatter(Localizer localizer)
 
     public string Date(DateTime date) => date.ToString("d MMM yyyy", localizer.Culture);
 
+    public string Day(DateTime date, DateTime now)
+    {
+        if (date.Date == now.Date || date.Date == now.Date.AddDays(-1))
+        {
+            return localizer[date.Date == now.Date ? "day.today" : "day.yesterday"];
+        }
+
+        var day = date.ToString(date.Year == now.Year ? "dddd d MMMM" : "dddd d MMMM yyyy", localizer.Culture);
+        return $"{char.ToUpper(day[0], localizer.Culture)}{day[1..]}";
+    }
+
     public string Moment(DateTime time) => time.ToString("d MMM, HH:mm", localizer.Culture);
 
     public string Hour(DateTime time) => time.ToString("t", localizer.Culture);

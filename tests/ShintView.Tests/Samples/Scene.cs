@@ -8,6 +8,7 @@ using ShintView.App.ViewModels;
 using ShintView.App.Views;
 using ShintView.Core.Assistant;
 using ShintView.Core.Hardware;
+using ShintView.Core.Past;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
 
@@ -39,6 +40,7 @@ public sealed class Scene : IDisposable
             new AppServices(Programs, Disk, Sounds, new SampleIcons(), Updates, Hardware, new AnalysisServices(Analysis, Pages) { Clock = clock ?? TimeProvider.System })
             {
                 Assistant = new AssistantServices(Ai, Startup, new SampleCards(), Bin, Browser) { Clock = clock ?? TimeProvider.System },
+                Past = new PastServices(Inventory, ChangeFile) { Clock = clock ?? TimeProvider.System },
             });
         if (isMeasured)
         {
@@ -73,6 +75,10 @@ public sealed class Scene : IDisposable
     public SampleBin Bin { get; } = new();
 
     public SampleBrowser Browser { get; } = new();
+
+    public SampleInventory Inventory { get; } = new();
+
+    public PastFile<ChangeMemory> ChangeFile { get; } = SamplePast.NewFile(PastJson.Default.ChangeMemory);
 
     public ShellViewModel Shell { get; }
 
@@ -115,6 +121,24 @@ public sealed class Scene : IDisposable
     {
         GoTo(Shell.Disk);
         Shell.Disk.AnalyzeCommand.Execute(null);
+        Settle();
+    }
+
+    public PastViewModel OpenPast()
+    {
+        GoTo(Shell.Past!);
+        WaitFor(Shell.Past!.LookAsync());
+        return Shell.Past;
+    }
+
+    public static void WaitFor(Task work)
+    {
+        while (!work.IsCompleted)
+        {
+            Settle();
+            Thread.Sleep(1);
+        }
+
         Settle();
     }
 

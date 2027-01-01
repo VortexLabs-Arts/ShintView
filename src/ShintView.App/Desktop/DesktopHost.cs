@@ -14,6 +14,7 @@ using ShintView.Core.Alerts;
 using ShintView.Core.Assistant;
 using ShintView.Core.Hardware;
 using ShintView.Core.Measures;
+using ShintView.Core.Past;
 using ShintView.Core.Services;
 using ShintView.Core.Settings;
 using ShintView.Windows.Assistant;
@@ -32,6 +33,7 @@ public sealed class DesktopHost : IDisposable
 
     private static readonly TimeSpan BeforeFirstLook = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan BetweenLooks = TimeSpan.FromHours(24);
+    private static readonly TimeSpan BetweenChanges = TimeSpan.FromMinutes(30);
 
     public static readonly string Folder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ShintView");
@@ -49,6 +51,7 @@ public sealed class DesktopHost : IDisposable
     private readonly DispatcherTimer _saving;
     private Task _lastSave = Task.CompletedTask;
     private readonly DispatcherTimer _looking;
+    private readonly DispatcherTimer _comparing;
     private readonly SystemMeter _meter = new();
     private readonly SoundPlayer _sounds = new(LoadSound);
     private readonly Preferences _preferences;
@@ -72,12 +75,14 @@ public sealed class DesktopHost : IDisposable
         _ai = new LocalAi(new AiPlaces(() => _shell?.Disk.Tree), SuggestedAi.Tested);
         var protectedScan = new ProtectedScan(Path.Combine(AppContext.BaseDirectory, "ShintView.Scanner.exe"), ScannerFingerprint);
         protectedScan.Answered += () => Dispatcher.UIThread.Post(StayInFront);
+        var startup = new WindowsStartup(Path.Combine(Folder, "added-to-startup.json"));
         _shell = new ShellViewModel(_preferences, new AppServices(
             new ProgramCloser(_meter.Programs), new WindowsDisk(Path.Combine(Folder, "scans"), protectedScan), _sounds, new ProgramIcons(),
             Updates.FromGitHub(() => _lifetime.Shutdown()), new WindowsHardware(),
             new AnalysisServices(new AnalysisFile(Path.Combine(Folder, "components.json")), new WindowsPages()))
         {
-            Assistant = new AssistantServices(_ai, new WindowsStartup(Path.Combine(Folder, "added-to-startup.json")), new ProgramCards(), new WindowsBin(), new Browser()),
+            Assistant = new AssistantServices(_ai, startup, new ProgramCards(), new WindowsBin(), new Browser()),
+            Past = new PastServices(new WindowsInventory(startup), new PastFile<ChangeMemory>(Path.Combine(Folder, "changes.json"), PastJson.Default.ChangeMemory)),
         });
         _shell.Settings.WasRepaired = loaded.WasRepaired;
         foreach (var action in _journal.Load())
@@ -119,6 +124,8 @@ public sealed class DesktopHost : IDisposable
 
         _looking = new DispatcherTimer(BeforeFirstLook, DispatcherPriority.Background, OnTimeToLook);
         _looking.Start();
+        _comparing = new DispatcherTimer(BetweenChanges, DispatcherPriority.Background, (_, _) => _ = _shell.Past!.LookAsync());
+        _comparing.Start();
 
         instance.WhenStartedAgain(() => Dispatcher.UIThread.Post(OpenWindow));
         if (!_preferences.HasFinishedWelcome || lifetime.Args?.Contains(WindowsPreferences.BackgroundArgument) != true)
@@ -131,6 +138,7 @@ public sealed class DesktopHost : IDisposable
     {
         Dispatcher.UIThread.UnhandledException -= OnUnexpectedError;
         _looking.Stop();
+        _comparing.Stop();
         _watcher.Dispose();
         _ai.Dispose();
         _widget.Close();
@@ -198,7 +206,7 @@ public sealed class DesktopHost : IDisposable
     private async void OnTimeToLook(object? sender, EventArgs e)
     {
         _looking.Interval = BetweenLooks;
-        await _shell.Update.LookAsync();
+        await Task.WhenAll(_shell.Update.LookAsync(), _shell.Past!.LookAsync());
     }
 
     private void SaveInBackground()

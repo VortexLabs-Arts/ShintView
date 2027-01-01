@@ -3,6 +3,7 @@ using ShintView.Core.Assistant;
 using ShintView.Core.Disk;
 using ShintView.Core.Hardware;
 using ShintView.Core.Measures;
+using ShintView.Core.Past;
 using ShintView.Core.Programs;
 
 namespace ShintView.Core.Services;
@@ -239,8 +240,22 @@ public sealed record AssistantServices(
     public TimeProvider Clock { get; init; } = TimeProvider.System;
 }
 
+public interface IPcInventory
+{
+    Task<PcInventory> ReadAsync();
+
+    Task<IReadOnlyList<PcChange>> FindUpdatesAsync(DateTime since);
+}
+
+public sealed record PastServices(IPcInventory Inventory, PastFile<ChangeMemory> Changes)
+{
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+}
+
 public sealed record AppServices(
     IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds, IProgramIcons Icons, IUpdates Updates, IHardware Hardware, AnalysisServices Analysis)
 {
     public AssistantServices? Assistant { get; init; }
+
+    public PastServices? Past { get; init; }
 }

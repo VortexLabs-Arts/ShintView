@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.PastView"
+             x:DataType="vm:PastViewModel">
+  <Grid Margin="32,44,32,24" MaxWidth="1120" RowDefinitions="Auto,*">
+    <StackPanel Margin="0,0,0,20" Spacing="8">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="display" Text="{t:Tr past.changes.title}" />
+        <Button Grid.Column="1" VerticalAlignment="Center" Command="{Binding EraseCommand}" Content="{t:Tr past.erase}" IsVisible="{Binding HasChanges}" />
+      </Grid>
+      <TextBlock Classes="body soft" HorizontalAlignment="Left" Text="{Binding KeptText}" />
+      <TextBlock Classes="body" HorizontalAlignment="Left" Text="{t:Tr past.save.failed}" IsVisible="{Binding CannotSave}" />
+    </StackPanel>
+
+    <c:PageMessage Grid.Row="1" Title="{t:Tr past.loading.title}" Text="{t:Tr past.loading.text}" Icon="{StaticResource Icon.Clock}" IsVisible="{Binding IsLoading}" />
+    <c:PageMessage Grid.Row="1" Title="{t:Tr past.empty.title}" Text="{t:Tr past.empty.text}" Icon="{StaticResource Icon.Clock}" IsVisible="{Binding IsEmpty}" />
+    <Border Grid.Row="1" Classes="card" VerticalAlignment="Top" ClipToBounds="True" IsVisible="{Binding IsReady}">
+      <ListBox Name="List" Classes="rows" AutomationProperties.Name="{t:Tr past.changes.title}" ItemsSource="{Binding Changes}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:ChangeRow">
+            <StackPanel>
+              <TextBlock Classes="heading" Margin="0,16,0,4" Text="{Binding Day}" IsVisible="{Binding StartsDay}" />
+              <Grid MinHeight="56" ColumnDefinitions="Auto,*,Auto">
+                <c:LineIcon Data="{Binding Icon, Converter={x:Static t:Converters.Icon}}" Foreground="{DynamicResource InkSoft}" />
+                <StackPanel Grid.Column="1" Margin="16,0" VerticalAlignment="Center">
+                  <TextBlock Classes="trim" Text="{Binding Name}" ToolTip.Tip="{Binding Name}" />
+                  <TextBlock Classes="small soft trim" Text="{Binding What}" ToolTip.Tip="{Binding What}" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Classes="small soft" Text="{Binding When}" />
+              </Grid>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+  </Grid>
+</UserControl>
