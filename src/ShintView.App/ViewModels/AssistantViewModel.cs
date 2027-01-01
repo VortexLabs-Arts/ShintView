@@ -238,6 +238,7 @@ public sealed partial class AssistantViewModel : PageViewModel
                     AcceptedKind.Closed => "journal.closed",
                     AcceptedKind.StartupOff => "journal.startup.off",
                     AcceptedKind.StartupOn => "journal.startup.on",
+                    AcceptedKind.StartupAdded => "journal.startup.added",
                     AcceptedKind.Uninstalled => "journal.uninstalled",
                     AcceptedKind.Setting => "journal.setting",
                     AcceptedKind.ReadEverything => "journal.everything",
@@ -637,7 +638,7 @@ public sealed partial class AssistantViewModel : PageViewModel
                 answer.Headline = Text.Format("answer.old", ("count", count), ("size", total));
                 answer.Detail = Text["answer.old.detail"];
                 answer.Action = new AnswerAction(Text["answer.all"], new RelayCommand(() => _doors.Disk(filter)));
-                var removable = items.Where(item => !DiskViewModel.IsLocked(item)).ToArray();
+                var removable = items.Where(item => !_disk.IsLocked(item)).ToArray();
                 if (removable.Length > 0)
                 {
                     answer.MainAction = new AnswerAction(

@@ -9,7 +9,6 @@ using Windows.Win32;
 using Windows.Win32.Storage.FileSystem;
 using Windows.Win32.System.Ioctl;
 using Windows.Win32.System.SystemInformation;
-using Windows.Win32.System.UpdateAgent;
 
 namespace ShintView.Windows.Hardware;
 
@@ -32,7 +31,10 @@ public sealed class WindowsHardware : IHardware
         PartKind.Cable => NetworkCable.Read(),
         // The clock of Windows goes on through sleep and fast startup: only a full restart brings it back to zero.
         PartKind.Restart => new RestartPart(TimeSpan.FromMilliseconds(Environment.TickCount64)),
-        PartKind.Update => ReadUpdate(),
+        PartKind.Update => WindowsUpdates.ReadRestart(),
+        PartKind.InstalledUpdates => WindowsUpdates.ReadInstalled(),
+        PartKind.WaitingUpdates => WindowsUpdates.ReadWaiting(),
+        PartKind.Security => SecurityReader.Read(),
         PartKind.Power => PowerUse.Read(),
         PartKind.Protection => Protection.Read(),
         _ => ReadWindows(),
@@ -193,14 +195,6 @@ public sealed class WindowsHardware : IHardware
         return new DevicesPart(faulty);
     }
 
-    private static UpdatePart? ReadUpdate()
-    {
-        const string UpdateAgent = "Microsoft.Update.SystemInfo";
-        return Type.GetTypeFromProgID(UpdateAgent) is { } kind && Activator.CreateInstance(kind) is ISystemInformation agent
-            ? new UpdatePart(agent.RebootRequired)
-            : null;
-    }
-
     private static int? Number(object? value) => value is null ? null : Convert.ToInt32(value, CultureInfo.InvariantCulture);
 
     private static WindowsPart ReadWindows()
@@ -216,6 +210,7 @@ public sealed class WindowsHardware : IHardware
         return new WindowsPart
         {
             Edition = MakerText.Clean(name),
+            EditionId = MakerText.Clean(Text(WindowsKey, "EditionID")),
             Version = MakerText.Clean(Text(WindowsKey, "DisplayVersion") ?? Text(WindowsKey, "ReleaseId")),
             Build = build is null ? null : Registry.GetValue(WindowsKey, "UBR", null) is int revision ? $"{build}.{revision}" : build,
         };

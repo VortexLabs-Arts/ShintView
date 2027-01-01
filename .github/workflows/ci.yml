@@ -44,13 +44,13 @@ jobs:
       - run: dotnet build --no-restore
       - run: dotnet test tests/ShintView.Tests --no-build --filter "${{ matrix.part.filter }}"
         env:
-          SHINTVIEW_CAPTURES: captures
+          SHINTVIEW_CAPTURES: ${{ runner.temp }}/captures
           TZ: Europe/Paris
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: matrix.part.id == 'ecrans'
         with:
           name: captures-${{ matrix.os }}
-          path: captures
+          path: ${{ runner.temp }}/captures
           retention-days: 7
 
   windows:
@@ -59,16 +59,18 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - { id: mesures, filter: "FullyQualifiedName~MeasureTests|FullyQualifiedName~ProgramTests|FullyQualifiedName~HardwareTests|FullyQualifiedName~NetworkTests" }
+          - { id: mesures, filter: "FullyQualifiedName~MeasureTests|FullyQualifiedName~ProgramTests|FullyQualifiedName~HardwareTests|FullyQualifiedName~NetworkTests|FullyQualifiedName~SecurityTests" }
+          - { id: windows-11, os: windows-11-arm, filter: "FullyQualifiedName~SecurityTests" }
           - { id: application, filter: "FullyQualifiedName~AppTests" }
           - { id: installateur, filter: "FullyQualifiedName~InstallerTests" }
           - { id: disque, filter: "FullyQualifiedName~DiskTests|FullyQualifiedName~RecycleTests|FullyQualifiedName~InstalledTests" }
           - { id: disque-systeme, filter: "FullyQualifiedName~SystemDriveTests" }
+          - { id: accord, filter: "FullyQualifiedName~ConsentTests" }
           - { id: widget, filter: "FullyQualifiedName~.WidgetTests" }
           - { id: demarrage, filter: "FullyQualifiedName~StartupTests|FullyQualifiedName~CardTests" }
           - { id: assistant, filter: "FullyQualifiedName~.AssistantTests" }
           - { id: atelier, filter: "FullyQualifiedName~CreatedWidgetTests|FullyQualifiedName~ComponentsTests" }
-    runs-on: windows-latest
+    runs-on: ${{ matrix.part.os || 'windows-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -78,7 +80,7 @@ jobs:
       - run: dotnet restore --locked-mode
       - run: dotnet build --no-restore
       - name: ShintView et Scanner comme dans l'installateur
-        if: matrix.part.id != 'mesures' && matrix.part.id != 'installateur' && matrix.part.id != 'demarrage'
+        if: matrix.part.id != 'mesures' && matrix.part.id != 'windows-11' && matrix.part.id != 'installateur' && matrix.part.id != 'demarrage'
         run: |
           tools/build.ps1
           "SHINTVIEW_APP=${{ github.workspace }}/artifacts/ShintView/ShintView.exe" >> $env:GITHUB_ENV
@@ -90,15 +92,24 @@ jobs:
           "SHINTVIEW_INSTALLER=${{ github.workspace }}/artifacts/release/ShintView-Setup.exe" >> $env:GITHUB_ENV
           "SHINTVIEW_NEXT=${{ github.workspace }}/artifacts/next" >> $env:GITHUB_ENV
       - name: Écran de taille courante
+        if: matrix.part.id != 'windows-11'
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: PsExec de Microsoft, pour répondre à la vraie demande d'accord de Windows
+        if: matrix.part.id == 'accord'
+        run: |
+          Invoke-WebRequest https://download.sysinternals.com/files/PSTools.zip -OutFile $env:RUNNER_TEMP\pstools.zip
+          Expand-Archive $env:RUNNER_TEMP\pstools.zip $env:RUNNER_TEMP\pstools
+          $signature = Get-AuthenticodeSignature $env:RUNNER_TEMP\pstools\PsExec64.exe
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'PsExec is not from Microsoft.' }
+          "PSEXEC=$env:RUNNER_TEMP\pstools\PsExec64.exe" >> $env:GITHUB_ENV
       - run: tools/test-windows.ps1 "${{ matrix.part.filter }}"
         env:
-          SHINTVIEW_CAPTURES: ${{ github.workspace }}/captures
+          SHINTVIEW_CAPTURES: ${{ runner.temp }}/captures
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: bureau-${{ matrix.part.id }}
-          path: captures
+          path: ${{ runner.temp }}/captures
           if-no-files-found: ignore
           retention-days: 7
       - name: Installateur à essayer

@@ -11,26 +11,21 @@ namespace ShintView.Windows.Measures;
 
 public sealed class SystemMeter : IPcMeter
 {
-    private readonly PerformanceCounters _counters = new();
-    private readonly PDH_HCOUNTER? _processor;
-    private readonly PDH_HCOUNTER? _graphics;
+    private readonly Task<PerformanceCounters> _opening;
+    private PDH_HCOUNTER? _processor;
+    private PDH_HCOUNTER? _graphics;
     private readonly NetworkMeter _network = new();
     private readonly DriveInfo _systemDrive = new(Path.GetPathRoot(Environment.SystemDirectory)!);
 
-    public SystemMeter()
-    {
-        _processor = (UsesProcessorUtility() ? _counters.Add(@"\Processor Information(_Total)\% Processor Utility") : null)
-            ?? _counters.Add(@"\Processor Information(_Total)\% Processor Time");
-        _graphics = _counters.Add(@"\GPU Engine(*)\Utilization Percentage");
-        _counters.Collect();
-        _network.Read();
-    }
+    // Windows can need seconds to open its counters: the first window does not wait for them.
+    public SystemMeter() => _opening = Task.Run(Open);
 
     public ProgramReader Programs { get; } = new();
 
     public SystemSnapshot? ReadSystem(DateTime now)
     {
-        if (!_counters.Collect()
+        var counters = _opening.GetAwaiter().GetResult();
+        if (!counters.Collect()
             || PerformanceCounters.Value(_processor) is not { } processor
             || ReadMemory() is not { } memory)
         {
@@ -43,7 +38,7 @@ public sealed class SystemMeter : IPcMeter
             Math.Clamp(processor, 0, 100),
             memory.Used,
             memory.Total,
-            GraphicsLoad.From(_counters.Values(_graphics)),
+            GraphicsLoad.From(counters.Values(_graphics)),
             _systemDrive.Name.TrimEnd('\\'),
             _systemDrive.TotalSize - _systemDrive.TotalFreeSpace,
             _systemDrive.TotalSize,
@@ -53,7 +48,19 @@ public sealed class SystemMeter : IPcMeter
 
     public IReadOnlyList<ProgramUsage> ReadPrograms() => Programs.Read();
 
-    public void Dispose() => _counters.Dispose();
+    public void Dispose() => _opening.ContinueWith(
+        opened => opened.Result.Dispose(), CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+
+    private PerformanceCounters Open()
+    {
+        var counters = new PerformanceCounters();
+        _processor = (UsesProcessorUtility() ? counters.Add(@"\Processor Information(_Total)\% Processor Utility") : null)
+            ?? counters.Add(@"\Processor Information(_Total)\% Processor Time");
+        _graphics = counters.Add(@"\GPU Engine(*)\Utilization Percentage");
+        counters.Collect();
+        _network.Read();
+        return counters;
+    }
 
     private static (long Used, long Total)? ReadMemory()
     {

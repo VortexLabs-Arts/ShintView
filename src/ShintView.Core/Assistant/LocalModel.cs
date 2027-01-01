@@ -4,12 +4,18 @@ public enum AiSoftware
 {
     Ollama,
     LmStudio,
+    Bionic,
+    Jan,
+    Gpt4All,
+    AnythingLlm,
+    Msty,
     Other,
 }
 
 public enum SoftwareState
 {
     Missing,
+    Unused,
     Closed,
     Locked,
     Running,
@@ -22,6 +28,8 @@ public enum AiProblem
     NotProvenLocal,
     NoTools,
     NotForText,
+    SoftwareClosed,
+    SoftwareUnused,
 }
 
 public enum AiFit
@@ -55,7 +63,9 @@ public sealed record AiSearch(
     IReadOnlyList<SoftwareFound> Software, IReadOnlyList<LocalModel> Models, IReadOnlyList<string> LoneFiles)
 {
     public bool HasOnlyClosedSoftware =>
-        Software.Any(found => found.State == SoftwareState.Closed) && Software.All(found => found.State != SoftwareState.Running);
+        Software.Any(found => found.State == SoftwareState.Closed) && !HasOpenSoftware;
+
+    public bool HasOpenSoftware => Software.Any(found => found.State == SoftwareState.Running);
 }
 
 public sealed record SuggestedAi(LocalModel Model, Uri Page)
@@ -73,7 +83,7 @@ public sealed record SuggestedAi(LocalModel Model, Uri Page)
         _ => null,
     };
 
-    public bool Is(LocalModel model) => model.Id == IdFor(model.Software);
+    public bool Is(LocalModel model) => model.Id == IdFor(model.Software == AiSoftware.Bionic ? AiSoftware.LmStudio : model.Software);
 }
 
 public sealed record ChosenAi(AiSoftware Software, string Id, string Name)

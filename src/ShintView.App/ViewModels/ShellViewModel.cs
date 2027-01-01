@@ -30,8 +30,18 @@ public sealed partial class ShellViewModel : ObservableObject
             new AsyncRelayCommand(ExplainAsync),
             new RelayCommand<string>(OpenSheet),
             new AsyncRelayCommand(ShowDiagnosisAsync)));
-        Programs = new ProgramsViewModel(services.Programs, Pictures, AskAsync, services.Assistant, Journal.Add);
-        Disk = new DiskViewModel(services.Disk, AskAsync, bin: services.Assistant?.Bin);
+        Disk = new DiskViewModel(services.Disk, AskAsync, bin: services.Assistant?.Bin) 
+        {
+            Running = () => Programs!.Running,
+            ShowInstalled = OpenInstalled,
+        };
+        Programs = new ProgramsViewModel(
+            services.Programs,
+            Pictures,
+            AskAsync,
+            services.Assistant,
+            Journal.Add,
+            new InstalledViewModel(services.Disk, Disk, Pictures, services.Analysis.Pages, AskAsync, services.Assistant?.Clock));
         Components = new ComponentsViewModel(services.Hardware, services.Analysis);
         Widget = new WidgetEditorViewModel(preferences, OpenWorkshop);
         Settings = new SettingsViewModel(preferences, services.Sounds);
@@ -147,12 +157,11 @@ public sealed partial class ShellViewModel : ObservableObject
         Assistant?.IsShown = value.Page == Assistant;
         if (value.Page == Disk)
         {
-            _ = Disk.RefreshDrivesAsync();
-            _ = Disk.RefreshBinAsync();
+            _ = Disk.RefreshPlaceAsync();
         }
         else if (value.Page == Programs)
         {
-            _ = Programs.RefreshStartupAsync();
+            _ = Programs.RefreshAsync();
         }
         else if (value.Page == Components)
         {
@@ -188,6 +197,12 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         GoTo(Programs);
         Programs.TabIndex = tab;
+    }
+
+    private void OpenInstalled(string application)
+    {
+        OpenPrograms(2);
+        Programs.Search = application;
     }
 
     private void OpenSheet(string? programId)

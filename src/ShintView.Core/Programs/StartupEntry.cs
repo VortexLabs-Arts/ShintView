@@ -18,5 +18,7 @@ public sealed record StartupEntry(string Id, string Name, string? Publisher, boo
 
     public bool IsManagedByWindows { get; init; }
 
+    public bool IsAddedByShintView { get; init; }
+
     public StartupCaution Caution { get; init; }
 }

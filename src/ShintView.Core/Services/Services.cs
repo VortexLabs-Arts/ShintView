@@ -58,6 +58,12 @@ public sealed record FoundItem(string Name, string Location, long Size, DateTime
 
     public string? Publisher { get; init; }
 
+    public string? InstallFolder => ApplicationId is not null && Location.Contains('\\', StringComparison.Ordinal) ? Location : null;
+
+    public string? Version { get; init; }
+
+    public string? Icon { get; init; }
+
     public bool IsEstimated { get; init; }
 
     public long? Growth { get; init; }
@@ -65,7 +71,10 @@ public sealed record FoundItem(string Name, string Location, long Size, DateTime
     public CopyOf? Copy { get; init; }
 }
 
-public sealed record FoundItems(IReadOnlyList<FoundItem> Items, DateTime? ComparedWith = null);
+public sealed record FoundItems(IReadOnlyList<FoundItem> Items, DateTime? ComparedWith = null)
+{
+    public int Total { get; init; } = Items.Count;
+}
 
 public enum RecycleResult
 {
@@ -106,7 +115,11 @@ public interface IDiskActions
 
     Task<UninstallResult> UninstallAsync(string applicationId);
 
+    Task<IReadOnlyList<FoundItem>> FindApplicationsAsync();
+
     Task<IReadOnlySet<string>> FindInstalledAsync();
+
+    Task<ProtectedPlaces> FindProtectedAsync();
 }
 
 public interface ISoundPlayer
@@ -135,6 +148,10 @@ public enum WindowsPage
     Power,
     Security,
     Drives,
+    Applications,
+    Encryption,
+    AccountControl,
+    RemoteDesktop,
 }
 
 public interface IWindowsPages
@@ -187,6 +204,12 @@ public interface IStartupPrograms
     Task<IReadOnlyList<StartupEntry>> FindAsync();
 
     Task ChangeAsync(StartupEntry entry, bool isEnabled);
+
+    Task<IReadOnlyList<StartupApplication>> FindApplicationsAsync();
+
+    Task AddAsync(StartupApplication application);
+
+    Task<RecycleResult> RemoveAsync(StartupEntry entry);
 
     void OpenWindowsSettings();
 }

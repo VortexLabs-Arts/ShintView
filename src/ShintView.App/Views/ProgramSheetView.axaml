@@ -23,6 +23,7 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      <TextBlock Classes="body" Text="{t:Tr sheet.files}" IsVisible="{Binding HasSeveralFiles}" />
       <DockPanel HorizontalSpacing="8" IsVisible="{Binding HasLockReason}">
         <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Lock}" Margin="0,2,0,0" VerticalAlignment="Top" Foreground="{DynamicResource InkSoft}" />
         <TextBlock Classes="body" Text="{Binding LockReason}" />

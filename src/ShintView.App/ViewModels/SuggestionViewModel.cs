@@ -114,7 +114,8 @@ public sealed partial class SuggestionViewModel(
     public void Refresh(AiSearch search)
     {
         _software = search.Software.FirstOrDefault(found => found.State == SoftwareState.Running && suggestion.IdFor(found.Software) is not null)?.Software;
-        _hasClosedSoftware = search.HasOnlyClosedSoftware;
+        _hasClosedSoftware = !search.HasOpenSoftware
+            && search.Software.Any(found => found.State == SoftwareState.Closed && suggestion.IdFor(found.Software) is not null);
         if (IsInstalling)
         {
             return;

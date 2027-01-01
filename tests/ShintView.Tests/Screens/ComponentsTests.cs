@@ -17,7 +17,7 @@ public sealed class ComponentsTests
     [AvaloniaFact]
     public void NothingIsReadBeforeTheButtonIsPressed()
     {
-        using var scene = new Scene();
+        using var scene = new Scene(clock: _watch);
         scene.GoTo(scene.Shell.Components);
         Assert.True(scene.Shell.Components.IsEmpty);
         Assert.Contains("Analyze my components", Shown(scene));
@@ -222,7 +222,7 @@ public sealed class ComponentsTests
     [AvaloniaFact]
     public void TheEndIsToldOnlyToSomeoneWhoLeft()
     {
-        using var scene = new Scene();
+        using var scene = new Scene(clock: _watch);
         var isInFront = true;
         var notifications = Listen(scene, () => isInFront);
         scene.AnalyzeComponents();
@@ -239,13 +239,20 @@ public sealed class ComponentsTests
     [AvaloniaFact]
     public void EachPointExplainsItselfAndOpensItsPageOfWindows()
     {
-        using var scene = new Scene();
+        using var scene = new Scene(clock: _watch);
         scene.Hardware.Pc = ExamplePc.Laptop;
         var components = scene.AnalyzeComponents();
-        Assert.Equal(["To look at", "Everything is fine", "Not checked"], components.Groups.Select(group => group.Title));
+        Assert.Equal(["Security", "Hardware and speed"], components.Sections.Select(section => section.Title));
+        Assert.Equal(["To look at", "Nothing to report"], components.Sections[0].Groups.Select(group => group.Title));
+        Assert.Equal(["To look at", "Nothing to report", "Not checked"], components.Sections[1].Groups.Select(group => group.Title));
+        Assert.Contains("It does not search for viruses.", components.Sections[0].Note, StringComparison.Ordinal);
+        Assert.Contains("EDR", components.Sections[0].Note, StringComparison.Ordinal);
+        Assert.Contains(components.Sections[0].Note!, Shown(scene));
         var watched = Rows(components, CheckResult.Watch);
-        Assert.Equal([CheckKind.Devices, CheckKind.Update, CheckKind.Power, CheckKind.Restart], watched.Select(row => row.Kind));
-        Assert.Equal("4 things to look at", components.Headline);
+        Assert.Equal([
+            CheckKind.WindowsUpdates, CheckKind.Update, CheckKind.Encryption, CheckKind.MemoryIntegrity,
+            CheckKind.Devices, CheckKind.Power, CheckKind.Restart], watched.Select(row => row.Kind));
+        Assert.Equal("7 things to look at", components.Headline);
         Assert.All(watched, row => Assert.True(row.IsOpen));
         Assert.All(Rows(components, CheckResult.Good), row => Assert.Equal("Nothing to do.", row.Todo));
         foreach (var row in watched.Where(row => row.HasPage))
@@ -253,7 +260,20 @@ public sealed class ComponentsTests
             row.OpenPageCommand.Execute(null);
         }
 
-        Assert.Equal([WindowsPage.Drivers, WindowsPage.Update, WindowsPage.Power], scene.Pages.Opened);
+        Assert.Equal([
+            WindowsPage.Update, WindowsPage.Update, WindowsPage.Encryption, WindowsPage.Security, WindowsPage.Drivers, WindowsPage.Power], scene.Pages.Opened);
+    }
+
+    [AvaloniaFact]
+    public void ASilentWindowsLeavesSecurityUnchecked()
+    {
+        using var scene = new Scene(clock: _watch);
+        scene.Hardware.Broken.UnionWith([
+            PartKind.Protection, PartKind.Windows, PartKind.Update, PartKind.InstalledUpdates, PartKind.WaitingUpdates, PartKind.Security]);
+        var components = scene.AnalyzeComponents();
+        var group = Assert.Single(components.Sections[0].Groups);
+        Assert.Equal(("Not checked", 11), (group.Title, group.Rows.Count));
+        Assert.EndsWith(" · 11 points not checked", components.Date, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]
@@ -287,7 +307,7 @@ public sealed class ComponentsTests
     }
 
     private static IReadOnlyList<CheckRow> Rows(ComponentsViewModel components, CheckResult result) =>
-        [.. components.Groups.SelectMany(group => group.Rows).Where(row => row.Result == result)];
+        [.. components.Sections.SelectMany(section => section.Groups).SelectMany(group => group.Rows).Where(row => row.Result == result)];
 
     private static string[] Shown(Scene scene) =>
         [.. scene.Window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text ?? "")];

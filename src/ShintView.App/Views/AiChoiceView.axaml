@@ -7,7 +7,7 @@
              x:Class="ShintView.App.Views.AiChoiceView"
              x:DataType="vm:AiChoiceViewModel">
   <DockPanel>
-    <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" IsVisible="{Binding FindsModels}" Spacing="12">
+    <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" IsVisible="{Binding CanChoose}" Spacing="12">
       <TextBlock Classes="body" AutomationProperties.LiveSetting="Polite" Text="{Binding TrialText}" IsVisible="{Binding IsTrying}" />
       <DockPanel HorizontalSpacing="8" IsVisible="{Binding HasTrialFailed}">
         <c:StateIcon Width="16" Height="16" Margin="0,2,0,0" VerticalAlignment="Top" Level="Watch" />
@@ -123,6 +123,8 @@
             <TextBlock Classes="body soft" AutomationProperties.LiveSetting="Polite" Text="{Binding OpeningText}" IsVisible="{Binding HasOpeningText}" />
             <TextBlock Classes="body soft" Text="{Binding LockedText}" IsVisible="{Binding HasLockedSoftware}" />
             <TextBlock Classes="body soft" Text="{t:Tr ai.studio.help}" IsVisible="{Binding NeedsStudioHelp}" />
+            <TextBlock Classes="body soft" Text="{t:Tr ai.bionic.help}" IsVisible="{Binding NeedsBionicHelp}" />
+            <TextBlock Classes="body soft" Text="{t:Tr ai.studio.both}" IsVisible="{Binding HasTwoStudios}" />
             <TextBlock Classes="body soft" Text="{Binding LoneFilesText}" IsVisible="{Binding HasLoneFiles}" />
           </StackPanel>
 

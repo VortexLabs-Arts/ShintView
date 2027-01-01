@@ -107,6 +107,46 @@ public sealed class AssistantTests(ITestOutputHelper output)
         }
     }
 
+    [Fact]
+    public void BionicIsRecognizedWithItsAisWhileItIsClosed()
+    {
+        var programs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs");
+        var bionic = Path.Combine(programs, "Bionic");
+        var jan = Path.Combine(programs, "Jan");
+        var maker = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".lmstudio", "models", "shintview-test");
+        Assert.All([bionic, jan, maker], folder => Assert.False(Directory.Exists(folder)));
+        var model = Directory.CreateDirectory(Path.Combine(maker, "Qwen4-4B-GGUF")).FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(bionic).FullName, "Bionic.exe"), "test");
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(jan).FullName, "Jan-Desktop.exe"), "test");
+            File.WriteAllText(Path.Combine(model, "Qwen4-4B-Q4_K_M.gguf"), "test");
+            var places = new AiPlaces(() => null);
+            Assert.True(places.IsInstalled(AiSoftware.Bionic));
+            Assert.True(places.IsInstalled(AiSoftware.Jan));
+            Assert.False(places.IsInstalled(AiSoftware.LmStudio));
+            Assert.False(places.IsRunning(AiSoftware.Bionic));
+            Assert.Equal(4, Assert.Single(places.FindModelFiles(AiSoftware.Bionic)).Size);
+            Assert.Empty(places.FindLoneFiles());
+
+            using var app = new RunningApp(settings: Settings);
+            app.Click("Assistant", ControlType.ListItem);
+            app.Click("Choose an AI");
+            app.Find("Qwen4 4B");
+            app.Find("Installed. Bionic is not ready yet: follow the help below.");
+            app.Find("Open Bionic");
+            RunningApp.Capture("assistant bionic ferme");
+            app.Quit();
+        }
+        finally
+        {
+            foreach (var folder in new[] { bionic, jan, maker }.Where(Directory.Exists))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
     private static void Ask(RunningApp app, string question)
     {
         app.Find("Type your question about this PC", ControlType.Edit).AsTextBox().Text = question;

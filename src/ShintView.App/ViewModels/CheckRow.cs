@@ -9,6 +9,11 @@ namespace ShintView.App.ViewModels;
 
 public sealed record CheckGroup(string Title, IReadOnlyList<CheckRow> Rows);
 
+public sealed record CheckSection(string Title, string? Note, IReadOnlyList<CheckGroup> Groups)
+{
+    public bool HasNote => Note is not null;
+}
+
 public sealed partial class CheckStep(PartKind kind) : ObservableObject
 {
     public PartKind Kind { get; } = kind;
@@ -55,7 +60,7 @@ public sealed partial class CheckRow(PcCheck check, ComponentsAnalysis analysis,
 
     public string Why { get; } = CheckText.WhyOf(check);
 
-    public string Todo { get; } = CheckText.TodoOf(check);
+    public string Todo { get; } = CheckText.TodoOf(check, analysis);
 
     public bool HasPage => _page is not null;
 

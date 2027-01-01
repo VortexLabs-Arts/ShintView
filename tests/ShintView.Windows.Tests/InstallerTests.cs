@@ -48,6 +48,9 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
             process.WaitForExit();
         }
 
+        watch.Restart();
+        Run(App, "--veloapp-install", version);
+        output.WriteLine($"Answered the installer in {watch.ElapsedMilliseconds} ms, {Directory.GetFiles(Path.GetDirectoryName(App)!).Length} files");
         using (var app = new RunningApp(Process.Start(App)))
         {
             app.SkipWelcome();
@@ -99,6 +102,34 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
         }
 
         Assert.Empty(left);
+    }
+
+    [Fact]
+    public void TheInstallerShowsItsPictureThenTheFirstLaunch()
+    {
+        var installer = Environment.GetEnvironmentVariable("SHINTVIEW_INSTALLER");
+        Assert.SkipWhen(installer is null, "The installer is only built by the installer job.");
+        var watch = Stopwatch.StartNew();
+        using var setup = Process.Start(installer!);
+        RunningApp.WaitFor("the picture of the installer", () =>
+        {
+            setup.Refresh();
+            return setup.MainWindowHandle == 0 ? null : "seen";
+        });
+        output.WriteLine($"Picture after {watch.ElapsedMilliseconds} ms");
+        RunningApp.Capture("0 installation");
+        using (var app = new RunningApp(RunningApp.WaitFor("ShintView", () => setup.HasExited ? Process.GetProcessesByName("ShintView").FirstOrDefault() : null, seconds: 60)))
+        {
+            app.Find("Choose your language");
+            output.WriteLine($"Installed and open after {watch.Elapsed.TotalSeconds:0.0} s");
+            Assert.Equal(0, setup.ExitCode);
+            RunningApp.Capture("0 premier lancement");
+        }
+
+        var (file, arguments) = InstalledPrograms.Split((string)Registry.CurrentUser.OpenSubKey(UninstallKey)!.GetValue("QuietUninstallString")!)!.Value;
+        using var removal = Process.Start(new ProcessStartInfo(file, arguments) { UseShellExecute = true })!;
+        Assert.True(removal.WaitForExit(TimeSpan.FromMinutes(1)), "The removal never ended");
+        RunningApp.WaitFor("the end of the removal", () => Directory.Exists(Installed) ? null : "removed", seconds: 30);
     }
 
     [Fact]
@@ -162,6 +193,15 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
             Assert.Equal(one.Description, one.Says.FileDescription);
             Assert.True(IconsOf(one.Program) > 0);
         });
+        Assert.All(["ShintView.exe", "ShintView.dll", "ShintView.Core.dll", "ShintView.Windows.dll", "ShintView.Scanner.exe"], name =>
+        {
+            var says = FileVersionInfo.GetVersionInfo(Path.Combine(folder, name));
+            Assert.Equal(("ShintView", version), (says.ProductName, says.ProductVersion));
+            Assert.Contains("VortexLabs-Arts", says.LegalCopyright, StringComparison.Ordinal);
+            Assert.False(string.IsNullOrWhiteSpace(says.Comments));
+        });
+        Assert.All(["coreclr.dll", "System.Private.CoreLib.dll"], name =>
+            Assert.Equal("Valid", Run("pwsh", "-NoProfile", "-Command", $"(Get-AuthenticodeSignature '{Path.Combine(folder, name)}').Status").Trim()));
     }
 
     [Fact]

@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using ShintView.App.ViewModels;
+using ShintView.App.Views;
 using ShintView.Core.Services;
 using ShintView.Core.Disk;
 using ShintView.Tests.Samples;
@@ -26,6 +27,18 @@ public sealed class SmallFeatureTests
         Assert.Equal([new Uri("https://discord.com/")], scene.Browser.Opened);
         sheet.CloseCommand.Execute(null);
         Assert.Null(scene.Shell.Programs.Sheet);
+    }
+
+    [AvaloniaFact]
+    public void EnterOpensTheSheetOfTheFocusedProgram()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Programs);
+        var line = scene.Window.GetVisualDescendants().OfType<ListBoxItem>().First(item => item is { IsEffectivelyVisible: true, DataContext: ProgramSlot });
+        line.Focus(NavigationMethod.Tab);
+        scene.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Scene.Settle();
+        Assert.Equal(((ProgramSlot)line.DataContext!).Content.Name, scene.Shell.Programs.Sheet!.Name);
     }
 
     [AvaloniaFact]
@@ -158,7 +171,7 @@ public sealed class SmallFeatureTests
         var startup = scene.Shell.Programs.Startup!;
         scene.Startup.Entries[0] = scene.Startup.Entries[0] with { IsEnabled = false };
         Assert.True(Row(startup, "Steam").Entry.IsEnabled);
-        await scene.Shell.Programs.RefreshStartupAsync();
+        await scene.Shell.Programs.RefreshAsync();
         Assert.Equal("Disabled", Row(startup, "Steam").State);
         scene.Startup.Entries.RemoveAt(0);
         scene.GoTo(scene.Shell.Home);
@@ -287,7 +300,48 @@ public sealed class SmallFeatureTests
 
     private static StartupRow Row(StartupViewModel startup, string name) => startup.Rows.Single(row => row.Entry.Name == name);
 
-    private static void Click(Scene scene, Control control)
+    [AvaloniaFact]
+    public void TheBinAndThePlaceUsedFollowWindowsWhenTheWindowComesBack()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        var tree = disk.Tree;
+        Assert.Equal("Recycle Bin: 2.4\u00A0GB", disk.BinText);
+        Assert.Equal("395\u00A0GB of 476\u00A0GB", disk.SelectedDrive!.Usage);
+
+        EmptyTheBin(scene);
+        scene.Window.Activate();
+        Scene.Settle();
+
+        Assert.Equal("Recycle Bin empty", disk.BinText);
+        Assert.Equal("390\u00A0GB of 476\u00A0GB", disk.SelectedDrive!.Usage);
+        Assert.Same(tree, disk.Tree);
+        Assert.Single(scene.Disk.Scans);
+    }
+
+    [AvaloniaFact]
+    public async Task TheBinIsReadAgainRegularlyOnlyWhileTheDiskPageIsShown()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Disk);
+        EmptyTheBin(scene);
+        await Task.Delay(DiskView.Pace * 1.5, TestContext.Current.CancellationToken);
+        Assert.Equal(0, scene.Shell.Disk.BinSize);
+
+        scene.GoTo(scene.Shell.Home);
+        scene.Bin.Size = 1000;
+        await Task.Delay(DiskView.Pace * 1.5, TestContext.Current.CancellationToken);
+        Assert.Equal(0, scene.Shell.Disk.BinSize);
+    }
+
+    private static void EmptyTheBin(Scene scene)
+    {
+        scene.Bin.Size = 0;
+        scene.Disk.Drives = [SampleDisk.Main with { Used = 390L << 30 }];
+    }
+
+    internal static void Click(Scene scene, Control control)
     {
         var point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), scene.Window)!.Value;
         scene.Window.MouseDown(point, MouseButton.Left);

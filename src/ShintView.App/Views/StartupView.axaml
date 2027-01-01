@@ -6,61 +6,84 @@
              xmlns:vm="using:ShintView.App.ViewModels"
              x:Class="ShintView.App.Views.StartupView"
              x:DataType="vm:StartupViewModel">
-  <Panel>
-    <c:PageMessage Title="{t:Tr startup.loading.title}" Text="{t:Tr startup.loading.text}" Icon="{StaticResource Icon.Start}" IsVisible="{Binding IsLoading}" />
-    <c:PageMessage Title="{t:Tr startup.empty.title}" Text="{t:Tr startup.empty.text}" Icon="{StaticResource Icon.Start}" IsVisible="{Binding IsEmpty}" />
-    <c:PageMessage Title="{t:Tr startup.failed.title}" Text="{t:Tr startup.failed.text}" Icon="{StaticResource Icon.Watch}" IsVisible="{Binding IsFailed}" />
-    <DockPanel IsVisible="{Binding IsReady}">
-      <TextBlock DockPanel.Dock="Top" Classes="body soft" Margin="0,0,0,12" Text="{t:Tr startup.text}" />
-      <Border Classes="card" VerticalAlignment="Top" ClipToBounds="True">
-        <ScrollViewer>
-          <ItemsControl ItemsSource="{Binding Rows}">
-            <ItemsControl.Styles>
-              <Style Selector="ContentPresenter:not(:nth-child(1)) > Border.entry">
-                <Setter Property="BorderThickness" Value="0,1,0,0" />
-              </Style>
-            </ItemsControl.Styles>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:StartupRow">
-                <Border Classes="entry" BorderBrush="{DynamicResource Line}">
-                  <Grid ColumnDefinitions="*,96,Auto">
-                    <Button Classes="row"
-                            MinHeight="56"
-                            BorderThickness="0"
-                            AutomationProperties.Name="{Binding SheetLabel}"
-                            Command="{Binding $parent[UserControl].((vm:StartupViewModel)DataContext).OpenSheetCommand}"
-                            CommandParameter="{Binding}">
-                      <DockPanel HorizontalSpacing="12">
-                        <c:ProgramPicture Initial="{Binding Initial}" Picture="{Binding Picture}" />
-                        <StackPanel VerticalAlignment="Center">
-                          <TextBlock Classes="trim" Text="{Binding Entry.Name}" />
-                          <TextBlock Classes="small soft trim" Text="{Binding Origin}" />
-                        </StackPanel>
-                      </DockPanel>
-                    </Button>
-                    <TextBlock Grid.Column="1" Classes="soft" Margin="12,0,0,0" Text="{Binding State}" />
-                    <Panel Grid.Column="2" MinWidth="184" Margin="0,0,20,0">
+  <Grid RowDefinitions="Auto,*">
+    <Grid Margin="0,0,0,12" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+      <Grid.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.Or}">
+          <Binding Path="IsReady" />
+          <Binding Path="IsEmpty" />
+        </MultiBinding>
+      </Grid.IsVisible>
+      <TextBlock Classes="body soft" IsVisible="{Binding IsReady}" Text="{t:Tr startup.text}" VerticalAlignment="Center" />
+      <Button Grid.Column="1" AutomationProperties.Name="{t:Tr startup.add}" Command="{Binding AddCommand}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Plus}" />
+          <TextBlock Text="{t:Tr startup.add}" />
+        </StackPanel>
+      </Button>
+    </Grid>
+    <c:PageMessage Grid.Row="1" Title="{t:Tr startup.loading.title}" Text="{t:Tr startup.loading.text}" Icon="{StaticResource Icon.Start}" IsVisible="{Binding IsLoading}" />
+    <c:PageMessage Grid.Row="1" Title="{t:Tr startup.empty.title}" Text="{t:Tr startup.empty.text}" Icon="{StaticResource Icon.Start}" IsVisible="{Binding IsEmpty}" />
+    <c:PageMessage Grid.Row="1" Title="{t:Tr startup.failed.title}" Text="{t:Tr startup.failed.text}" Icon="{StaticResource Icon.Watch}" IsVisible="{Binding IsFailed}" />
+    <Border Grid.Row="1" Classes="card" VerticalAlignment="Top" ClipToBounds="True" IsVisible="{Binding IsReady}">
+      <ScrollViewer c:FromTop.When="{Binding $parent[v:ProgramsView].((vm:ProgramsViewModel)DataContext).Asked}">
+        <ItemsControl Grid.IsSharedSizeScope="True" ItemsSource="{Binding Rows}">
+          <ItemsControl.Styles>
+            <Style Selector="ContentPresenter:not(:nth-child(1)) > Border.entry">
+              <Setter Property="BorderThickness" Value="0,1,0,0" />
+            </Style>
+          </ItemsControl.Styles>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:StartupRow">
+              <Border Classes="entry" BorderBrush="{DynamicResource Line}">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="96" />
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="Actions" />
+                  </Grid.ColumnDefinitions>
+                  <Button Classes="row"
+                          MinHeight="56"
+                          BorderThickness="0"
+                          AutomationProperties.Name="{Binding SheetLabel}"
+                          Command="{Binding $parent[UserControl].((vm:StartupViewModel)DataContext).OpenSheetCommand}"
+                          CommandParameter="{Binding}">
+                    <DockPanel HorizontalSpacing="12">
+                      <c:ProgramPicture Initial="{Binding Initial}" Picture="{Binding Picture}" />
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Classes="trim" Text="{Binding Entry.Name}" />
+                        <TextBlock Classes="small soft trim" Text="{Binding Origin}" />
+                      </StackPanel>
+                    </DockPanel>
+                  </Button>
+                  <TextBlock Grid.Column="1" Classes="soft" Margin="12,0,0,0" Text="{Binding State}" />
+                  <Panel Grid.Column="2" MinWidth="184" Margin="0,0,20,0">
+                    <StackPanel HorizontalAlignment="Right" IsVisible="{Binding CanChange}" Orientation="Horizontal" Spacing="4">
+                      <Button Classes="small quiet"
+                              AutomationProperties.Name="{Binding RemoveLabel}"
+                              Command="{Binding $parent[UserControl].((vm:StartupViewModel)DataContext).RemoveCommand}"
+                              CommandParameter="{Binding}"
+                              Content="{t:Tr startup.remove}"
+                              IsVisible="{Binding CanRemove}" />
                       <Button Classes="small"
-                              HorizontalAlignment="Right"
                               AutomationProperties.Name="{Binding ActionLabel}"
                               Command="{Binding $parent[UserControl].((vm:StartupViewModel)DataContext).ChangeCommand}"
                               CommandParameter="{Binding}"
-                              Content="{Binding Action}"
-                              IsVisible="{Binding CanChange}" />
-                      <Button Classes="small"
-                              HorizontalAlignment="Right"
-                              AutomationProperties.Name="{Binding SettingsLabel}"
-                              Command="{Binding $parent[UserControl].((vm:StartupViewModel)DataContext).OpenWindowsSettingsCommand}"
-                              Content="{t:Tr startup.settings}"
-                              IsVisible="{Binding !CanChange}" />
-                    </Panel>
-                  </Grid>
-                </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
-      </Border>
-    </DockPanel>
-  </Panel>
+                              Content="{Binding Action}" />
+                    </StackPanel>
+                    <Button Classes="small"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.Name="{Binding SettingsLabel}"
+                            Command="{Binding $parent[UserControl].((vm:StartupViewModel)DataContext).OpenWindowsSettingsCommand}"
+                            Content="{t:Tr startup.settings}"
+                            IsVisible="{Binding !CanChange}" />
+                  </Panel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+  </Grid>
 </UserControl>

@@ -43,7 +43,7 @@ public sealed partial class AssistantViewModel
             {
                 ApplicationId = application.ApplicationId,
                 Publisher = application.Publisher,
-                Folder = application.Location.Contains('\\', StringComparison.Ordinal) ? application.Location : null,
+                Folder = application.InstallFolder,
             };
             Join(subjects, installed, subject => ProgramNames.IsSameName(subject, installed)
                 && (subject.ApplicationId == installed.ApplicationId || (subject.ApplicationId is null && (subject.Folder is null || installed.Folder is null))));

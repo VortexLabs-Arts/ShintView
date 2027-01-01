@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.Core.Assistant;
 using ShintView.Core.Disk;
@@ -153,6 +154,107 @@ public sealed class ScanTests
         scene.Shell.Disk.StopCommand.Execute(null);
         Scene.Settle();
         Assert.Equal(0, scene.Disk.ScansNow);
+        Assert.Equal(PageState.Ready, scene.Shell.Disk.State);
+    }
+
+    [AvaloniaFact]
+    public void TheFastScanIsOfferedBeforeTheFirstOne()
+    {
+        using var scene = new Scene();
+        var disk = scene.Shell.Disk;
+        scene.GoTo(disk);
+        Assert.True(disk.OffersFastScan);
+        Assert.False(disk.IsAnalyzeMain);
+        disk.AnalyzeFastCommand.Execute(null);
+        Scene.Settle();
+        Assert.Null(scene.Shell.Dialog);
+        Assert.Equal([true], scene.Disk.Scans);
+        Assert.True(disk.HasReadProtected);
+        Assert.False(disk.OffersFastScan);
+        disk.AnalyzeCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal([true, true], scene.Disk.Scans);
+    }
+
+    [AvaloniaFact]
+    public void ADiskThatIsNotNtfsHasNoFastScan()
+    {
+        using var scene = new Scene(disk: new SampleDiskActions(SampleDisk.Main with { IsNtfs = false }));
+        scene.GoTo(scene.Shell.Disk);
+        Assert.False(scene.Shell.Disk.OffersFastScan);
+        Assert.True(scene.Shell.Disk.IsAnalyzeMain);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SayingNoToWindowsStartsTheNormalScan(bool isRefused)
+    {
+        using var scene = new Scene();
+        scene.Disk.CanReadProtected = false;
+        scene.Disk.RefusesRights = isRefused;
+        scene.GoTo(scene.Shell.Disk);
+        scene.Shell.Disk.AnalyzeFastCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal([true, false], scene.Disk.Scans);
+        Assert.Equal(PageState.Ready, scene.Shell.Disk.State);
+        Assert.False(scene.Shell.Disk.HasReadProtected);
+        Assert.Null(scene.Shell.Dialog);
+    }
+
+    [AvaloniaFact]
+    public void StoppingTheFastScanDoesNotStartTheNormalOne()
+    {
+        using var scene = new Scene();
+        scene.Disk.PendingScan = new TaskCompletionSource<DiskTree>();
+        scene.GoTo(scene.Shell.Disk);
+        scene.Shell.Disk.AnalyzeFastCommand.Execute(null);
+        Scene.Settle();
+        scene.Shell.Disk.StopCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal([true], scene.Disk.Scans);
+        Assert.Equal(PageState.Empty, scene.Shell.Disk.State);
+    }
+
+    [AvaloniaFact]
+    public void TheElapsedTimeMovesEvenWhenNoFileIsRead()
+    {
+        Texts.Current.Use("en");
+        var watch = new SampleWatch();
+        var actions = new SampleDiskActions { PendingScan = new() };
+        var disk = new DiskViewModel(actions, _ => Task.FromResult(true), watch);
+        disk.AnalyzeCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal("Time elapsed: 0:00", disk.ElapsedText);
+        var shown = new List<string>();
+        disk.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(disk.ElapsedText))
+            {
+                shown.Add(disk.ElapsedText);
+            }
+        };
+        watch.Advance(TimeSpan.FromSeconds(65));
+        Scene.Settle();
+        watch.Advance(TimeSpan.FromHours(1));
+        Scene.Settle();
+        Assert.Equal(["Time elapsed: 1:05", "Time elapsed: 1:01:05"], shown);
+        actions.PendingScan.SetResult(SampleDisk.Build());
+        Scene.Settle();
+        watch.Advance(TimeSpan.FromSeconds(5));
+        Scene.Settle();
+        Assert.Equal(2, shown.Count);
+        Assert.True(disk.IsReady);
+    }
+
+    [AvaloniaFact]
+    public void TheOtherPagesCanBeUsedDuringAScan()
+    {
+        using var scene = Start();
+        scene.GoTo(scene.Shell.Programs);
+        Assert.Equal(PageState.Ready, scene.Shell.Programs.State);
+        scene.Disk.PendingScan!.SetResult(SampleDisk.Build());
+        Scene.Settle();
         Assert.Equal(PageState.Ready, scene.Shell.Disk.State);
     }
 

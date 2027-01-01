@@ -16,6 +16,9 @@ public sealed partial class RunningApp : IDisposable
     private const nint ContextMenu = 0x007B;
     private const nint NotificationPressed = 0x0400 + 5;
     private const int QuietTime = 6;
+    private const nint AlwaysAbove = -1;
+    private const nint NotAlwaysAbove = -2;
+    private const uint SamePlaceAndSize = 0x0013;
 
     private readonly UIA3Automation _automation = new();
 
@@ -57,9 +60,16 @@ public sealed partial class RunningApp : IDisposable
         }
     }
 
+    public static bool HasTray => FindWindowEx(0, 0, "ShintView.Tray", null) != 0;
+
+    public static nint StartingWindow => FindWindowEx(0, 0, "ShintView.Starting", null);
+
     public Window Window => WaitFor("the window", FindWindow);
 
     public bool HasWindow => FindWindow() is not null;
+
+    public void WaitUntilInFront() => WaitFor(
+        "the window in front of the others", () => Window.Properties.NativeWindowHandle.Value == GetForegroundWindow() ? "front" : null);
 
     public static T WaitFor<T>(string what, Func<T?> find, int seconds = 20)
         where T : class
@@ -175,14 +185,29 @@ public sealed partial class RunningApp : IDisposable
 
     public void WaitUntilGone(string name) => WaitFor($"the end of {name}", () => Shows(name) ? null : "gone");
 
+    /// <summary>Windows sometimes opens a program behind the console of GitHub, which then gets the clicks.</summary>
+    public static void PutAbove(nint window)
+    {
+        foreach (var place in new[] { AlwaysAbove, NotAlwaysAbove })
+        {
+            Assert.True(SetWindowPos(window, place, 0, 0, 0, 0, SamePlaceAndSize));
+        }
+    }
+
     public void AnalyzeDrive(string root)
     {
+        ChooseDrive(root);
+        Click("Analyze", ControlType.Button);
+        Find("Analyze again", ControlType.Button);
+    }
+
+    public void ChooseDrive(string root)
+    {
+        PutAbove(Window.Properties.NativeWindowHandle.Value);
         Click("Disk", ControlType.ListItem);
         Click("Choose a disk", ControlType.ComboBox);
         WaitFor("the drive", () => Window.FindAllDescendants(condition => condition.ByControlType(ControlType.ListItem))
             .FirstOrDefault(item => item.Name.Contains($"({root[..2]})", StringComparison.Ordinal))).Click();
-        Click("Analyze", ControlType.Button);
-        Find("Analyze again", ControlType.Button);
     }
 
     public void SkipWelcome()
@@ -247,6 +272,13 @@ public sealed partial class RunningApp : IDisposable
     [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool PostMessage(nint window, uint message, nint first, nint second);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 
     [LibraryImport("shell32.dll")]
     private static partial int SHQueryUserNotificationState(out int state);

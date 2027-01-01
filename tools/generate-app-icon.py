@@ -1,11 +1,12 @@
-"""Draws the round mirror of ShintView as a Windows icon. Usage: python3 tools/generate-app-icon.py"""
+"""Draws the round mirror of ShintView: the Windows icon and the picture of the installer. Usage: python3 tools/generate-app-icon.py"""
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 SCALE = 16
 TILE, LINE = "#1B1E22", "#FDFDFC"
-OUTPUT = Path(__file__).parent.parent / "src/ShintView.App/ShintView.ico"
+GROUND, INK, INK_SOFT = "#F6F7F8", "#1B1E22", "#565D66"
+APP = Path(__file__).parent.parent / "src/ShintView.App"
 
 
 def draw(size: int) -> Image.Image:
@@ -33,4 +34,11 @@ def draw(size: int) -> Image.Image:
 
 SIZES = (16, 20, 24, 32, 40, 48, 64, 256)
 images = [draw(size) for size in SIZES]
-images[-1].save(OUTPUT, sizes=[(size, size) for size in SIZES], append_images=images[:-1])
+images[-1].save(APP / "ShintView.ico", sizes=[(size, size) for size in SIZES], append_images=images[:-1])
+
+installer = Image.new("RGB", (640, 360), GROUND)
+pencil = ImageDraw.Draw(installer)
+installer.paste(images[-1].resize((112, 112), Image.Resampling.LANCZOS), (264, 72), images[-1].resize((112, 112), Image.Resampling.LANCZOS))
+for text, font, size, color, height in (("ShintView", "Inter-SemiBold", 40, INK, 236), ("Installation…", "Inter-Regular", 20, INK_SOFT, 284)):
+    pencil.text((320, height), text, color, ImageFont.truetype(APP / f"Assets/Fonts/{font}.ttf", size), anchor="mm")
+installer.save(APP / "Installer.png", optimize=True)

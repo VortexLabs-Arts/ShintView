@@ -13,5 +13,8 @@
     <Version>0.1.0-beta.1</Version>
     <Product>ShintView</Product>
     <Company>VortexLabs-Arts</Company>
+    <Copyright>Copyright (c) 2026 VortexLabs-Arts, MIT license</Copyright>
+    <Description>Shows why a PC is slow or full.</Description>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 </Project>

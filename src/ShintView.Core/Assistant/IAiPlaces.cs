@@ -4,9 +4,13 @@ public interface IAiPlaces
 {
     bool IsInstalled(AiSoftware software);
 
+    bool IsRunning(AiSoftware software);
+
     bool Open(AiSoftware software);
 
     long FreeSpaceFor(AiSoftware software);
+
+    IReadOnlyList<ModelFile> FindModelFiles(AiSoftware software);
 
     IReadOnlyList<string> FindLoneFiles();
 

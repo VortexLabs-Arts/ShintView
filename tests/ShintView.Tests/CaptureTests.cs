@@ -20,13 +20,14 @@ using ShintView.Core.Programs;
 using ShintView.Core.Services;
 using ShintView.Core.Widgets;
 using ShintView.Tests.Samples;
+using ShintView.Tests.Screens;
 
 namespace ShintView.Tests;
 
 public sealed class CaptureTests
 {
     private static readonly string? Folder = Environment.GetEnvironmentVariable("SHINTVIEW_CAPTURES") is { Length: > 0 } folder
-        ? Path.GetFullPath(folder, Repository.Root)
+        ? Path.GetFullPath(folder, Path.GetTempPath())
         : null;
 
     public static TheoryData<string, string> Looks => new()
@@ -198,13 +199,13 @@ public sealed class CaptureTests
     [MemberData(nameof(Looks))]
     public void Components(string theme, string language)
     {
-        using var scene = Open(theme, language);
+        using var scene = Open(theme, language, clock: new SampleWatch());
         scene.GoTo(scene.Shell.Components);
         Save(scene, "10-composants-0-premiere-fois", theme, language);
         var components = scene.AnalyzeComponents();
         Save(scene, "10-composants-1-tour-exemple", theme, language);
         components.Rows[3].IsOpen = true;
-        components.Groups[1].Rows[0].IsOpen = true;
+        components.Sections[0].Groups[0].Rows[0].IsOpen = true;
         Save(scene, "10-composants-2-details-exemple", theme, language, height: 2300);
         for (var turn = 1; turn <= AnalysisLimit.MostPerPeriod; turn++)
         {
@@ -215,13 +216,13 @@ public sealed class CaptureTests
 
         foreach (var (pc, number) in new[] { (ExamplePc.Laptop, 3), (ExamplePc.OldTower, 4) })
         {
-            using var other = Open(theme, language);
+            using var other = Open(theme, language, clock: new SampleWatch());
             other.Hardware.Pc = pc;
             other.AnalyzeComponents();
             Save(other, $"10-composants-{number}-{pc.Name}-exemple", theme, language, height: 1400);
         }
 
-        using var waiting = Open(theme, language);
+        using var waiting = Open(theme, language, clock: new SampleWatch());
         waiting.Hardware.Slow.UnionWith([PartKind.Graphics, PartKind.Drives]);
         waiting.Hardware.Broken.Add(PartKind.Board);
         waiting.AnalyzeComponents();
@@ -276,6 +277,15 @@ public sealed class CaptureTests
 
         scene.Shell.Programs.Search = "photoshop";
         Save(scene, "03-programmes-3-rien-trouve", theme, language);
+
+        scene.Shell.Programs.TabIndex = 2;
+        Save(scene, "03-programmes-6-installees", theme, language);
+        _ = scene.Shell.Programs.OpenSheetAsync(SampleDiskActions.Installed.First(application => application.Name == "Google Chrome"));
+        Save(scene, "03-programmes-7-fiche", theme, language);
+        scene.Shell.Programs.Show([.. scene.State.Programs, new ProgramUsage(@"C:\Program Files\Blender\blender.exe", "Blender", ProgramLock.None, [])]);
+        _ = scene.Shell.Programs.OpenSheetAsync(SampleDiskActions.Installed.First(application => application.Name == "Blender 4.5"));
+        Save(scene, "03-programmes-8-deux-versions", theme, language);
+        scene.Shell.Programs.Sheet!.CloseCommand.Execute(null);
     }
 
     [AvaloniaTheory]
@@ -307,7 +317,20 @@ public sealed class CaptureTests
 
         disk.Selected = SampleDisk.Find(SampleDisk.Tree, "Windows");
         Save(scene, "04-disque-5-dossier-protege", theme, language);
+        disk.Selected = SampleDisk.Find(SampleDisk.Tree, "Users", "Camille", "AppData", "Local", "Discord");
+        Save(scene, "04-disque-19-application-protegee-carte", theme, language);
 
+        disk.Search = "mariage";
+        SortTests.WaitForSearch(scene);
+        Save(scene, "04-disque-16-recherche", theme, language);
+        disk.Search = "discord";
+        SortTests.WaitForSearch(scene);
+        ProtectionTests.OpenLock(scene, disk.Found[0]);
+        Save(scene, "04-disque-18-application-protegee", theme, language);
+        disk.Search = "";
+        disk.SortByCommand.Execute(DiskSort.Date);
+        Save(scene, "04-disque-17-tri-par-date", theme, language);
+        disk.SortByCommand.Execute(DiskSort.Size);
         disk.FilterIndex = (int)DiskFilter.LargeAndOld;
         Save(scene, "04-disque-6-gros-et-anciens", theme, language);
         disk.FilterIndex = (int)DiskFilter.Duplicates;
@@ -706,6 +729,16 @@ public sealed class CaptureTests
         choice.ShowsAdvanced = false;
         choice.Address = "";
 
+        scene.Ai.Search = SampleAi.BionicClosed;
+        choice.SearchAgainCommand.Execute(null);
+        Save(scene, "13-ia-17-bionic-ferme", theme, language, height: 900);
+        scene.Ai.Search = SampleAi.OnlyJan;
+        choice.SearchAgainCommand.Execute(null);
+        Save(scene, "13-ia-18-autre-logiciel", theme, language, height: 860);
+        scene.Ai.Search = SampleAi.BothOpen;
+        choice.SearchAgainCommand.Execute(null);
+        Save(scene, "13-ia-19-deux-ouverts", theme, language);
+
         scene.Ai.Search = SampleAi.OnlySoftware;
         choice.SearchAgainCommand.Execute(null);
         Scene.Settle();
@@ -809,6 +842,7 @@ public sealed class CaptureTests
         scene.Shell.Programs.Startup!.ChangeCommand.Execute(scene.Shell.Programs.Startup.Rows[2]);
         Save(scene, "15-petites-fonctions-5-arreter-au-demarrage", theme, language);
         scene.Shell.Dialog!.CancelCommand.Execute(null);
+        AddToStartup(scene, theme, language);
 
         scene.GoTo(scene.Shell.Home);
         Save(scene, "15-petites-fonctions-6-que-s-est-il-passe", theme, language, height: 1000);
@@ -857,9 +891,44 @@ public sealed class CaptureTests
         scene.GoTo(scene.Shell.Programs);
         scene.Shell.Programs.TabIndex = 1;
         Save(scene, "08-petite-fenetre-10-au-demarrage", theme, language);
+        scene.Shell.Programs.TabIndex = 2;
+        Save(scene, "08-petite-fenetre-13-installees", theme, language);
+        scene.Shell.Programs.TabIndex = 1;
+        scene.Shell.Programs.Startup!.AddCommand.Execute(null);
+        Save(scene, "08-petite-fenetre-12-ajouter-au-demarrage", theme, language);
+        scene.Shell.Dialog!.CancelCommand.Execute(null);
         scene.Shell.Programs.TabIndex = 0;
         _ = scene.Shell.Programs.OpenSheetAsync("chrome");
         Save(scene, "08-petite-fenetre-11-fiche", theme, language);
+    }
+
+    private static void AddToStartup(Scene scene, string theme, string language)
+    {
+        var startup = scene.Shell.Programs.Startup!;
+        startup.AddCommand.Execute(null);
+        Scene.Settle();
+        var picker = scene.Shell.Dialog!.Picker!;
+        picker.Selected = picker.Rows.Single(row => row.Application.Name == "Mozilla Firefox");
+        Save(scene, "16-ajouter-au-demarrage-1-liste", theme, language);
+        scene.Shell.Dialog.ConfirmCommand.Execute(null);
+        Save(scene, "16-ajouter-au-demarrage-2-confirmation", theme, language);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Save(scene, "16-ajouter-au-demarrage-3-ajoutee", theme, language);
+        startup.RemoveCommand.Execute(startup.Rows.Single(row => row.CanRemove));
+        Save(scene, "16-ajouter-au-demarrage-4-retirer", theme, language);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        startup.AddCommand.Execute(null);
+        Scene.Settle();
+        picker = scene.Shell.Dialog!.Picker!;
+        picker.Selected = picker.Rows.Single(row => row.Application.NeedsAdministrator);
+        scene.Shell.Dialog.ConfirmCommand.Execute(null);
+        Save(scene, "16-ajouter-au-demarrage-5-droits-administrateur", theme, language);
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Scene.Settle();
+        scene.Startup.Entries.Clear();
+        _ = startup.LoadAsync();
+        Save(scene, "16-ajouter-au-demarrage-6-liste-vide", theme, language);
     }
 
     private static void Ask(Scene scene, AssistantTopic topic)
@@ -868,8 +937,8 @@ public sealed class CaptureTests
         Scene.Settle();
     }
 
-    private static Scene Open(string theme, string language, SampleState? state = null, bool isFirstLaunch = false) =>
-        new(ThemeOf(theme), language, state: state, isFirstLaunch: isFirstLaunch);
+    private static Scene Open(string theme, string language, SampleState? state = null, bool isFirstLaunch = false, TimeProvider? clock = null) =>
+        new(ThemeOf(theme), language, state: state, isFirstLaunch: isFirstLaunch, clock: clock);
 
     private static ThemeVariant ThemeOf(string theme) => theme == "clair" ? ThemeVariant.Light : ThemeVariant.Dark;
 

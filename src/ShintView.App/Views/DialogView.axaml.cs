@@ -1,6 +1,6 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using ShintView.App.ViewModels;
 
 namespace ShintView.App.Views;
@@ -13,10 +13,10 @@ public sealed partial class DialogView : UserControl
         CopyButton.Click += async (_, _) => await CopyAsync();
     }
 
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    protected override void OnLoaded(RoutedEventArgs e)
     {
-        base.OnAttachedToVisualTree(e);
-        (CancelButton.IsVisible ? CancelButton : ConfirmButton).Focus();
+        base.OnLoaded(e);
+        (SearchField.IsVisible ? (Control)SearchField : CancelButton.IsVisible ? CancelButton : ConfirmButton).Focus();
     }
 
     private async Task CopyAsync()

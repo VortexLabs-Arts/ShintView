@@ -1,0 +1,102 @@
+name: Signature
+
+# Pas active : rien ne se lance tant que la variable SIGNPATH_ORGANIZATION_ID et le secret SIGNPATH_API_TOKEN n'existent pas.
+# Trois demandes, dans cet ordre : ShintView connaît l'empreinte de son lecteur, et l'installateur contient l'application.
+# Chaque demande attend un accord à la main chez SignPath. Rien n'est publié ici.
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: signature
+
+jobs:
+  signature:
+    if: vars.SIGNPATH_ORGANIZATION_ID != ''
+    runs-on: windows-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - id: version
+        run: |
+          "value=$(dotnet msbuild Directory.Build.props -getProperty:Version)" >> $env:GITHUB_OUTPUT
+          dotnet publish src/ShintView.Scanner -c Release -o artifacts/scanner
+
+      - name: Lecteur
+        id: scanner
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: a-signer-lecteur
+          path: artifacts/scanner/ShintView.Scanner.exe
+      - uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ShintView
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.scanner.outputs.artifact-id }}
+          output-artifact-directory: artifacts/scanner-signed
+          wait-for-completion-timeout-in-seconds: 3600
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.value) }}
+
+      - run: tools/build.ps1 -Scanner artifacts/scanner-signed/ShintView.Scanner.exe
+      - name: Application
+        id: app
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: a-signer-application
+          path: |
+            artifacts/ShintView/ShintView.exe
+            artifacts/ShintView/ShintView.dll
+            artifacts/ShintView/ShintView.Core.dll
+            artifacts/ShintView/ShintView.Windows.dll
+      - uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ShintView
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.app.outputs.artifact-id }}
+          output-artifact-directory: artifacts/ShintView
+          wait-for-completion-timeout-in-seconds: 3600
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.value) }}
+
+      - run: tools/pack.ps1 -IsBuilt
+      - name: Installateur
+        id: installer
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: a-signer-installateur
+          path: artifacts/release/ShintView-Setup.exe
+      - uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ShintView
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          output-artifact-directory: artifacts/release
+          wait-for-completion-timeout-in-seconds: 3600
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.value) }}
+
+      - name: Chaque signature est vérifiée avant l'empreinte finale
+        run: |
+          $files = 'ShintView/ShintView.exe', 'ShintView/ShintView.dll', 'ShintView/ShintView.Core.dll', 'ShintView/ShintView.Windows.dll', 'ShintView/ShintView.Scanner.exe', 'release/ShintView-Setup.exe'
+          foreach ($file in $files) {
+            $signature = Get-AuthenticodeSignature "artifacts/$file"
+            if ($signature.Status -ne 'Valid') { throw "$file : $($signature.Status)" }
+          }
+          tools/describe.ps1 -Version '${{ steps.version.outputs.value }}'
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ShintView-Setup-signe
+          path: artifacts/release

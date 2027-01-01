@@ -46,11 +46,11 @@ jobs:
           SHINTVIEW_MINUTES: 30
           # Taille en hexadécimal : 64 Mo créés avant un nettoyage, comme sur un processeur à grand cache.
           DOTNET_GCgen0size: ${{ matrix.part.cleaning }}
-          SHINTVIEW_CAPTURES: ${{ github.workspace }}/captures
+          SHINTVIEW_CAPTURES: ${{ runner.temp }}/captures
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: bureau-mesures-longues-${{ matrix.part.id }}
-          path: captures
+          path: ${{ runner.temp }}/captures
           if-no-files-found: ignore
           retention-days: 7

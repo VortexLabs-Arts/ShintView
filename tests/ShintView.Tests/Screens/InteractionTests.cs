@@ -195,6 +195,89 @@ public sealed class InteractionTests
     }
 
     [AvaloniaFact]
+    public void APathInOneFrameIsEnteredAtItsEnd()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        var map = Find<DiskMap>(scene, _ => true);
+        var frame = map.Tiles.Single(tile => tile.Kind == TileKind.OpenFolder && disk.Tree!.Name(tile.Node) == "Program Files (x86)");
+        var header = frame.Bounds with { Height = 20 };
+        ClickAt(scene, map, header);
+        Assert.Equal("Program Files (x86)", disk.Selection!.Name);
+        ClickAt(scene, map, header);
+        Assert.Equal("common", disk.Tree!.Name(disk.Folder));
+    }
+
+    [AvaloniaFact]
+    public void TheArrowsGoWhereTheyPoint()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        var map = Find<DiskMap>(scene, _ => true);
+        map.Focus();
+        Press(scene, PhysicalKey.ArrowRight);
+        Assert.Equal("Baldurs Gate 3", disk.Selection!.Name);
+        Press(scene, PhysicalKey.ArrowDown);
+        Assert.Equal("Hogwarts Legacy", disk.Selection!.Name);
+        Press(scene, PhysicalKey.ArrowUp);
+        Press(scene, PhysicalKey.ArrowRight);
+        Assert.Equal("Videos", disk.Selection!.Name);
+        Press(scene, PhysicalKey.Enter);
+        Assert.Equal("Videos", disk.Tree!.Name(disk.Folder));
+    }
+
+    [AvaloniaFact]
+    public void SmallItemsAreCountedAndLeadToTheList()
+    {
+        var builder = new DiskTreeBuilder(@"C:\");
+        builder.AddFile(DiskTree.Root, "big.iso", 5L << 30, SamplePc.Now, FileCategory.Archives);
+        for (var index = 0; index < 1500; index++)
+        {
+            builder.AddFile(DiskTree.Root, $"small {index}", (1500 - index) << 10, SamplePc.Now, FileCategory.Other);
+        }
+
+        using var scene = new Scene(disk: new SampleDiskActions { PendingScan = new() });
+        scene.Disk.PendingScan!.SetResult(builder.Build());
+        scene.ScanDisk();
+        var map = Find<DiskMap>(scene, _ => true);
+        var small = map.Tiles.Single(tile => tile.Kind == TileKind.SmallItems);
+        Assert.Equal("Small items: 1,500 (1.1\u00A0GB)", map.SmallItemsText!(small)[0]);
+        ClickAt(scene, map, small.Bounds);
+        Assert.Equal("small 0", scene.Shell.Disk.SelectedRow!.Name);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OpeningAFolderGlidesOnlyWhenWindowsWantsAnimations(bool wantsAnimations)
+    {
+        using var scene = new Scene();
+        scene.Window.Classes.Set("motion", wantsAnimations);
+        scene.ScanDisk();
+        var map = Find<DiskMap>(scene, _ => true);
+        var before = map.Openings;
+        scene.Shell.Disk.OpenCommand.Execute(SampleDisk.Find(scene.Shell.Disk.Tree!, "Users"));
+        Assert.Equal(!wantsAnimations, map.Openings == before + 1);
+    }
+
+    [AvaloniaFact]
+    public void TheSheetSaysIfAnItemCanBeDeletedAndNeverPromisesIt()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var disk = scene.Shell.Disk;
+        disk.Selected = SampleDisk.Find(disk.Tree!, "Windows");
+        Assert.Equal(("Do not delete.", "Windows or a program needs it."), (disk.Selection!.Advice, disk.Selection.AdviceReason));
+        disk.Selected = SampleDisk.Find(disk.Tree!, "Users", "Camille", "Downloads", "Sauvegarde telephone.zip");
+        Assert.Equal(("Check it yourself.", "ShintView does not know if you need it."), (disk.Selection!.Advice, disk.Selection.AdviceReason));
+        var texts = Directory.EnumerateFiles(Path.Combine(Repository.Root, "src/ShintView.Core/Languages"), "*.json").SelectMany(File.ReadLines).Where(line => line.Contains("\"delete.", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(14, texts.Length);
+        Assert.All(texts, text => Assert.DoesNotMatch("(?i)sans danger|inutile|safe|useless", text));
+    }
+
+    [AvaloniaFact]
     public void NothingGoesToTheRecycleBinWithoutAYes()
     {
         using var scene = new Scene();
@@ -392,6 +475,8 @@ public sealed class InteractionTests
         Check();
         scene.GoTo(scene.Shell.Programs);
         Check();
+        scene.Shell.Programs.TabIndex = 2;
+        Check();
         scene.GoTo(scene.Shell.Widget);
         Check();
 
@@ -554,7 +639,7 @@ public sealed class InteractionTests
 
         disk.SelectedDrive = disk.Drives[1];
         Scene.Settle();
-        Assert.True(disk is { IsEmpty: true, IsFirstScan: true, HasSelection: false, HasFound: false, FilterIndex: 0, CanReadProtected: false });
+        Assert.True(disk is { IsEmpty: true, Tree: null, OffersFastScan: true, HasSelection: false, HasFound: false, FilterIndex: 0, CanReadProtected: false });
         Assert.Contains("Analyze", TextsOf(scene));
         Assert.DoesNotContain("Analyze again", TextsOf(scene));
         ShintView.App.Theme.Texts.Current.Use("fr");

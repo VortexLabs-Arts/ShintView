@@ -43,7 +43,7 @@ jobs:
       - name: Installation et dialogue dans la vraie application
         run: tools/test-windows.ps1 "FullyQualifiedName~RealAssistantTests" -LongestTest 45m
         env:
-          SHINTVIEW_CAPTURES: ${{ github.workspace }}/captures
+          SHINTVIEW_CAPTURES: ${{ runner.temp }}/captures
       - name: Les 100 questions
         if: success() || failure()
         run: |
@@ -52,7 +52,7 @@ jobs:
           & $ollama pull $env:SHINTVIEW_AI 2>&1 | Select-Object -Last 1
           dotnet test tests/ShintView.Tests --no-build --filter "FullyQualifiedName~RealAiTests" --logger "console;verbosity=detailed"
         env:
-          SHINTVIEW_AI_REPORT: ${{ github.workspace }}/captures/questions.txt
+          SHINTVIEW_AI_REPORT: ${{ runner.temp }}/captures/questions.txt
       - name: Ce qu'Ollama a écrit
         if: always()
         run: |
@@ -63,6 +63,6 @@ jobs:
         if: always()
         with:
           name: ia-${{ strategy.job-index }}
-          path: captures
+          path: ${{ runner.temp }}/captures
           if-no-files-found: ignore
           retention-days: 30

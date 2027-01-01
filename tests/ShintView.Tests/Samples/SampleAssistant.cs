@@ -37,6 +37,24 @@ public sealed class SampleAi : ILocalAi
 
     public static AiSearch Closed { get; } = Found(SoftwareState.Closed, SoftwareState.Closed) with { LoneFiles = ["Mistral-7B-Instruct-Q4.gguf"] };
 
+    public static AiSearch BionicClosed { get; } = new(
+        [new(AiSoftware.Ollama, SoftwareState.Missing), new(AiSoftware.LmStudio, SoftwareState.Missing), new(AiSoftware.Bionic, SoftwareState.Closed)],
+        [
+            new("muse", "Muse Glimmer 30B", AiSoftware.Bionic, 18 * Gigabyte, 21 * Gigabyte) { Problem = AiProblem.SoftwareClosed },
+            new("qwen", "Qwen4 4B", AiSoftware.Bionic, (long)(2.7 * Gigabyte), 4 * Gigabyte) { Problem = AiProblem.SoftwareClosed },
+        ],
+        []);
+
+    public static AiSearch OnlyJan { get; } = new(
+        [new(AiSoftware.Ollama, SoftwareState.Missing), new(AiSoftware.LmStudio, SoftwareState.Missing), new(AiSoftware.Jan, SoftwareState.Unused)],
+        [new("jan", "Jan V4 4B", AiSoftware.Jan, (long)(2.6 * Gigabyte), 4 * Gigabyte) { Problem = AiProblem.SoftwareUnused }],
+        []);
+
+    public static AiSearch BothOpen { get; } = new(
+        [new(AiSoftware.Ollama, SoftwareState.Missing), new(AiSoftware.LmStudio, SoftwareState.Running), new(AiSoftware.Bionic, SoftwareState.Running)],
+        [Qwen with { Problem = AiProblem.NotProvenLocal }],
+        []);
+
     public AiSearch Search { get; set; } = Nothing;
 
     public AiSearch? SearchOnceOpened { get; set; }
@@ -212,7 +230,30 @@ public sealed class SampleStartup : IStartupPrograms
         new("astrohelper", "AstroHelper", null, true) { ProgramId = "astrohelper" },
     ];
 
+    public List<StartupApplication> Installed { get; } =
+    [
+        App("Mozilla Firefox", @"C:\Program Files\Mozilla Firefox\firefox.exe", "Mozilla Corporation"),
+        App("VLC media player", @"C:\Program Files\VideoLAN\VLC\vlc.exe", "VideoLAN"),
+        App("VLC media player skinned", @"C:\Program Files\VideoLAN\VLC\vlc.exe", "VideoLAN") with { Arguments = "-Iskins" },
+        App("Uninstall VLC", @"C:\Program Files\VideoLAN\VLC\uninstall.exe", "VideoLAN"),
+        App("Audacity", @"C:\Program Files\Audacity\Audacity.exe", "Audacity Team"),
+        App("GIMP", @"C:\Program Files\GIMP 3\bin\gimp-3.exe", "Spencer Kimball, Peter Mattis and the GIMP Development Team"),
+        App("GIMP Help", @"C:\Program Files\GIMP 3\bin\gimp-help.exe", null),
+        App("Thunderbird", @"C:\Program Files\Mozilla Thunderbird\thunderbird.exe", "Mozilla Corporation"),
+        App("Notepad++", @"C:\Program Files\Notepad++\notepad++.exe", "Notepad++ Team"),
+        App("CPU-Z", @"C:\Program Files\CPUID\CPU-Z\cpuz.exe", "CPUID") with { NeedsAdministrator = true },
+        App("Steam", @"C:\Program Files (x86)\Steam\steam.exe", "Valve Corporation"),
+        App("Spotify", @"C:\Users\Camille\AppData\Roaming\Spotify\Spotify.exe", "Spotify AB"),
+        App("Snipping Tool", @"C:\Windows\System32\SnippingTool.exe", "Microsoft Corporation"),
+        App("ShintView", @"C:\Users\Camille\AppData\Local\ShintView\current\ShintView.exe", "VortexLabs-Arts"),
+        App("Zoom", @"C:\Users\Camille\AppData\Roaming\Zoom\bin\Zoom.exe", "Zoom Communications, Inc."),
+    ];
+
     public bool Accepts { get; set; } = true;
+
+    public bool IsMenuUnreadable { get; set; }
+
+    public RecycleResult RemoveResult { get; set; }
 
     public int SettingsOpened { get; private set; }
 
@@ -233,6 +274,37 @@ public sealed class SampleStartup : IStartupPrograms
 
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyList<StartupApplication>> FindApplicationsAsync() => IsMenuUnreadable
+        ? Task.FromException<IReadOnlyList<StartupApplication>>(new IOException())
+        : Task.FromResult(StartupApplications.Offer(Installed, Entries, @"C:\Windows"));
+
+    public Task AddAsync(StartupApplication application)
+    {
+        if (!Accepts)
+        {
+            return Task.FromException(new UnauthorizedAccessException());
+        }
+
+        Entries.Add(new($"added {application.Name}", application.Name, application.Publisher, true)
+        {
+            ProgramId = application.ProgramId, IsAddedByShintView = true,
+        });
+        return Task.CompletedTask;
+    }
+
+    public Task<RecycleResult> RemoveAsync(StartupEntry entry)
+    {
+        if (RemoveResult == RecycleResult.Done)
+        {
+            Entries.RemoveAll(other => other.Id == entry.Id);
+        }
+
+        return Task.FromResult(RemoveResult);
+    }
+
+    private static StartupApplication App(string name, string program, string? publisher) =>
+        new($@"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\{name}.lnk", name, program, publisher);
 
     public void OpenWindowsSettings()
     {

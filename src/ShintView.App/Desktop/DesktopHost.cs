@@ -38,8 +38,10 @@ public sealed class DesktopHost : IDisposable
     private static readonly string? ScannerFingerprint = typeof(DesktopHost).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>().SingleOrDefault(data => data.Key == nameof(ScannerFingerprint))?.Value;
 
+    public static readonly SettingsFile File = new(Path.Combine(Folder, "settings.json"));
+
     private readonly IClassicDesktopStyleApplicationLifetime _lifetime;
-    private readonly SettingsFile _file = new(Path.Combine(Folder, "settings.json"));
+    private StartingWindow? _starting;
     private readonly JournalFile _journal = new(Path.Combine(Folder, "accepted-actions.json"));
     private readonly LocalAi _ai;
 
@@ -47,10 +49,6 @@ public sealed class DesktopHost : IDisposable
     private Task _lastSave = Task.CompletedTask;
     private readonly DispatcherTimer _looking;
     private readonly SystemMeter _meter = new();
-    private readonly WindowsDisk _disk = new(
-        Path.Combine(Folder, "scans"),
-        new ProtectedScan(Path.Combine(AppContext.BaseDirectory, "ShintView.Scanner.exe"), ScannerFingerprint));
-
     private readonly SoundPlayer _sounds = new(LoadSound);
     private readonly Preferences _preferences;
     private readonly ShellViewModel _shell;
@@ -61,20 +59,22 @@ public sealed class DesktopHost : IDisposable
     private bool _isExplainingAnError;
     private bool _isFollowingStartup;
 
-    public DesktopHost(IClassicDesktopStyleApplicationLifetime lifetime, SingleInstance instance)
+    public DesktopHost(
+        IClassicDesktopStyleApplicationLifetime lifetime, SingleInstance instance, LoadedSettings loaded, StartingWindow? starting)
     {
         _lifetime = lifetime;
+        _starting = starting;
         Dispatcher.UIThread.UnhandledException += OnUnexpectedError;
-        var loaded = _file.Load();
-        Texts.Current.Use(loaded.Settings.Language);
         _preferences = new Preferences(loaded.Settings);
         _ai = new LocalAi(new AiPlaces(() => _shell?.Disk.Tree), SuggestedAi.Tested);
+        var protectedScan = new ProtectedScan(Path.Combine(AppContext.BaseDirectory, "ShintView.Scanner.exe"), ScannerFingerprint);
+        protectedScan.Answered += () => Dispatcher.UIThread.Post(ComeBack);
         _shell = new ShellViewModel(_preferences, new AppServices(
-            new ProgramCloser(_meter.Programs), _disk, _sounds, new ProgramIcons(),
+            new ProgramCloser(_meter.Programs), new WindowsDisk(Path.Combine(Folder, "scans"), protectedScan), _sounds, new ProgramIcons(),
             Updates.FromGitHub(() => _lifetime.Shutdown()), new WindowsHardware(),
             new AnalysisServices(new AnalysisFile(Path.Combine(Folder, "components.json")), new WindowsPages()))
         {
-            Assistant = new AssistantServices(_ai, new WindowsStartup(), new ProgramCards(), new WindowsBin(), new Browser()),
+            Assistant = new AssistantServices(_ai, new WindowsStartup(Path.Combine(Folder, "added-to-startup.json")), new ProgramCards(), new WindowsBin(), new Browser()),
         });
         _shell.Settings.WasRepaired = loaded.WasRepaired;
         foreach (var action in _journal.Load())
@@ -134,7 +134,7 @@ public sealed class DesktopHost : IDisposable
         _meter.Dispose();
         _saving.Stop();
         _lastSave.Wait();
-        _file.Save(_preferences.ToSettings());
+        File.Save(_preferences.ToSettings());
     }
 
     private static byte[] LoadSound(AlertSound sound)
@@ -206,7 +206,7 @@ public sealed class DesktopHost : IDisposable
 
         _saving.Stop();
         var settings = _preferences.ToSettings();
-        _lastSave = Task.Run(() => _file.Save(settings));
+        _lastSave = Task.Run(() => File.Save(settings));
     }
 
     private void ApplyAppearance() => Application.Current!.RequestedThemeVariant = _preferences.Appearance switch
@@ -235,6 +235,11 @@ public sealed class DesktopHost : IDisposable
             };
             _watcher.IsWindowOpen = true;
             _window.Show();
+            if (_starting is { } starting)
+            {
+                _starting = null;
+                Dispatcher.UIThread.Post(starting.Dispose, DispatcherPriority.Background);
+            }
         }
 
         if (_window.WindowState == WindowState.Minimized)
@@ -243,6 +248,16 @@ public sealed class DesktopHost : IDisposable
         }
 
         _window.Activate();
+    }
+
+    // The question of Windows takes the front, and nothing gives it back to the window that asked.
+    private void ComeBack()
+    {
+        if (_window?.TryGetPlatformHandle()?.Handle is { } handle)
+        {
+            OpenWindow();
+            DesktopWindow.ShowAboveOthers(handle);
+        }
     }
 
     private void OpenComponents()

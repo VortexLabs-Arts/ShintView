@@ -204,6 +204,59 @@ public sealed class DiskTests
     }
 
     [Fact]
+    public void AFolderThatHoldsMostlyOneFolderBecomesOneFrame()
+    {
+        var tiles = TreemapLayout.Arrange(SampleDisk.Tree, DiskTree.Root, 740, 540, TreemapOptions.Default);
+        var frame = tiles.Single(tile => tile.Kind == TileKind.OpenFolder && SampleDisk.Tree.Name(tile.Node) == "Program Files (x86)");
+        Assert.Equal(@"C:\Program Files (x86)\Steam\steamapps\common", SampleDisk.Tree.FullPath(frame.Last));
+        Assert.DoesNotContain(tiles, tile => SampleDisk.Tree.Name(tile.Node) is "Steam" or "steamapps" or "common");
+        Assert.Contains(tiles, tile => SampleDisk.Tree.Name(tile.Node) == "Baldurs Gate 3");
+    }
+
+    [Fact]
+    public void NothingIsLostWhenFoldersBecomeOneFrame()
+    {
+        var disk = new DiskTreeBuilder(@"C:\");
+        var outer = disk.AddFolder(DiskTree.Root, "Outer", default);
+        disk.AddFile(outer, "beside", 60, default, FileCategory.Other);
+        var inner = disk.AddFolder(outer, "Inner", default);
+        disk.AddFile(inner, "first", 500, default, FileCategory.Other);
+        disk.AddFile(inner, "second", 400, default, FileCategory.Other);
+        var tree = disk.Build();
+        var tiles = TreemapLayout.Arrange(tree, DiskTree.Root, 600, 600, TreemapOptions.Default);
+        Assert.Equal(["Outer", "first", "second", "beside"], tiles.Select(tile => tree.Name(tile.Node)));
+        Assert.Equal(960, tiles.Where(tile => tile.Kind != TileKind.OpenFolder).Sum(tile => tile.Size));
+    }
+
+    [Theory]
+    [InlineData(300, 700)]
+    [InlineData(740, 540)]
+    [InlineData(1400, 900)]
+    public void EveryTileHasRoomForItsNameAndEveryByteIsShown(double width, double height)
+    {
+        var tree = SampleDisk.Tree;
+        var folders = Enumerable.Range(0, tree.Count).Where(node => tree.IsFolder(node) && tree.Size(node) > 0);
+        Assert.All(folders, folder =>
+        {
+            var tiles = TreemapLayout.Arrange(tree, folder, width, height, TreemapOptions.Default);
+            Assert.All(tiles, tile => Assert.True(tile.Bounds is { Width: >= 55.9, Height: >= 23.9 }, $"{tree.Name(tile.Node)}: {tile.Bounds}"));
+            var seen = tiles.Where(tile => tile.Kind != TileKind.OpenFolder).Sum(tile => tile.Size);
+            Assert.InRange((double)seen / tree.Size(folder), 0.99, 1);
+        });
+    }
+
+    [Fact]
+    public void TheMapOfAMillionFilesIsDrawnAtOnce()
+    {
+        var tree = SampleMillion.Tree;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var tiles = TreemapLayout.Arrange(tree, DiskTree.Root, 1400, 900, TreemapOptions.Default);
+        TreemapLayout.Arrange(tree, SampleDisk.Find(tree, "Users", "Huge"), 1400, 900, TreemapOptions.Default);
+        Assert.NotEmpty(tiles);
+        Assert.InRange(clock.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
     public void AnEmptyDiskHasNoTile() => Assert.Empty(
         TreemapLayout.Arrange(new DiskTreeBuilder(@"C:\").Build(), DiskTree.Root, 400, 400, TreemapOptions.Default));
 
@@ -227,6 +280,31 @@ public sealed class DiskTests
     [InlineData(@"D:\SteamLibrary\SteamApps\common\Game")]
     [InlineData(@"D:\XboxGames\Game")]
     public void WindowsAndProgramsAreLocked(string path) => Assert.True(KnownFolders.IsLocked(path));
+
+    [Theory]
+    [InlineData(@"C:\Windows", DeletionAdvice.Keep)]
+    [InlineData(@"C:\Windows\System32\a.dll", DeletionAdvice.Keep)]
+    [InlineData(@"C:\Windows\SoftwareDistribution", DeletionAdvice.Keep)]
+    [InlineData(@"C:\Program Files\Blender", DeletionAdvice.Keep)]
+    [InlineData(@"D:\SteamLibrary\steamapps\common\Game", DeletionAdvice.Keep)]
+    [InlineData(@"C:\Users\Camille\Documents", DeletionAdvice.Keep)]
+    [InlineData(@"C:\hiberfil.sys", DeletionAdvice.Keep)]
+    [InlineData(@"C:\Windows\Temp", DeletionAdvice.WindowsCanClean)]
+    [InlineData(@"c:\windows\temp\log.txt", DeletionAdvice.WindowsCanClean)]
+    [InlineData(@"C:\Windows\SoftwareDistribution\Download\a", DeletionAdvice.WindowsCanClean)]
+    [InlineData(@"C:\Windows.old\Users", DeletionAdvice.WindowsCanClean)]
+    [InlineData(@"C:\Users\Camille\AppData\Local\Temp\setup", DeletionAdvice.WindowsCanClean)]
+    [InlineData(@"C:\Users\Camille\AppData\Local\Microsoft\Windows\INetCache", DeletionAdvice.WindowsCanClean)]
+    [InlineData(@"D:\$Recycle.Bin", DeletionAdvice.WindowsCanClean)]
+    [InlineData(@"D:\Windows\Temp", DeletionAdvice.Keep)]
+    [InlineData(@"D:\Windows.old", DeletionAdvice.Check)]
+    [InlineData(@"C:\Windows.old.zip", DeletionAdvice.Check)]
+    [InlineData(@"C:\Temp", DeletionAdvice.Check)]
+    [InlineData(@"C:\Users\Camille\AppData\Local\Temporary", DeletionAdvice.Check)]
+    [InlineData(@"C:\Users\Camille\AppData\Local\OldTool\cache.bin", DeletionAdvice.Check)]
+    [InlineData(@"C:\Users\Camille\Downloads\setup.exe", DeletionAdvice.Check)]
+    public void WhatCanBeDeletedHasThreeAnswersAndDoubtMeansCheck(string path, DeletionAdvice advice) =>
+        Assert.Equal(advice, KnownFolders.AdviceFor(path));
 
     [Theory]
     [InlineData(@"C:\Users\Camille\Videos\Holidays")]
