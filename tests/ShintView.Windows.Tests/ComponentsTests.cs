@@ -121,6 +121,7 @@ public sealed class ComponentsTests(ITestOutputHelper output)
     [InlineData(WindowsPage.Power, "Power")]
     [InlineData(WindowsPage.Security, "Windows Security")]
     [InlineData(WindowsPage.Drives, "Disks & volumes")]
+    [InlineData(WindowsPage.Applications, "Installed apps")]
     public void EachPageOfWindowsOpens(WindowsPage page, string title)
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true", "This test closes the settings of Windows.");

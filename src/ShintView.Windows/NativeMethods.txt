@@ -187,3 +187,5 @@ PostQuitMessage
 WM_PAINT
 WM_DESTROY
 GetSystemMetrics
+ExtractIconEx
+MsiGetProductInfo

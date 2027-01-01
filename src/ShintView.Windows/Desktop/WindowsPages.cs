@@ -27,6 +27,7 @@ public sealed class WindowsPages : IWindowsPages
         WindowsPage.Power => "ms-settings:powersleep",
         WindowsPage.Security => "ms-settings:windowsdefender",
         WindowsPage.Drives => "ms-settings:disksandvolumes",
+        WindowsPage.Applications => "ms-settings:appsfeatures",
         _ => throw new ArgumentOutOfRangeException(nameof(page)),
     };
 }

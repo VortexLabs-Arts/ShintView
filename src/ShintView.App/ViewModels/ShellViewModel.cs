@@ -30,8 +30,14 @@ public sealed partial class ShellViewModel : ObservableObject
             new AsyncRelayCommand(ExplainAsync),
             new RelayCommand<string>(OpenSheet),
             new AsyncRelayCommand(ShowDiagnosisAsync)));
-        Programs = new ProgramsViewModel(services.Programs, Pictures, AskAsync, services.Assistant, Journal.Add);
         Disk = new DiskViewModel(services.Disk, AskAsync, bin: services.Assistant?.Bin);
+        Programs = new ProgramsViewModel(
+            services.Programs,
+            Pictures,
+            AskAsync,
+            services.Assistant,
+            Journal.Add,
+            new InstalledViewModel(services.Disk, Disk, Pictures, services.Analysis.Pages, AskAsync, services.Assistant?.Clock));
         Components = new ComponentsViewModel(services.Hardware, services.Analysis);
         Widget = new WidgetEditorViewModel(preferences, OpenWorkshop);
         Settings = new SettingsViewModel(preferences, services.Sounds);
@@ -151,7 +157,7 @@ public sealed partial class ShellViewModel : ObservableObject
         }
         else if (value.Page == Programs)
         {
-            _ = Programs.RefreshStartupAsync();
+            _ = Programs.RefreshAsync();
         }
         else if (value.Page == Components)
         {

@@ -16,7 +16,7 @@ public sealed partial class MainWindow : Window
             {
                 _ = shell.Disk.RefreshPlaceAsync();
                 _ = shell.Disk.ForgetUninstalledAsync();
-                _ = shell.Programs.RefreshStartupAsync();
+                _ = shell.Programs.RefreshAsync();
             }
         };
     }

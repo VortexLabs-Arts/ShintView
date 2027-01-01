@@ -475,6 +475,8 @@ public sealed class InteractionTests
         Check();
         scene.GoTo(scene.Shell.Programs);
         Check();
+        scene.Shell.Programs.TabIndex = 2;
+        Check();
         scene.GoTo(scene.Shell.Widget);
         Check();
 

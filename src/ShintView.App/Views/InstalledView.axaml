@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
+             xmlns:v="using:ShintView.App.Views"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.InstalledView"
+             x:DataType="vm:InstalledViewModel">
+  <Grid RowDefinitions="Auto,*">
+    <StackPanel Margin="0,0,0,12" Orientation="Horizontal" Spacing="12">
+      <TextBlock Classes="soft" Text="{t:Tr installed.store}" />
+      <Button Classes="link" Command="{Binding OpenWindowsSettingsCommand}">
+        <TextBlock Text="{t:Tr installed.store.open}" />
+      </Button>
+    </StackPanel>
+    <c:PageMessage Grid.Row="1" Title="{t:Tr installed.loading.title}" Text="{t:Tr installed.loading.text}" Icon="{StaticResource Icon.Programs}" IsVisible="{Binding IsLoading}" />
+    <c:PageMessage Grid.Row="1" Title="{Binding NothingFound}" Text="{t:Tr programs.empty.text}" Icon="{StaticResource Icon.Search}" IsVisible="{Binding IsEmpty}" />
+    <c:PageMessage Grid.Row="1" Title="{t:Tr installed.failed.title}" Text="{t:Tr installed.failed.text}" Icon="{StaticResource Icon.Watch}" IsVisible="{Binding IsFailed}" />
+    <Border Grid.Row="1" Classes="card" VerticalAlignment="Top" ClipToBounds="True" IsVisible="{Binding IsReady}">
+      <Grid RowDefinitions="Auto,*">
+        <Grid Margin="20,4" ColumnDefinitions="*,120,120,160">
+          <v:SortHeaderView DataContext="{Binding NameHeader}" />
+          <v:SortHeaderView Grid.Column="1" DataContext="{Binding SizeHeader}" />
+          <v:SortHeaderView Grid.Column="2" DataContext="{Binding DateHeader}" />
+        </Grid>
+        <ListBox Name="List"
+                 Grid.Row="1"
+                 Classes="rows"
+                 c:FromTop.When="{Binding $parent[v:ProgramsView].((vm:ProgramsViewModel)DataContext).Asked}"
+                 AutomationProperties.Name="{t:Tr programs.tab.installed}"
+                 ItemsSource="{Binding Slots}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:InstalledSlot">
+              <Grid DataContext="{Binding Content}" MinHeight="56" ColumnDefinitions="Auto,*,120,120,160">
+                <c:ProgramPicture Initial="{Binding Initial}" Picture="{Binding Picture}" />
+                <StackPanel Grid.Column="1" Margin="12,0,16,0" VerticalAlignment="Center">
+                  <TextBlock Classes="trim" Text="{Binding Name}" ToolTip.Tip="{Binding Name}" />
+                  <TextBlock Classes="small soft trim" Text="{Binding Publisher}" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Classes="number" Text="{Binding Size}" />
+                <TextBlock Grid.Column="3" Classes="number" Text="{Binding Date}" />
+                <Button Grid.Column="4"
+                        Classes="small"
+                        HorizontalAlignment="Right"
+                        AutomationProperties.Name="{Binding UninstallLabel}"
+                        Command="{Binding $parent[ListBox].((vm:InstalledViewModel)DataContext).UninstallCommand}"
+                        CommandParameter="{Binding}"
+                        Content="{t:Tr disk.uninstall}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

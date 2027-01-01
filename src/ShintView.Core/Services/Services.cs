@@ -58,6 +58,12 @@ public sealed record FoundItem(string Name, string Location, long Size, DateTime
 
     public string? Publisher { get; init; }
 
+    public string? InstallFolder => ApplicationId is not null && Location.Contains('\\', StringComparison.Ordinal) ? Location : null;
+
+    public string? Version { get; init; }
+
+    public string? Icon { get; init; }
+
     public bool IsEstimated { get; init; }
 
     public long? Growth { get; init; }
@@ -109,6 +115,8 @@ public interface IDiskActions
 
     Task<UninstallResult> UninstallAsync(string applicationId);
 
+    Task<IReadOnlyList<FoundItem>> FindApplicationsAsync();
+
     Task<IReadOnlySet<string>> FindInstalledAsync();
 }
 
@@ -138,6 +146,7 @@ public enum WindowsPage
     Power,
     Security,
     Drives,
+    Applications,
 }
 
 public interface IWindowsPages

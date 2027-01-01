@@ -42,6 +42,8 @@ public sealed partial class ProgramSheetViewModel : ObservableObject
 
     public Bitmap? Picture { get; }
 
+    public FoundItem? Application { get; init; }
+
     public ICommand CloseProgramCommand { get; }
 
     public string Name { get; }
@@ -64,23 +66,31 @@ public sealed partial class ProgramSheetViewModel : ObservableObject
     {
         get
         {
-            var format = Texts.Format;
             var text = Texts.Current;
             return
             [
                 .. !IsKnown && _card.Description is { } description ? (DialogFact[])[new(text["sheet.description"], description)] : [],
                 new(text["sheet.publisher"], PublisherOf(_card)),
                 new(text["sheet.location"], _card.Location ?? text["measure.unavailable"]),
-                new(text["sheet.use"], Program is { } program
-                    ? text.Format(
-                        "sheet.use.value",
-                        ("processor", format.SmallPercent(program.ProcessorPercent)),
-                        ("memory", format.Size(program.MemoryBytes)),
-                        ("disk", format.Speed(program.DiskBytesPerSecond)))
-                    : text["sheet.use.closed"]),
+                .. Application is { } application ? FactsOf(application) : [UseOf(Program)],
             ];
         }
     }
+
+    private static DialogFact[] FactsOf(FoundItem application) =>
+    [
+        .. application.Version is { } version ? (DialogFact[])[new(Texts.Current["sheet.version"], version)] : [],
+        new(Texts.Current["column.size"], application.Size > 0 ? Texts.Format.Size(application.Size) : Texts.Current["disk.size.unknown"]),
+        .. application.Modified is { } date ? (DialogFact[])[new(Texts.Current["column.installed"], Texts.Format.Date(date))] : [],
+    ];
+
+    private static DialogFact UseOf(ProgramUsage? usage) => new(Texts.Current["sheet.use"], usage is { } program
+        ? Texts.Current.Format(
+            "sheet.use.value",
+            ("processor", Texts.Format.SmallPercent(program.ProcessorPercent)),
+            ("memory", Texts.Format.Size(program.MemoryBytes)),
+            ("disk", Texts.Format.Speed(program.DiskBytesPerSecond)))
+        : Texts.Current["sheet.use.closed"]);
 
     public static string PublisherOf(ProgramCard card) => card switch
     {

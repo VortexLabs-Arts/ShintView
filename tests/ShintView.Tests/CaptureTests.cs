@@ -277,6 +277,12 @@ public sealed class CaptureTests
 
         scene.Shell.Programs.Search = "photoshop";
         Save(scene, "03-programmes-3-rien-trouve", theme, language);
+
+        scene.Shell.Programs.TabIndex = 2;
+        Save(scene, "03-programmes-6-installees", theme, language);
+        _ = scene.Shell.Programs.OpenSheetAsync(SampleDiskActions.Installed.First(application => application.Name == "Google Chrome"));
+        Save(scene, "03-programmes-7-fiche", theme, language);
+        scene.Shell.Programs.Sheet!.CloseCommand.Execute(null);
     }
 
     [AvaloniaTheory]
@@ -876,6 +882,9 @@ public sealed class CaptureTests
         scene.GoTo(scene.Shell.Programs);
         scene.Shell.Programs.TabIndex = 1;
         Save(scene, "08-petite-fenetre-10-au-demarrage", theme, language);
+        scene.Shell.Programs.TabIndex = 2;
+        Save(scene, "08-petite-fenetre-13-installees", theme, language);
+        scene.Shell.Programs.TabIndex = 1;
         scene.Shell.Programs.Startup!.AddCommand.Execute(null);
         Save(scene, "08-petite-fenetre-12-ajouter-au-demarrage", theme, language);
         scene.Shell.Dialog!.CancelCommand.Execute(null);

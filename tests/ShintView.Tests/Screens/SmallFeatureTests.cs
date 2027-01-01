@@ -30,6 +30,18 @@ public sealed class SmallFeatureTests
     }
 
     [AvaloniaFact]
+    public void EnterOpensTheSheetOfTheFocusedProgram()
+    {
+        using var scene = new Scene();
+        scene.GoTo(scene.Shell.Programs);
+        var line = scene.Window.GetVisualDescendants().OfType<ListBoxItem>().First(item => item is { IsEffectivelyVisible: true, DataContext: ProgramSlot });
+        line.Focus(NavigationMethod.Tab);
+        scene.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Scene.Settle();
+        Assert.Equal(((ProgramSlot)line.DataContext!).Content.Name, scene.Shell.Programs.Sheet!.Name);
+    }
+
+    [AvaloniaFact]
     public void PressingTheCloseButtonDoesNotOpenTheSheet()
     {
         using var scene = new Scene();
@@ -159,7 +171,7 @@ public sealed class SmallFeatureTests
         var startup = scene.Shell.Programs.Startup!;
         scene.Startup.Entries[0] = scene.Startup.Entries[0] with { IsEnabled = false };
         Assert.True(Row(startup, "Steam").Entry.IsEnabled);
-        await scene.Shell.Programs.RefreshStartupAsync();
+        await scene.Shell.Programs.RefreshAsync();
         Assert.Equal("Disabled", Row(startup, "Steam").State);
         scene.Startup.Entries.RemoveAt(0);
         scene.GoTo(scene.Shell.Home);
@@ -329,7 +341,7 @@ public sealed class SmallFeatureTests
         scene.Disk.Drives = [SampleDisk.Main with { Used = 390L << 30 }];
     }
 
-    private static void Click(Scene scene, Control control)
+    internal static void Click(Scene scene, Control control)
     {
         var point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), scene.Window)!.Value;
         scene.Window.MouseDown(point, MouseButton.Left);

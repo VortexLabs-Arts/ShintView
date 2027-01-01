@@ -77,6 +77,8 @@ public sealed class WindowsDisk(string memoryFolder, ProtectedScan protectedScan
 
     public Task<UninstallResult> UninstallAsync(string applicationId) => Task.Run(() => InstalledPrograms.Uninstall(applicationId));
 
+    public Task<IReadOnlyList<FoundItem>> FindApplicationsAsync() => Task.Run(InstalledPrograms.All);
+
     public Task<IReadOnlySet<string>> FindInstalledAsync() => Task.Run(() => InstalledPrograms.Ids);
 
     private static DiskDrive? Describe(DriveInfo drive)

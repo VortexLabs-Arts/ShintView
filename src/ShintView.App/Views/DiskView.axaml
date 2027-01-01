@@ -2,31 +2,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:ShintView.App.Controls"
              xmlns:t="using:ShintView.App.Theme"
+             xmlns:v="using:ShintView.App.Views"
              xmlns:vm="using:ShintView.App.ViewModels"
              x:Class="ShintView.App.Views.DiskView"
              x:DataType="vm:DiskViewModel">
-  <UserControl.Resources>
-    <DataTemplate x:Key="SortHeader" x:DataType="vm:SortHeader">
-      <Button Classes="sort"
-              Classes.active="{Binding IsActive}"
-              Classes.descending="{Binding IsDescending}"
-              Classes.first="{Binding IsName}"
-              AutomationProperties.HelpText="{Binding Order}"
-              AutomationProperties.Name="{Binding Text}"
-              Command="{Binding $parent[UserControl].((vm:DiskViewModel)DataContext).SortByCommand}"
-              CommandParameter="{Binding Sort}"
-              ToolTip.Tip="{Binding Order}">
-        <StackPanel Orientation="Horizontal" Spacing="4">
-          <c:LineIcon IsVisible="{Binding IsActive}" />
-          <TextBlock Text="{Binding Text}" />
-        </StackPanel>
-      </Button>
-    </DataTemplate>
-  </UserControl.Resources>
   <UserControl.Styles>
-    <Style Selector="Button.sort.first">
-      <Setter Property="HorizontalContentAlignment" Value="Left" />
-    </Style>
     <Style Selector="ListBox.tree ListBoxItem">
       <Setter Property="MinHeight" Value="32" />
       <Setter Property="Padding" Value="8,0,12,0" />
@@ -185,9 +165,9 @@
           <Border Grid.Column="2" Classes="card" ClipToBounds="True">
             <Grid RowDefinitions="Auto,*">
               <Grid Margin="12,0" Height="36" ColumnDefinitions="*,88,72">
-                <ContentControl Content="{Binding NameHeader}" ContentTemplate="{StaticResource SortHeader}" />
-                <ContentControl Grid.Column="1" Content="{Binding DateHeader}" ContentTemplate="{StaticResource SortHeader}" />
-                <ContentControl Grid.Column="2" Content="{Binding SizeHeader}" ContentTemplate="{StaticResource SortHeader}" />
+                <v:SortHeaderView DataContext="{Binding NameHeader}" />
+                <v:SortHeaderView Grid.Column="1" DataContext="{Binding DateHeader}" />
+                <v:SortHeaderView Grid.Column="2" DataContext="{Binding SizeHeader}" />
               </Grid>
               <ListBox Name="Tree"
                        Grid.Row="1"
@@ -288,9 +268,9 @@
         <Border Grid.Row="1" Classes="card" ClipToBounds="True" VerticalAlignment="Top" IsVisible="{Binding HasFound}">
           <Grid RowDefinitions="Auto,*">
             <Grid Margin="20,0" Height="36" ColumnDefinitions="*,96,120,200">
-              <ContentControl Content="{Binding NameHeader}" ContentTemplate="{StaticResource SortHeader}" />
-              <ContentControl Grid.Column="1" Content="{Binding SizeHeader}" ContentTemplate="{StaticResource SortHeader}" />
-              <ContentControl Grid.Column="2" Content="{Binding DateHeader}" ContentTemplate="{StaticResource SortHeader}" />
+              <v:SortHeaderView DataContext="{Binding NameHeader}" />
+              <v:SortHeaderView Grid.Column="1" DataContext="{Binding SizeHeader}" />
+              <v:SortHeaderView Grid.Column="2" DataContext="{Binding DateHeader}" />
             </Grid>
             <ListBox Name="List" Grid.Row="1" Classes="rows" c:FromTop.When="{Binding Asked}" AutomationProperties.Name="{Binding FoundNote}" ItemsSource="{Binding Found}">
               <ListBox.ItemTemplate>

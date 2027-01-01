@@ -21,13 +21,6 @@ public sealed record FoundRow(
     public override string ToString() => $"{Name}, {string.Join(' ', Size, SizeNote).Trim()}";
 }
 
-public sealed record SortHeader(DiskSort Sort, string Text, string Order, bool IsActive, bool IsDescending)
-{
-    public bool IsName => Sort == DiskSort.Name;
-
-    public bool IsNumber => !IsName;
-}
-
 public sealed record Legend(string BrushKey, LiveText Text);
 
 public sealed record DiskSelection(string Name, string Size, string Facts, string Path, string? Explanation, string Advice, string AdviceReason, bool IsLocked);
@@ -651,19 +644,7 @@ public sealed partial class DiskViewModel : PageViewModel
             "disk.search.many", ("count", Format.Count(_found.Total)), ("shown", Format.Count(_found.Items.Count)))
         : Text.Format("disk.search.count", ("count", Format.Count(_found.Total)));
 
-    private SortHeader Header(DiskSort sort, string key)
-    {
-        var order = Order.Sort == sort ? Order : Order.Press(sort);
-        return new(sort, Text[key], Text[order switch
-        {
-            { Sort: DiskSort.Size, IsDescending: true } => "sort.size.down",
-            { Sort: DiskSort.Size } => "sort.size.up",
-            { Sort: DiskSort.Date, IsDescending: true } => "sort.date.down",
-            { Sort: DiskSort.Date } => "sort.date.up",
-            { IsDescending: true } => "sort.name.down",
-            _ => "sort.name.up",
-        }], IsActive: Order.Sort == sort, order.IsDescending);
-    }
+    private SortHeader Header(DiskSort sort, string key) => SortHeader.Of(Order, sort, key, SortByCommand);
 
     private static FoundRow Describe(FoundItem item) => new(
         item,
@@ -984,8 +965,7 @@ public sealed partial class DiskViewModel : PageViewModel
             Facts =
             [
                 new(Text["sheet.publisher"], application.Publisher ?? Text["sheet.publisher.unknown"]),
-                .. application.Location.Contains('\\', StringComparison.Ordinal)
-                    ? (DialogFact[])[new(Text["sheet.location"], application.Location)] : [],
+                .. application.InstallFolder is { } folder ? (DialogFact[])[new(Text["sheet.location"], folder)] : [],
                 .. application.Size > 0 ? (DialogFact[])[new(Text["column.size"], Format.Size(application.Size))] : [],
             ],
         };

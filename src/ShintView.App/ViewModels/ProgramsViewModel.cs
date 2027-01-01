@@ -56,8 +56,10 @@ public sealed partial class ProgramsViewModel : PageViewModel
         ProgramPictures pictures,
         Func<DialogViewModel, Task<bool>> ask,
         AssistantServices? services,
-        Action<AcceptedAction> remember)
+        Action<AcceptedAction> remember,
+        InstalledViewModel installed)
     {
+        Installed = installed;
         _actions = actions;
         _pictures = pictures;
         _ask = ask;
@@ -68,10 +70,12 @@ public sealed partial class ProgramsViewModel : PageViewModel
 
     public StartupViewModel? Startup { get; }
 
+    public InstalledViewModel Installed { get; }
+
     public bool HasStartup => Startup is not null;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsStartup), nameof(ShowsPrograms), nameof(Asked))]
+    [NotifyPropertyChangedFor(nameof(ShowsStartup), nameof(ShowsInstalled), nameof(ShowsPrograms), nameof(Asked))]
     public partial int TabIndex { get; set; }
 
     [ObservableProperty]
@@ -79,9 +83,11 @@ public sealed partial class ProgramsViewModel : PageViewModel
 
     public bool ShowsStartup => HasStartup && TabIndex == 1;
 
+    public bool ShowsInstalled => TabIndex == 2;
+
     public (int Tab, string Search) Asked => (TabIndex, Search);
 
-    public bool ShowsPrograms => !ShowsStartup;
+    public bool ShowsPrograms => !ShowsStartup && !ShowsInstalled;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Asked))]
@@ -122,7 +128,16 @@ public sealed partial class ProgramsViewModel : PageViewModel
         ? OpenSheetAsync(programId, program.Name, publisher: null)
         : Task.CompletedTask;
 
-    public Task RefreshStartupAsync() => Startup?.LoadAsync() ?? Task.CompletedTask;
+    public async Task OpenSheetAsync(FoundItem application)
+    {
+        if (_services is not null)
+        {
+            ShowSheet(null, application.Name, await _services.Cards.FindAsync(application.InstallFolder, application.Publisher), application.Icon, application);
+        }
+    }
+
+    public Task RefreshAsync() => Task.WhenAll(
+        Startup?.LoadAsync() ?? Task.CompletedTask, ShowsInstalled ? Installed.LoadAsync() : Task.CompletedTask);
 
     public Task<bool> CloseAsync(ProgramUsage program, Func<DialogViewModel, Task<bool>> confirm, CancellationToken cancellation) =>
         CloseAsync(program.Id, program.Name, confirm, cancellation);
@@ -145,14 +160,16 @@ public sealed partial class ProgramsViewModel : PageViewModel
         base.OnLanguageChanged();
     }
 
-    partial void OnSearchChanged(string value) => Refresh();
+    partial void OnSearchChanged(string value)
+    {
+        Installed.Search = value;
+        Refresh();
+    }
 
     partial void OnTabIndexChanged(int value)
     {
-        if (ShowsStartup)
-        {
-            _ = Startup?.LoadAsync();
-        }
+        Search = "";
+        _ = RefreshAsync();
     }
 
     private ProgramUsage? Running(string? programId) =>
@@ -160,22 +177,24 @@ public sealed partial class ProgramsViewModel : PageViewModel
 
     private async Task OpenSheetAsync(string? programId, string name, string? publisher)
     {
-        if (_services is null)
+        if (_services is not null)
         {
-            return;
+            ShowSheet(programId, name, programId is null ? new ProgramCard(publisher, null) : await _services.Cards.ReadAsync(programId), programId);
         }
-
-        var card = programId is null ? new ProgramCard(publisher, null) : await _services.Cards.ReadAsync(programId);
-        Sheet = new ProgramSheetViewModel(
-            programId,
-            name,
-            Running(programId),
-            card,
-            programId is null ? null : _pictures[programId],
-            _services.Browser,
-            () => Sheet = null,
-            CloseFromSheetCommand);
     }
+
+    private void ShowSheet(string? programId, string name, ProgramCard card, string? picture, FoundItem? application = null) => Sheet = new ProgramSheetViewModel(
+        programId,
+        name,
+        Running(programId),
+        card,
+        picture is null ? null : _pictures[picture],
+        _services!.Browser,
+        () => Sheet = null,
+        CloseFromSheetCommand)
+    {
+        Application = application,
+    };
 
     private void Refresh()
     {
