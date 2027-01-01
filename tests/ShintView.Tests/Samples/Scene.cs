@@ -42,6 +42,7 @@ public sealed class Scene : IDisposable
             {
                 Assistant = new AssistantServices(Ai, Startup, new SampleCards(), Bin, Browser) { Clock = clock ?? TimeProvider.System },
                 Past = new PastServices(Inventory, ChangeFile, SlowdownFile) { Clock = clock ?? TimeProvider.System },
+                Software = Software,
             });
         if (isMeasured)
         {
@@ -76,6 +77,8 @@ public sealed class Scene : IDisposable
     public SampleBin Bin { get; } = new();
 
     public SampleBrowser Browser { get; } = new();
+
+    public SampleSoftware Software { get; } = new();
 
     public SampleInventory Inventory { get; } = new();
 

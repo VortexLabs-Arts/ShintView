@@ -11,7 +11,7 @@
       <TextBlock Classes="display" Text="{t:Tr programs.title}" />
       <TextBox Grid.Column="1"
                Width="280"
-               IsVisible="{Binding !ShowsStartup}"
+               IsVisible="{Binding ShowsSearch}"
                AutomationProperties.Name="{t:Tr programs.search}"
                PlaceholderText="{t:Tr programs.search}"
                Text="{Binding Search}">
@@ -30,11 +30,12 @@
               BorderThickness="0,0,0,1"
               IsVisible="{Binding HasStartup}">
         <DockPanel>
-          <TextBlock DockPanel.Dock="Right" Classes="small soft" IsVisible="{Binding !ShowsStartup}" Text="{t:Tr programs.sheet.open}" />
+          <TextBlock DockPanel.Dock="Right" Classes="small soft" IsVisible="{Binding ShowsSearch}" Text="{t:Tr programs.sheet.open}" />
           <ListBox Classes="tabs" AutomationProperties.Name="{t:Tr programs.tab.label}" SelectedIndex="{Binding TabIndex}">
             <ListBoxItem Content="{t:Tr programs.tab.open}" />
             <ListBoxItem Content="{Binding Startup.TabText, FallbackValue=''}" />
             <ListBoxItem Content="{t:Tr programs.tab.installed}" />
+            <ListBoxItem Content="{t:Tr programs.tab.updates}" IsVisible="{Binding HasSoftware}" />
           </ListBox>
         </DockPanel>
       </Border>
@@ -43,6 +44,8 @@
     <v:StartupView Grid.Row="1" DataContext="{Binding Startup}" IsVisible="{Binding $parent[UserControl].((vm:ProgramsViewModel)DataContext).ShowsStartup}" />
 
     <v:InstalledView Grid.Row="1" DataContext="{Binding Installed}" IsVisible="{Binding $parent[UserControl].((vm:ProgramsViewModel)DataContext).ShowsInstalled}" />
+
+    <v:SoftwareUpdatesView Grid.Row="1" DataContext="{Binding Software}" IsVisible="{Binding $parent[UserControl].((vm:ProgramsViewModel)DataContext).ShowsSoftware}" />
 
     <Panel Grid.Row="1" IsVisible="{Binding ShowsPrograms}">
       <c:PageMessage Title="{t:Tr programs.loading.title}"

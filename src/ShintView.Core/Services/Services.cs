@@ -253,10 +253,19 @@ public sealed record PastServices(
     public TimeProvider Clock { get; init; } = TimeProvider.System;
 }
 
+public interface ISoftwareUpdates
+{
+    Task<SoftwareSearch> FindAsync();
+
+    Task<SoftwareOutcome> InstallAsync(SoftwareUpdate update);
+}
+
 public sealed record AppServices(
     IProgramActions Programs, IDiskActions Disk, ISoundPlayer Sounds, IProgramIcons Icons, IUpdates Updates, IHardware Hardware, AnalysisServices Analysis)
 {
     public AssistantServices? Assistant { get; init; }
 
     public PastServices? Past { get; init; }
+
+    public ISoftwareUpdates? Software { get; init; }
 }

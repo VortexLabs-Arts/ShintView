@@ -8,20 +8,20 @@ namespace ShintView.App.ViewModels;
 
 public sealed record DialogFact(string Label, string Value);
 
-public sealed partial class DialogChoice(string name, string location, long size, bool isChecked) : ObservableObject
+public sealed partial class DialogChoice(string name, string location, long? size, bool isChecked) : ObservableObject
 {
     public string Name { get; } = PlainName.Of(name, int.MaxValue);
 
     public string Location { get; } = PlainName.Of(location, int.MaxValue);
 
-    public long Size { get; } = size;
+    public long? Size { get; } = size;
 
-    public string SizeText { get; } = Texts.Format.Size(size);
+    public string SizeText { get; } = size is { } known ? Texts.Format.Size(known) : "";
 
     [ObservableProperty]
     public partial bool IsChecked { get; set; } = isChecked;
 
-    public override string ToString() => $"{Name}, {SizeText}";
+    public override string ToString() => $"{Name}, {(Size is null ? Location : SizeText)}";
 }
 
 public enum CopyState
@@ -80,10 +80,10 @@ public sealed partial class DialogViewModel(string title, string text, string co
     public IReadOnlyList<DialogChoice> Checked => [.. Choices.Where(choice => choice.IsChecked)];
 
     public string ChoiceTotal => Texts.Current.Format(
-        "confirm.total",
+        Choices.Any(choice => choice.Size is not null) ? "confirm.total" : "confirm.checked",
         ("checked", Texts.Format.Count(Checked.Count)),
         ("count", Texts.Format.Count(Choices.Count)),
-        ("size", Texts.Format.Size(Checked.Sum(choice => choice.Size))));
+        ("size", Texts.Format.Size(Checked.Sum(choice => choice.Size ?? 0))));
 
     public string? Warning { get; init; }
 

@@ -286,6 +286,17 @@ public sealed class CaptureTests
         _ = scene.Shell.Programs.OpenSheetAsync(SampleDiskActions.Installed.First(application => application.Name == "Blender 4.5"));
         Save(scene, "03-programmes-8-deux-versions", theme, language);
         scene.Shell.Programs.Sheet!.CloseCommand.Execute(null);
+
+        scene.Shell.Programs.TabIndex = 3;
+        Save(scene, "03-programmes-9-mises-a-jour-depart", theme, language);
+        var updates = scene.Shell.Programs.Software!;
+        updates.SearchCommand.Execute(null);
+        Scene.Settle();
+        updates.UpdateAllCommand.Execute(null);
+        Save(scene, "03-programmes-10-mises-a-jour-choix", theme, language);
+        scene.Software.Outcomes["Notepad++.Notepad++"] = SoftwareOutcome.InUse;
+        scene.Shell.Dialog!.ConfirmCommand.Execute(null);
+        Save(scene, "03-programmes-11-mises-a-jour-fin", theme, language);
     }
 
     [AvaloniaTheory]

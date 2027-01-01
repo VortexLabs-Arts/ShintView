@@ -59,7 +59,7 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - { id: mesures, filter: "FullyQualifiedName~MeasureTests|FullyQualifiedName~ProgramTests|FullyQualifiedName~HardwareTests|FullyQualifiedName~NetworkTests|FullyQualifiedName~SecurityTests|FullyQualifiedName~PastTests" }
+          - { id: mesures, filter: "FullyQualifiedName~MeasureTests|FullyQualifiedName~ProgramTests|FullyQualifiedName~HardwareTests|FullyQualifiedName~NetworkTests|FullyQualifiedName~SecurityTests|FullyQualifiedName~PastTests|FullyQualifiedName~WingetTests" }
           - { id: windows-11, os: windows-11-arm, filter: "FullyQualifiedName~SecurityTests" }
           - { id: application, filter: "FullyQualifiedName~AppTests" }
           - { id: installateur, filter: "FullyQualifiedName~InstallerTests" }

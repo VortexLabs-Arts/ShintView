@@ -86,6 +86,7 @@ public sealed class DesktopHost : IDisposable
                 new WindowsInventory(startup),
                 new PastFile<ChangeMemory>(Path.Combine(Folder, "changes.json"), PastJson.Default.ChangeMemory),
                 new PastFile<IReadOnlyList<Slowdown>>(Path.Combine(Folder, "slowdowns.json"), PastJson.Default.IReadOnlyListSlowdown)),
+            Software = new Winget(),
         });
         _shell.Settings.WasRepaired = loaded.WasRepaired;
         foreach (var action in _journal.Load())
