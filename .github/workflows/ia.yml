@@ -1,0 +1,68 @@
+name: Vraie IA
+
+# Lancée à la main, ou par un commit dont le message contient [ia], pour l'IA suggérée.
+# Avec [ia toutes], les autres candidates sont essayées aussi. Une seule IA par machine : son disque est petit.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["beta-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ia:
+    name: ${{ matrix.ai }}
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ia')
+    strategy:
+      fail-fast: false
+      matrix:
+        ai: ${{ fromJSON(contains(github.event.head_commit.message, '[ia toutes]') && '["ministral-3:3b", "qwen3.5:0.8b", "qwen3.5:2b", "qwen3.5:4b", "granite4.2:3b"]' || '["ministral-3:3b"]') }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      SHINTVIEW_AI: ${{ matrix.ai }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - run: dotnet restore --locked-mode
+      - run: dotnet build --no-restore
+      - name: Ollama, comme sur un vrai PC
+        timeout-minutes: 20
+        run: |
+          Invoke-WebRequest https://ollama.com/download/OllamaSetup.exe -OutFile $env:RUNNER_TEMP/OllamaSetup.exe
+          $signature = Get-AuthenticodeSignature $env:RUNNER_TEMP/OllamaSetup.exe
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Ollama') { throw "Signature refusée : $($signature.SignerCertificate.Subject)" }
+          # « -Wait » attendrait aussi Ollama, que l'installateur ouvre à la fin.
+          $setup = Start-Process $env:RUNNER_TEMP/OllamaSetup.exe /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART -PassThru
+          if (-not $setup.WaitForExit(600000)) { throw "L'installation n'a pas fini en 10 minutes." }
+          Get-Process ollama* | Stop-Process -Force
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Installation et dialogue dans la vraie application
+        run: tools/test-windows.ps1 "FullyQualifiedName~RealAssistantTests" -LongestTest 45m
+        env:
+          SHINTVIEW_CAPTURES: ${{ runner.temp }}/captures
+      - name: Les 100 questions
+        if: success() || failure()
+        run: |
+          $ollama = "$env:LOCALAPPDATA/Programs/Ollama/ollama.exe"
+          if (-not (Get-NetTCPConnection -State Listen -LocalPort 11434 -ErrorAction SilentlyContinue)) { Start-Process $ollama serve -WindowStyle Hidden; Start-Sleep 10 }
+          & $ollama pull $env:SHINTVIEW_AI 2>&1 | Select-Object -Last 1
+          dotnet test tests/ShintView.Tests --no-build --filter "FullyQualifiedName~RealAiTests" --logger "console;verbosity=detailed"
+        env:
+          SHINTVIEW_AI_REPORT: ${{ runner.temp }}/captures/questions.txt
+      - name: Ce qu'Ollama a écrit
+        if: always()
+        run: |
+          Get-Process | Where-Object ProcessName -match 'ollama|llama' | Format-Table Id, ProcessName, StartTime, Path -AutoSize
+          Get-NetTCPConnection -State Listen | Where-Object LocalPort -eq 11434 | Format-Table LocalAddress, OwningProcess
+          Get-ChildItem $env:LOCALAPPDATA/Ollama -Filter *.log | ForEach-Object { "== $($_.Name)"; Get-Content $_ -Tail 60 }
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: ia-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/captures
+          if-no-files-found: ignore
+          retention-days: 30

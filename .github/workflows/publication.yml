@@ -1,0 +1,34 @@
+name: Publication
+
+# Lancée à la main seulement. Elle vérifie tout, fabrique l'installateur et publie une pré-version.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publication
+
+jobs:
+  verification:
+    uses: ./.github/workflows/ci.yml
+
+  publication:
+    needs: verification
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - run: tools/pack.ps1
+      - name: Pré-version
+        run: |
+          $version = (Get-Content artifacts/release/shint.json | ConvertFrom-Json).version
+          gh release create "v$version" (Get-ChildItem artifacts/release).FullName --target ${{ github.sha }} --title "ShintView $version" --notes-file docs/NOTES_DE_VERSION.md --prerelease

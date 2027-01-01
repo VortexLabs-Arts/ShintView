@@ -1,0 +1,56 @@
+name: Mesures longues
+
+# Lancées à la main, ou par un commit dont le message contient [mesures].
+on:
+  workflow_dispatch:
+  push:
+    branches: ["beta-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  mesures:
+    name: ${{ matrix.part.name }}
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[mesures]')
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { id: widget, name: Widget pendant 30 minutes, filter: "DisplayName~ready-made" }
+          - { id: atelier, name: "Widget de l'atelier pendant 30 minutes", filter: "DisplayName~created widget" }
+          - { id: atelier-pire-cas, name: "Widget de l'atelier pendant 30 minutes, pire cas", filter: "DisplayName~created widget", cleaning: "4000000" }
+          - { id: disques, name: "Deux gros disques, fenêtre fermée", filter: "FullyQualifiedName~ClosingTheWindowGivesBack" }
+          - { id: ouverture, name: "Ouverture, un million de fichiers", filter: "FullyQualifiedName~TheWindowOpens|FullyQualifiedName~TheListOfProgramsStays|FullyQualifiedName~AMillionFilesAreRead" }
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - run: dotnet restore --locked-mode
+      - run: dotnet build --no-restore
+      - run: |
+          tools/build.ps1
+          "SHINTVIEW_APP=${{ github.workspace }}/artifacts/ShintView/ShintView.exe" >> $env:GITHUB_ENV
+      - if: matrix.part.id == 'ouverture' && github.ref_name == 'beta-3'
+        run: |
+          git fetch --depth 1 origin beta-2
+          git worktree add ../previous FETCH_HEAD
+          ../previous/tools/build.ps1
+          "SHINTVIEW_PREVIOUS_APP=$(Resolve-Path ../previous/artifacts/ShintView/ShintView.exe)" >> $env:GITHUB_ENV
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - run: tools/test-windows.ps1 "${{ matrix.part.filter }}" -LongestTest 45m
+        env:
+          SHINTVIEW_MINUTES: 30
+          # Taille en hexadécimal : 64 Mo créés avant un nettoyage, comme sur un processeur à grand cache.
+          DOTNET_GCgen0size: ${{ matrix.part.cleaning }}
+          SHINTVIEW_CAPTURES: ${{ runner.temp }}/captures
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: bureau-mesures-longues-${{ matrix.part.id }}
+          path: ${{ runner.temp }}/captures
+          if-no-files-found: ignore
+          retention-days: 7

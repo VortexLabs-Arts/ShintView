@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>ShintView</AssemblyName>
+    <ApplicationIcon>ShintView.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyTitle>ShintView</AssemblyTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.BuildServices" ExcludeAssets="all" />
+    <PackageReference Include="Avalonia.HarfBuzz" />
+    <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="Avalonia.Themes.Simple" />
+    <PackageReference Include="Avalonia.Win32" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(ScannerFingerprint)' != ''">
+    <AssemblyMetadata Include="ScannerFingerprint" Value="$(ScannerFingerprint)" />
+  </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ShintView.Core/ShintView.Core.csproj" />
+    <ProjectReference Include="../ShintView.Windows/ShintView.Windows.csproj" />
+  </ItemGroup>
+  <Target Name="LeaveUnusedFilesOut" AfterTargets="ResolveRuntimePackAssets">
+    <ReadLinesFromFile File="unused-files.txt">
+      <Output TaskParameter="Lines" ItemName="UnusedFile" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <NamedAsset Include="@(RuntimePackAsset->'%(Filename)%(Extension)')" Path="%(RuntimePackAsset.Identity)" />
+      <LeftOut Include="@(NamedAsset)" Condition="'@(NamedAsset)' == '@(UnusedFile)' and '%(Identity)' != ''" />
+      <LeftOut Include="@(NamedAsset)" Condition="$([System.String]::Copy('%(Identity)').StartsWith('mscordaccore_'))" />
+      <RuntimePackAsset Remove="@(LeftOut->'%(Path)')" />
+      <ReferenceCopyLocalPaths Remove="@(LeftOut->'%(Path)')" />
+    </ItemGroup>
+  </Target>
+</Project>

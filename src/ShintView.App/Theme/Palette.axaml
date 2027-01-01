@@ -1,0 +1,109 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Color x:Key="Widget.Black">#1A1D20</Color>
+  <Color x:Key="Widget.Coal">#2F3439</Color>
+  <Color x:Key="Widget.Gray">#6E767F</Color>
+  <Color x:Key="Widget.LightGray">#C3C8CE</Color>
+  <Color x:Key="Widget.White">#FDFDFC</Color>
+  <Color x:Key="Widget.Navy">#2B3A4A</Color>
+  <Color x:Key="Widget.Pine">#2F4038</Color>
+  <Color x:Key="Widget.Sand">#E9E4DA</Color>
+  <Color x:Key="Widget.Leaf">#4C9A68</Color>
+  <Color x:Key="Widget.Sea">#3B8FA5</Color>
+  <Color x:Key="Widget.Sun">#C79A1E</Color>
+  <Color x:Key="Widget.Clay">#CC7440</Color>
+  <Color x:Key="Widget.Brick">#CB4F4A</Color>
+  <Color x:Key="Widget.Rose">#C75F86</Color>
+  <Color x:Key="Widget.Plum">#8C6CBA</Color>
+
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="Ground" Color="#121416" />
+      <SolidColorBrush x:Key="Card" Color="#1A1D20" />
+      <SolidColorBrush x:Key="Hover" Color="#24282C" />
+      <SolidColorBrush x:Key="Line" Color="#2F3439" />
+      <SolidColorBrush x:Key="FieldLine" Color="#6E767F" />
+      <SolidColorBrush x:Key="Ink" Color="#ECEDEE" />
+      <SolidColorBrush x:Key="InkSoft" Color="#A3A9B0" />
+      <SolidColorBrush x:Key="OnInk" Color="#121416" />
+      <SolidColorBrush x:Key="State.Calm" Color="#6CC08B" />
+      <SolidColorBrush x:Key="State.Watch" Color="#DDBB55" />
+      <SolidColorBrush x:Key="State.High" Color="#E5935A" />
+      <SolidColorBrush x:Key="State.Critical" Color="#EC7F7B" />
+      <SolidColorBrush x:Key="Accent" Color="#5BB8E0" />
+      <SolidColorBrush x:Key="Map.Games" Color="#5059A0" />
+      <SolidColorBrush x:Key="Map.Videos" Color="#874D83" />
+      <SolidColorBrush x:Key="Map.Images" Color="#1E7367" />
+      <SolidColorBrush x:Key="Map.Applications" Color="#2E6A91" />
+      <SolidColorBrush x:Key="Map.Documents" Color="#776526" />
+      <SolidColorBrush x:Key="Map.Archives" Color="#8E5239" />
+      <SolidColorBrush x:Key="Map.System" Color="#4A525B" />
+      <SolidColorBrush x:Key="Map.Other" Color="#5F666E" />
+      <SolidColorBrush x:Key="Scrim" Color="#121416" Opacity="0.72" />
+      <StaticResource x:Key="ThemeBackgroundBrush" ResourceKey="Ground" />
+      <StaticResource x:Key="ThemeForegroundBrush" ResourceKey="Ink" />
+      <StaticResource x:Key="ThemeForegroundLowBrush" ResourceKey="InkSoft" />
+      <StaticResource x:Key="ThemeBorderLowBrush" ResourceKey="Line" />
+      <StaticResource x:Key="ThemeBorderMidBrush" ResourceKey="FieldLine" />
+      <StaticResource x:Key="ThemeBorderHighBrush" ResourceKey="Ink" />
+      <StaticResource x:Key="ThemeControlMidBrush" ResourceKey="Hover" />
+      <StaticResource x:Key="ThemeControlMidHighBrush" ResourceKey="Line" />
+      <StaticResource x:Key="ThemeControlHighBrush" ResourceKey="FieldLine" />
+      <StaticResource x:Key="ThemeControlHighlightLowBrush" ResourceKey="Hover" />
+      <StaticResource x:Key="ThemeControlHighlightMidBrush" ResourceKey="Hover" />
+      <StaticResource x:Key="ThemeAccentBrush" ResourceKey="Accent" />
+      <StaticResource x:Key="HighlightBrush" ResourceKey="Accent" />
+      <StaticResource x:Key="HighlightForegroundBrush" ResourceKey="OnInk" />
+      <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="Transparent" />
+      <StaticResource x:Key="CaptionButtonForeground" ResourceKey="Ink" />
+      <StaticResource x:Key="CaptionButtonBackground" ResourceKey="Hover" />
+      <StaticResource x:Key="CaptionButtonBorderBrush" ResourceKey="Line" />
+      <StaticResource x:Key="CaptionButtonCloseBackground" ResourceKey="Hover" />
+      <StaticResource x:Key="CaptionButtonCloseBorderBrush" ResourceKey="Line" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="Ground" Color="#F6F7F8" />
+      <SolidColorBrush x:Key="Card" Color="#FDFDFC" />
+      <SolidColorBrush x:Key="Hover" Color="#EEF0F2" />
+      <SolidColorBrush x:Key="Line" Color="#DFE2E6" />
+      <SolidColorBrush x:Key="FieldLine" Color="#858C95" />
+      <SolidColorBrush x:Key="Ink" Color="#1B1E22" />
+      <SolidColorBrush x:Key="InkSoft" Color="#565D66" />
+      <SolidColorBrush x:Key="OnInk" Color="#FDFDFC" />
+      <SolidColorBrush x:Key="State.Calm" Color="#16A34A" />
+      <SolidColorBrush x:Key="State.Watch" Color="#CA8A04" />
+      <SolidColorBrush x:Key="State.High" Color="#EA580C" />
+      <SolidColorBrush x:Key="State.Critical" Color="#DC2626" />
+      <SolidColorBrush x:Key="Accent" Color="#0B6E9E" />
+      <SolidColorBrush x:Key="Map.Games" Color="#B9BFF2" />
+      <SolidColorBrush x:Key="Map.Videos" Color="#E6B9DF" />
+      <SolidColorBrush x:Key="Map.Images" Color="#9EDACB" />
+      <SolidColorBrush x:Key="Map.Applications" Color="#A6D2EF" />
+      <SolidColorBrush x:Key="Map.Documents" Color="#EADB9F" />
+      <SolidColorBrush x:Key="Map.Archives" Color="#F2C2A9" />
+      <SolidColorBrush x:Key="Map.System" Color="#B7BFC8" />
+      <SolidColorBrush x:Key="Map.Other" Color="#D9DCE0" />
+      <SolidColorBrush x:Key="Scrim" Color="#F6F7F8" Opacity="0.72" />
+      <StaticResource x:Key="ThemeBackgroundBrush" ResourceKey="Ground" />
+      <StaticResource x:Key="ThemeForegroundBrush" ResourceKey="Ink" />
+      <StaticResource x:Key="ThemeForegroundLowBrush" ResourceKey="InkSoft" />
+      <StaticResource x:Key="ThemeBorderLowBrush" ResourceKey="Line" />
+      <StaticResource x:Key="ThemeBorderMidBrush" ResourceKey="FieldLine" />
+      <StaticResource x:Key="ThemeBorderHighBrush" ResourceKey="Ink" />
+      <StaticResource x:Key="ThemeControlMidBrush" ResourceKey="Hover" />
+      <StaticResource x:Key="ThemeControlMidHighBrush" ResourceKey="Line" />
+      <StaticResource x:Key="ThemeControlHighBrush" ResourceKey="FieldLine" />
+      <StaticResource x:Key="ThemeControlHighlightLowBrush" ResourceKey="Hover" />
+      <StaticResource x:Key="ThemeControlHighlightMidBrush" ResourceKey="Hover" />
+      <StaticResource x:Key="ThemeAccentBrush" ResourceKey="Accent" />
+      <StaticResource x:Key="HighlightBrush" ResourceKey="Accent" />
+      <StaticResource x:Key="HighlightForegroundBrush" ResourceKey="OnInk" />
+      <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="Transparent" />
+      <StaticResource x:Key="CaptionButtonForeground" ResourceKey="Ink" />
+      <StaticResource x:Key="CaptionButtonBackground" ResourceKey="Hover" />
+      <StaticResource x:Key="CaptionButtonBorderBrush" ResourceKey="Line" />
+      <StaticResource x:Key="CaptionButtonCloseBackground" ResourceKey="Hover" />
+      <StaticResource x:Key="CaptionButtonCloseBorderBrush" ResourceKey="Line" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

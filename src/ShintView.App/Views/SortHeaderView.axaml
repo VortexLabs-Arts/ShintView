@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.SortHeaderView"
+             x:DataType="vm:SortHeader">
+  <UserControl.Styles>
+    <Style Selector="Button.sort.first">
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+    </Style>
+  </UserControl.Styles>
+  <Button Classes="sort"
+          Classes.active="{Binding IsActive}"
+          Classes.descending="{Binding IsDescending}"
+          Classes.first="{Binding IsName}"
+          AutomationProperties.HelpText="{Binding Order}"
+          AutomationProperties.Name="{Binding Text}"
+          Command="{Binding Press}"
+          CommandParameter="{Binding Sort}"
+          ToolTip.Tip="{Binding Order}">
+    <StackPanel Orientation="Horizontal" Spacing="4">
+      <c:LineIcon IsVisible="{Binding IsActive}" />
+      <TextBlock Text="{Binding Text}" />
+    </StackPanel>
+  </Button>
+</UserControl>

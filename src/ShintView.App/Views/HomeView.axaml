@@ -1,0 +1,190 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
+             xmlns:v="using:ShintView.App.Views"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.HomeView"
+             x:DataType="vm:HomeViewModel">
+  <Panel>
+    <c:PageMessage Title="{t:Tr home.loading.title}"
+                   Text="{t:Tr home.loading.text}"
+                   Icon="{StaticResource Icon.Chart}"
+                   IsVisible="{Binding IsLoading}" />
+    <c:PageMessage Title="{t:Tr home.failed.title}"
+                   Text="{t:Tr home.failed.text}"
+                   Icon="{StaticResource Icon.Watch}"
+                   IsVisible="{Binding IsFailed}" />
+
+    <Panel IsVisible="{Binding IsReady}">
+      <ScrollViewer IsVisible="{Binding IsSummaryShown}">
+        <StackPanel Margin="32,44,32,24" MaxWidth="1120" Spacing="24">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <c:StateIcon Width="32"
+                         Height="32"
+                         Margin="0,2,16,0"
+                         VerticalAlignment="Top"
+                         AutomationProperties.Name="{Binding LevelText}"
+                         Level="{Binding Level}" />
+            <StackPanel Grid.Column="1" AutomationProperties.LiveSetting="Polite" Spacing="4">
+              <TextBlock Classes="display" Text="{Binding Diagnosis.Title}" />
+              <TextBlock Classes="lead" Margin="0,4,0,0" Text="{Binding Diagnosis.Cause}" />
+              <TextBlock Classes="lead soft" Text="{Binding Diagnosis.Advice}" />
+              <StackPanel Margin="0,12,0,0" IsVisible="{Binding HasAction}" Orientation="Horizontal" Spacing="8">
+                <Button Classes="primary" Command="{Binding ActCommand}" Content="{Binding ActionText}" />
+                <Button Command="{Binding Extras.Explain}" Content="{t:Tr home.explain}" IsVisible="{Binding HasExtras}" />
+              </StackPanel>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Margin="24,0,0,0" Spacing="8">
+              <ListBox Classes="segments"
+                       HorizontalAlignment="Right"
+                       AutomationProperties.Name="{t:Tr language.label}"
+                       SelectedIndex="{Binding LanguageIndex}">
+                <ListBoxItem Content="{t:Tr language.english}" />
+                <ListBoxItem Content="{t:Tr language.french}" />
+              </ListBox>
+              <Button Classes="quiet"
+                      HorizontalAlignment="Right"
+                      Command="{Binding Extras.Ask}"
+                      IsVisible="{Binding HasExtras}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Ask}" />
+                  <TextBlock Text="{t:Tr home.ask}" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Grid>
+
+          <Border Classes="card">
+            <ItemsControl ItemsSource="{Binding Measures}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.Styles>
+                <Style Selector="ContentPresenter:not(:nth-child(1)) > Border.measure">
+                  <Setter Property="BorderThickness" Value="1,0,0,0" />
+                </Style>
+              </ItemsControl.Styles>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MeasureSlot">
+                  <Border Classes="measure"
+                          DataContext="{Binding Content}"
+                          Margin="0,16"
+                          Padding="20,0"
+                          AutomationProperties.Name="{Binding SpokenText}"
+                          BorderBrush="{DynamicResource Line}">
+                    <Grid RowDefinitions="Auto,Auto,Auto,Auto">
+                      <TextBlock Classes="soft" Text="{Binding Name}" />
+                      <Grid Grid.Row="1" Margin="0,4,0,0" ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="display" Text="{Binding Value}" IsVisible="{Binding IsAvailable}" />
+                        <TextBlock Classes="heading"
+                                   Height="36"
+                                   Padding="0,8,0,0"
+                                   Text="{Binding Value}"
+                                   IsVisible="{Binding !IsAvailable}" />
+                        <StackPanel Grid.Column="1" IsVisible="{Binding HasAlert}" Orientation="Horizontal" Spacing="6">
+                          <c:StateIcon Width="16" Height="16" Level="{Binding Level}" StrokeThickness="2" />
+                          <TextBlock Text="{Binding LevelText}" />
+                        </StackPanel>
+                      </Grid>
+                      <c:MeterBar Grid.Row="2" Margin="0,8" Level="{Binding Level}" Percent="{Binding Percent}" />
+                      <TextBlock Grid.Row="3" Classes="small soft" Text="{Binding Detail}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+
+          <Border Classes="card">
+            <StackPanel>
+              <Grid Margin="20,16,20,8" ColumnDefinitions="*,Auto">
+                <TextBlock Classes="heading" Text="{t:Tr home.greediest}" />
+                <Button Grid.Column="1" Classes="link" Command="{Binding SeeProgramsCommand}">
+                  <TextBlock Text="{t:Tr home.all}" />
+                </Button>
+              </Grid>
+              <Grid Margin="20,0" Height="28" ColumnDefinitions="*,112,112,112">
+                <TextBlock Classes="small soft" Text="{t:Tr column.program}" />
+                <TextBlock Grid.Column="1" Classes="small soft number" Text="{t:Tr column.processor}" />
+                <TextBlock Grid.Column="2" Classes="small soft number" Text="{t:Tr column.memory}" />
+                <TextBlock Grid.Column="3" Classes="small soft number" Text="{t:Tr column.disk}" />
+              </Grid>
+              <ItemsControl Margin="0,0,0,8" ItemsSource="{Binding Greediest}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ProgramLineSlot">
+                    <Button Classes="row"
+                            DataContext="{Binding Content}"
+                            AutomationProperties.Name="{Binding Name}"
+                            Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).Extras.OpenSheet}"
+                            CommandParameter="{Binding Id}"
+                            Focusable="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).HasExtras}"
+                            IsHitTestVisible="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).HasExtras}">
+                      <Grid Height="39" ColumnDefinitions="Auto,*,112,112,112">
+                        <c:ProgramPicture Initial="{Binding Initial}" Picture="{Binding Picture}" />
+                        <TextBlock Grid.Column="1" Classes="trim" Margin="12,0" Text="{Binding Name}" />
+                        <TextBlock Grid.Column="2" Classes="number" Text="{Binding Processor}" />
+                        <TextBlock Grid.Column="3" Classes="number" Text="{Binding Memory}" />
+                        <TextBlock Grid.Column="4" Classes="number" Text="{Binding Disk}" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card" IsVisible="{Binding ShowsPast}">
+            <StackPanel>
+              <TextBlock Classes="heading" Margin="20,16,20,12" Text="{t:Tr past.title}" />
+              <DockPanel Margin="20,0,20,16" HorizontalSpacing="12" IsVisible="{Binding HasNoSlowdown}">
+                <c:StateIcon Width="20" Height="20" Level="Calm" />
+                <TextBlock Text="{Binding PastText}" />
+              </DockPanel>
+              <ItemsControl ItemsSource="{Binding Slowdowns}" IsVisible="{Binding HasSlowdowns}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SlowdownRow">
+                    <Border Padding="20,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                      <DockPanel HorizontalSpacing="12">
+                        <c:StateIcon Width="20" Height="20" VerticalAlignment="Top" AutomationProperties.Name="{Binding LevelText}" Level="{Binding Level}" />
+                        <StackPanel Spacing="4">
+                          <TextBlock Classes="body" Text="{Binding Title}" />
+                          <TextBlock Classes="body soft" Text="{Binding Programs}" />
+                        </StackPanel>
+                      </DockPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Command="{Binding ToggleDetailsCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Chart}" />
+                <TextBlock Text="{t:Tr home.details}" />
+              </StackPanel>
+            </Button>
+            <Button Command="{Binding Extras.CopyDiagnosis}" IsVisible="{Binding HasExtras}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Copy}" />
+                <TextBlock Text="{t:Tr home.report}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <DockPanel Margin="32,44,32,24" MaxWidth="1120" IsVisible="{Binding AreDetailsShown}">
+        <Button DockPanel.Dock="Top" Classes="link" Command="{Binding ToggleDetailsCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Back}" />
+            <TextBlock Text="{t:Tr history.back}" />
+          </StackPanel>
+        </Button>
+        <v:HistoryView DataContext="{Binding History}" />
+      </DockPanel>
+    </Panel>
+  </Panel>
+</UserControl>

@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:ShintView.App.Controls"
+             xmlns:t="using:ShintView.App.Theme"
+             xmlns:vm="using:ShintView.App.ViewModels"
+             x:Class="ShintView.App.Views.HistoryView"
+             x:DataType="vm:HistoryViewModel">
+  <UserControl.Styles>
+    <Style Selector="c|HistoryChart">
+      <Setter Property="Line" Value="{DynamicResource InkSoft}" />
+      <Setter Property="Grid" Value="{DynamicResource Line}" />
+      <Setter Property="Watch" Value="{DynamicResource State.Watch}" />
+      <Setter Property="High" Value="{DynamicResource State.High}" />
+      <Setter Property="Critical" Value="{DynamicResource State.Critical}" />
+    </Style>
+  </UserControl.Styles>
+  <Grid Margin="0,8,0,0" RowDefinitions="Auto,*,Auto">
+    <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,20">
+      <TextBlock Classes="display" Text="{t:Tr history.title}" />
+      <ListBox Grid.Column="1"
+               Classes="segments"
+               AutomationProperties.Name="{t:Tr history.zoom}"
+               SelectedIndex="{Binding ZoomIndex}">
+        <ListBoxItem Content="{t:Tr history.hour}" />
+        <ListBoxItem Content="{t:Tr history.minutes}" />
+        <ListBoxItem Content="{t:Tr history.seconds}" />
+      </ListBox>
+      <Button Grid.Column="2" Margin="12,0,0,0" Command="{Binding EarlierCommand}" Content="{t:Tr history.earlier}" />
+      <Button Grid.Column="3" Margin="8,0,0,0" Command="{Binding LaterCommand}" Content="{t:Tr history.later}" />
+    </Grid>
+
+    <Border Grid.Row="1" Classes="card" Padding="20,4,20,12">
+      <DockPanel>
+        <Grid DockPanel.Dock="Bottom" Margin="188,4,0,0" ColumnDefinitions="*,Auto,*">
+          <TextBlock Classes="small soft" Text="{Binding Start}" />
+          <TextBlock Grid.Column="1" Classes="small" Text="{Binding Moment}" />
+          <TextBlock Grid.Column="2" Classes="small soft number" Text="{Binding End}" />
+        </Grid>
+        <ItemsControl ItemsSource="{Binding Curves}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Columns="1" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:HistoryCurve">
+              <Grid ColumnDefinitions="188,*" Margin="0,12">
+                <StackPanel VerticalAlignment="Center" Spacing="4">
+                  <TextBlock Classes="soft" Text="{Binding Name}" />
+                  <TextBlock Classes="title" Text="{Binding Value}" />
+                  <StackPanel IsVisible="{Binding HasAlert}" Orientation="Horizontal" Spacing="6">
+                    <c:StateIcon Width="16" Height="16" Level="{Binding Level}" StrokeThickness="2" />
+                    <TextBlock Text="{Binding LevelText}" />
+                  </StackPanel>
+                </StackPanel>
+                <c:HistoryChart Grid.Column="1"
+                                AutomationProperties.Name="{Binding Name}"
+                                Points="{Binding Points}"
+                                Thresholds="{Binding Thresholds}"
+                                PointedShare="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).PointedShare, Mode=TwoWay}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DockPanel>
+    </Border>
+    <TextBlock Grid.Row="2" Classes="small soft" Margin="0,12,0,0" Text="{t:Tr history.note}" />
+  </Grid>
+</UserControl>
