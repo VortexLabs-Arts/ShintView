@@ -82,7 +82,10 @@ public sealed class DesktopHost : IDisposable
             new AnalysisServices(new AnalysisFile(Path.Combine(Folder, "components.json")), new WindowsPages()))
         {
             Assistant = new AssistantServices(_ai, startup, new ProgramCards(), new WindowsBin(), new Browser()),
-            Past = new PastServices(new WindowsInventory(startup), new PastFile<ChangeMemory>(Path.Combine(Folder, "changes.json"), PastJson.Default.ChangeMemory)),
+            Past = new PastServices(
+                new WindowsInventory(startup),
+                new PastFile<ChangeMemory>(Path.Combine(Folder, "changes.json"), PastJson.Default.ChangeMemory),
+                new PastFile<IReadOnlyList<Slowdown>>(Path.Combine(Folder, "slowdowns.json"), PastJson.Default.IReadOnlyListSlowdown)),
         });
         _shell.Settings.WasRepaired = loaded.WasRepaired;
         foreach (var action in _journal.Load())

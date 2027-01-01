@@ -294,9 +294,12 @@ public sealed class CaptureTests
     {
         using var scene = new Scene(ThemeOf(theme), language, clock: new SampleClock(SamplePast.Now));
         scene.ChangeFile.Save(SamplePast.Memory);
+        scene.SlowdownFile.Save(SamplePast.Slowdowns);
         scene.Inventory.Now = SamplePast.Memory.Seen;
         scene.OpenPast();
         Save(scene, "10-historique-1-changements", theme, language);
+        scene.Shell.Past!.TabIndex = 1;
+        Save(scene, "10-historique-2-lenteurs", theme, language);
     }
 
     [AvaloniaTheory]

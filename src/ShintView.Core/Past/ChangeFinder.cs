@@ -35,6 +35,14 @@ public static partial class ChangeFinder
         };
     }
 
+    /// <summary>What surely changed in the day before this moment, the latest first. Nothing says that it is the cause.</summary>
+    public static IReadOnlyList<PcChange> JustBefore(IEnumerable<PcChange> changes, DateTime moment) =>
+    [
+        .. changes.Where(change => change.IsDayOnly
+            ? change.Time.Date == moment.Date.AddDays(-1)
+            : change.Time <= moment && (change.NotBefore ?? change.Time) >= moment.AddDays(-1)),
+    ];
+
     public static ChangeMemory Erase(ChangeMemory past, DateTime time) => past with { Changes = [], ErasedAt = time };
 
     // A list that suddenly has nothing left was not read well: nobody removes everything at once.

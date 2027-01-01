@@ -1,5 +1,6 @@
 using Avalonia.Headless.XUnit;
-using ShintView.Core.Past;
+using ShintView.Core.Alerts;
+using ShintView.Core.Measures;
 using ShintView.Tests.Samples;
 
 namespace ShintView.Tests.Screens;
@@ -59,14 +60,54 @@ public sealed class PastPageTests
         Assert.False(past.HasChanges);
         Assert.True(past.IsEmpty);
         Assert.Empty(scene.ChangeFile.Load()!.Changes);
+        Assert.Empty(scene.SlowdownFile.Load()!);
+        Assert.False(past.HasAnything);
         scene.GoTo(scene.Shell.Home);
         Assert.True(scene.OpenPast().IsEmpty);
+    }
+
+    [AvaloniaFact]
+    public void ASlowdownTellsWhoAndWhatChangedJustBefore()
+    {
+        using var scene = Open();
+        var rows = scene.Shell.Past!.Slowdowns;
+        Assert.Equal(3, rows.Count);
+        Assert.Equal(("Today", "HandBrake used more than half of the processor"), (rows[0].Day, rows[0].Title));
+        Assert.Equal(("Yesterday", "Google Chrome used almost all of the memory"), (rows[1].Day, rows[1].Title));
+        Assert.Equal("The processor was almost at its limit", rows[2].Title);
+        Assert.StartsWith("For 12 minutes. Using the most at that moment: Google Chrome", rows[1].Details, StringComparison.Ordinal);
+        Assert.EndsWith("This may not be the cause.", rows[0].Before, StringComparison.Ordinal);
+        Assert.Contains("OBS Studio", rows[0].Before, StringComparison.Ordinal);
+        Assert.False(rows[2].HasBefore);
+    }
+
+    [AvaloniaFact]
+    public void ANewSlowdownNeverReplacesTheOldOnes()
+    {
+        using var scene = new Scene(clock: new SampleClock(SamplePast.Now));
+        scene.SlowdownFile.Save(SamplePast.Slowdowns);
+        var past = scene.Shell.Past!;
+        var busy = new Diagnosis(AlertLevel.High, Measure.Processor, "processor.high.many");
+        Assert.True(past.Recorder.Add(SamplePast.Now, new Verdict(busy, [busy]), [], 1));
+        Scene.WaitFor(past.KeepSlowdownsAsync());
+        Assert.Equal(4, scene.SlowdownFile.Load()!.Count);
+    }
+
+    [AvaloniaFact]
+    public void TheHomePageOpensTheSlowdowns()
+    {
+        using var scene = Open();
+        scene.GoTo(scene.Shell.Home);
+        scene.Shell.Home.Extras!.OpenPast!.Execute(null);
+        Assert.Same(scene.Shell.Past, scene.Shell.Current.Page);
+        Assert.True(scene.Shell.Past!.ShowsSlowdowns);
     }
 
     private static Scene Open()
     {
         var scene = new Scene(clock: new SampleClock(SamplePast.Now));
         scene.ChangeFile.Save(SamplePast.Memory);
+        scene.SlowdownFile.Save(SamplePast.Slowdowns);
         scene.Inventory.Now = SamplePast.Memory.Seen;
         scene.OpenPast();
         return scene;

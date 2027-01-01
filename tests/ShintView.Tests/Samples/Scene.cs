@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using ShintView.App.Theme;
 using ShintView.App.ViewModels;
 using ShintView.App.Views;
+using ShintView.Core.Alerts;
 using ShintView.Core.Assistant;
 using ShintView.Core.Hardware;
 using ShintView.Core.Past;
@@ -40,7 +41,7 @@ public sealed class Scene : IDisposable
             new AppServices(Programs, Disk, Sounds, new SampleIcons(), Updates, Hardware, new AnalysisServices(Analysis, Pages) { Clock = clock ?? TimeProvider.System })
             {
                 Assistant = new AssistantServices(Ai, Startup, new SampleCards(), Bin, Browser) { Clock = clock ?? TimeProvider.System },
-                Past = new PastServices(Inventory, ChangeFile) { Clock = clock ?? TimeProvider.System },
+                Past = new PastServices(Inventory, ChangeFile, SlowdownFile) { Clock = clock ?? TimeProvider.System },
             });
         if (isMeasured)
         {
@@ -79,6 +80,8 @@ public sealed class Scene : IDisposable
     public SampleInventory Inventory { get; } = new();
 
     public PastFile<ChangeMemory> ChangeFile { get; } = SamplePast.NewFile(PastJson.Default.ChangeMemory);
+
+    public PastFile<IReadOnlyList<Slowdown>> SlowdownFile { get; } = SamplePast.NewFile(PastJson.Default.IReadOnlyListSlowdown);
 
     public ShellViewModel Shell { get; }
 

@@ -247,7 +247,8 @@ public interface IPcInventory
     Task<IReadOnlyList<PcChange>> FindUpdatesAsync(DateTime since);
 }
 
-public sealed record PastServices(IPcInventory Inventory, PastFile<ChangeMemory> Changes)
+public sealed record PastServices(
+    IPcInventory Inventory, PastFile<ChangeMemory> Changes, PastFile<IReadOnlyList<Slowdown>> Slowdowns)
 {
     public TimeProvider Clock { get; init; } = TimeProvider.System;
 }

@@ -17,7 +17,7 @@ public sealed class PcWatcher(IPcMeter meter, ShellViewModel shell, WidgetViewMo
     private readonly RuleEngine _rules = new();
     private readonly AlertCenter _alerts = new();
     private readonly MeasureHistory _history = new();
-    private readonly SlowdownRecorder _slowdowns = new();
+    private readonly SlowdownRecorder _slowdowns = shell.Past?.Recorder ?? new();
     private readonly CancellationTokenSource _stopping = new();
     private IReadOnlyList<ProgramUsage> _programs = [];
     private int _secondsWithoutPrograms = SecondsBetweenProgramsInBackground;
@@ -106,7 +106,11 @@ public sealed class PcWatcher(IPcMeter meter, ShellViewModel shell, WidgetViewMo
         _programs = programs ?? _programs;
         _history.Add(snapshot);
         _verdict = _rules.Judge(snapshot, _programs, shell.Preferences.Thresholds);
-        _slowdowns.Add(snapshot.Time, _verdict, _programs);
+        if (_slowdowns.Add(snapshot.Time, _verdict, _programs, snapshot.MemoryTotal))
+        {
+            _ = shell.Past?.KeepSlowdownsAsync();
+        }
+
         Judged?.Invoke(snapshot, _verdict);
         if (_alerts.Check(_verdict, snapshot.Time, shell.Preferences.IsQuietNow()) is { } alert)
         {

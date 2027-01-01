@@ -1,3 +1,5 @@
+using ShintView.Core.Alerts;
+using ShintView.Core.Measures;
 using ShintView.Core.Past;
 using ShintView.Core.Services;
 
@@ -45,6 +47,7 @@ public static class SamplePast
         {
             var inventory = new SampleInventory();
             var first = ChangeFinder.Look(null, inventory.Now, inventory.Updates, Now.AddDays(-3));
+            first = ChangeFinder.Look(first, first.Seen, [], Now.AddDays(-1).AddHours(-9));
             var second = ChangeFinder.Look(
                 first,
                 inventory.Now with
@@ -66,6 +69,13 @@ public static class SamplePast
                 Now.AddHours(-1));
         }
     }
+
+    public static IReadOnlyList<Slowdown> Slowdowns { get; } =
+    [
+        new(Now.AddDays(-4).AddHours(-3), TimeSpan.FromMinutes(3), Measure.Processor, AlertLevel.High, ["Steam", "Discord", "Google Chrome"]) { TopShare = 0.31 },
+        new(Now.AddDays(-1).AddMinutes(-5), TimeSpan.FromMinutes(12), Measure.Memory, AlertLevel.Critical, ["Google Chrome", "Discord", "Steam"]) { TopShare = 0.78 },
+        new(Now.AddHours(-2), TimeSpan.FromMinutes(6), Measure.Processor, AlertLevel.High, ["HandBrake", "Google Chrome", "Discord"]) { TopShare = 0.62 },
+    ];
 
     public static PastFile<T> NewFile<T>(System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type)
         where T : class => new(Path.Combine(Path.GetTempPath(), $"shintview-{Guid.NewGuid():N}", "past.json"), type);

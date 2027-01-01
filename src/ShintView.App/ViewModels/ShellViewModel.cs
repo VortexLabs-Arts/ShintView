@@ -29,7 +29,8 @@ public sealed partial class ShellViewModel : ObservableObject
             new RelayCommand(() => GoTo(Assistant)),
             new AsyncRelayCommand(ExplainAsync),
             new RelayCommand<string>(OpenSheet),
-            new AsyncRelayCommand(ShowDiagnosisAsync)));
+            new AsyncRelayCommand(ShowDiagnosisAsync),
+            services.Past is null ? null : new RelayCommand(OpenSlowdowns)));
         Disk = new DiskViewModel(services.Disk, AskAsync, bin: services.Assistant?.Bin, preferences: preferences) 
         {
             Running = () => Programs!.Running,
@@ -205,6 +206,12 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         GoTo(Programs);
         Programs.TabIndex = tab;
+    }
+
+    private void OpenSlowdowns()
+    {
+        GoTo(Past);
+        Past?.TabIndex = 1;
     }
 
     private void OpenInstalled(string application)

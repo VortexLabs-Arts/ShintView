@@ -8,33 +8,68 @@
   <Grid Margin="32,44,32,24" MaxWidth="1120" RowDefinitions="Auto,*">
     <StackPanel Margin="0,0,0,20" Spacing="8">
       <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Classes="display" Text="{t:Tr past.changes.title}" />
-        <Button Grid.Column="1" VerticalAlignment="Center" Command="{Binding EraseCommand}" Content="{t:Tr past.erase}" IsVisible="{Binding HasChanges}" />
+        <TextBlock Classes="display" Text="{t:Tr nav.past}" />
+        <Button Grid.Column="1" VerticalAlignment="Center" Command="{Binding EraseCommand}" Content="{t:Tr past.erase}" IsVisible="{Binding HasAnything}" />
       </Grid>
-      <TextBlock Classes="body soft" HorizontalAlignment="Left" Text="{Binding KeptText}" />
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <TextBlock Classes="body soft" Text="{Binding KeptText}" />
+        <TextBlock Classes="body soft" Text="{t:Tr past.store}" IsVisible="{Binding ShowsChanges}" />
+      </StackPanel>
       <TextBlock Classes="body" HorizontalAlignment="Left" Text="{t:Tr past.save.failed}" IsVisible="{Binding CannotSave}" />
+      <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+        <ListBox Classes="tabs" AutomationProperties.Name="{t:Tr past.tabs}" SelectedIndex="{Binding TabIndex}">
+          <ListBoxItem Content="{t:Tr past.changes.title}" />
+          <ListBoxItem Content="{t:Tr past.slowdowns.title}" />
+        </ListBox>
+      </Border>
     </StackPanel>
 
-    <c:PageMessage Grid.Row="1" Title="{t:Tr past.loading.title}" Text="{t:Tr past.loading.text}" Icon="{StaticResource Icon.Clock}" IsVisible="{Binding IsLoading}" />
-    <c:PageMessage Grid.Row="1" Title="{t:Tr past.empty.title}" Text="{t:Tr past.empty.text}" Icon="{StaticResource Icon.Clock}" IsVisible="{Binding IsEmpty}" />
-    <Border Grid.Row="1" Classes="card" VerticalAlignment="Top" ClipToBounds="True" IsVisible="{Binding IsReady}">
-      <ListBox Name="List" Classes="rows" AutomationProperties.Name="{t:Tr past.changes.title}" ItemsSource="{Binding Changes}">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="vm:ChangeRow">
-            <StackPanel>
-              <TextBlock Classes="heading" Margin="0,16,0,4" Text="{Binding Day}" IsVisible="{Binding StartsDay}" />
-              <Grid MinHeight="56" ColumnDefinitions="Auto,*,Auto">
-                <c:LineIcon Data="{Binding Icon, Converter={x:Static t:Converters.Icon}}" Foreground="{DynamicResource InkSoft}" />
-                <StackPanel Grid.Column="1" Margin="16,0" VerticalAlignment="Center">
-                  <TextBlock Classes="trim" Text="{Binding Name}" ToolTip.Tip="{Binding Name}" />
-                  <TextBlock Classes="small soft trim" Text="{Binding What}" ToolTip.Tip="{Binding What}" />
-                </StackPanel>
-                <TextBlock Grid.Column="2" Classes="small soft" Text="{Binding When}" />
-              </Grid>
-            </StackPanel>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-    </Border>
+    <Panel Grid.Row="1" IsVisible="{Binding ShowsChanges}">
+      <c:PageMessage Title="{t:Tr past.loading.title}" Text="{t:Tr past.loading.text}" Icon="{StaticResource Icon.Clock}" IsVisible="{Binding IsLoading}" />
+      <c:PageMessage Title="{t:Tr past.empty.title}" Text="{t:Tr past.empty.text}" Icon="{StaticResource Icon.Clock}" IsVisible="{Binding IsEmpty}" />
+      <Border Classes="card" VerticalAlignment="Top" ClipToBounds="True" IsVisible="{Binding IsReady}">
+        <ListBox Classes="rows" AutomationProperties.Name="{t:Tr past.changes.title}" ItemsSource="{Binding Changes}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ChangeRow">
+              <StackPanel>
+                <TextBlock Classes="heading" Margin="0,16,0,4" Text="{Binding Day}" IsVisible="{Binding StartsDay}" />
+                <Grid MinHeight="56" ColumnDefinitions="Auto,*,Auto">
+                  <c:LineIcon Data="{Binding Icon, Converter={x:Static t:Converters.Icon}}" Foreground="{DynamicResource InkSoft}" />
+                  <StackPanel Grid.Column="1" Margin="16,0" VerticalAlignment="Center">
+                    <TextBlock Classes="trim" Text="{Binding Name}" ToolTip.Tip="{Binding Name}" />
+                    <TextBlock Classes="small soft trim" Text="{Binding What}" ToolTip.Tip="{Binding What}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Classes="small soft" Text="{Binding When}" />
+                </Grid>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+    </Panel>
+
+    <Panel Grid.Row="1" IsVisible="{Binding ShowsSlowdowns}">
+      <c:PageMessage Title="{t:Tr past.slowdowns.empty.title}" Text="{t:Tr past.slowdowns.empty.text}" Icon="{StaticResource Icon.Calm}" IsVisible="{Binding !HasSlowdowns}" />
+      <Border Classes="card" VerticalAlignment="Top" ClipToBounds="True" IsVisible="{Binding HasSlowdowns}">
+        <ListBox Classes="rows" AutomationProperties.Name="{t:Tr past.slowdowns.title}" ItemsSource="{Binding Slowdowns}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:PastSlowdownRow">
+              <StackPanel>
+                <TextBlock Classes="heading" Margin="0,16,0,4" Text="{Binding Day}" IsVisible="{Binding StartsDay}" />
+                <Grid Margin="0,12" ColumnDefinitions="Auto,*,Auto">
+                  <c:StateIcon Width="20" Height="20" VerticalAlignment="Top" AutomationProperties.Name="{Binding LevelText}" Level="{Binding Level}" />
+                  <StackPanel Grid.Column="1" Margin="16,0" Spacing="4">
+                    <TextBlock Classes="body" Text="{Binding Title}" />
+                    <TextBlock Classes="body soft" Text="{Binding Details}" />
+                    <TextBlock Classes="body soft" Text="{Binding Before}" IsVisible="{Binding HasBefore}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Classes="small soft" VerticalAlignment="Top" Text="{Binding When}" />
+                </Grid>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+    </Panel>
   </Grid>
 </UserControl>

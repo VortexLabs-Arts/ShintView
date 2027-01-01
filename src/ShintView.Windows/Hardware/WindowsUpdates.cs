@@ -14,6 +14,7 @@ internal static class WindowsUpdates
     private const string VirusDefinitions = "e0789628-ce08-4437-be74-2495b842f43b";
     private const string VirusDefinitionsNumber = "2267602";
     private const string Store = "855e8a7c-ecb4-4ca3-b045-1dfa50104289";
+    private const string DriverTitle = " Driver Update (";
     private const int FirstRealYear = 2000;
     private const int HistoryPage = 50;
 
@@ -92,7 +93,9 @@ internal static class WindowsUpdates
                     && !title.Contains(VirusDefinitionsNumber, StringComparison.Ordinal)
                     && !TextOf(entry.ServiceID).Equals(Store, StringComparison.OrdinalIgnoreCase))
                 {
-                    found.Add(new PcChange(time, ChangeKind.WindowsUpdate, ChangeAction.Added, PlainName.Of(title)));
+                    // Windows writes the title of a driver in English in every language.
+                    var kind = title.Contains(DriverTitle, StringComparison.Ordinal) ? ChangeKind.Driver : ChangeKind.WindowsUpdate;
+                    found.Add(new PcChange(time, kind, kind == ChangeKind.Driver ? ChangeAction.AddedOrUpdated : ChangeAction.Added, PlainName.Of(title)));
                 }
             }
         }

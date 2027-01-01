@@ -103,6 +103,19 @@ public sealed class ChangeTests
     }
 
     [Fact]
+    public void OnlyWhatSurelyHappenedJustBeforeIsLinkedToASlowdown()
+    {
+        PcChange At(string name, double hours) => new(Now.AddHours(hours), ChangeKind.Application, ChangeAction.Updated, name);
+        PcChange Day(string name, int days) => new(Now.Date.AddDays(days), ChangeKind.Application, ChangeAction.AddedOrUpdated, name) { IsDayOnly = true };
+        var changes = new[]
+        {
+            At("After", 1), At("Just before", -1), At("Long before", -30), At("Somewhere", -1) with { NotBefore = Now.AddDays(-6) },
+            Day("Same day", 0), Day("Day before", -1), Day("Two days before", -2),
+        };
+        Assert.Equal(["Just before", "Day before"], ChangeFinder.JustBefore(changes, Now).Select(change => change.Name));
+    }
+
+    [Fact]
     public void TheFileKeepsEverythingAndABrokenOneIsForgotten()
     {
         var path = Path.Combine(Path.GetTempPath(), $"shintview-{Guid.NewGuid():N}", "changes.json");

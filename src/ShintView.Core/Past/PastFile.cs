@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using ShintView.Core.Alerts;
 
 namespace ShintView.Core.Past;
 
@@ -47,4 +48,5 @@ public sealed class PastFile<T>(string path, JsonTypeInfo<T> type)
     UseStringEnumConverter = true,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(ChangeMemory))]
+[JsonSerializable(typeof(IReadOnlyList<Slowdown>))]
 public sealed partial class PastJson : JsonSerializerContext;
