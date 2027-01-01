@@ -65,6 +65,8 @@ TrackPopupMenuEx
 DestroyMenu
 SetForegroundWindow
 GetCursorPos
+GetAncestor
+WindowFromPoint
 LoadImage
 SystemParametersInfo
 SHOpenFolderAndSelectItems
@@ -206,4 +208,3 @@ CreateCompatibleDC
 CreateCompatibleBitmap
 DeleteDC
 DwmFlush
-GetWindow

@@ -62,6 +62,35 @@ public static class DesktopWindow
         return process != Environment.ProcessId && above == front;
     }
 
+    public static unsafe bool IsInUse
+    {
+        get
+        {
+            uint process = 0;
+            _ = PInvoke.GetWindowThreadProcessId(PInvoke.GetForegroundWindow(), &process);
+            return process == Environment.ProcessId;
+        }
+    }
+
+    /// <summary>The window of another program that Windows holds for the one in use, and where the mouse is over it.</summary>
+    public static unsafe (nint Window, int X, int Y)? PointedInUse
+    {
+        get
+        {
+            var front = PInvoke.GetForegroundWindow();
+            uint process = 0;
+            return !front.IsNull
+                && PInvoke.GetWindowThreadProcessId(front, &process) != 0
+                && process != Environment.ProcessId
+                && PInvoke.GetCursorPos(out var mouse)
+                && PInvoke.GetAncestor(PInvoke.WindowFromPoint(mouse), GET_ANCESTOR_FLAGS.GA_ROOT) == front
+                ? ((nint)front, mouse.X, mouse.Y)
+                : null;
+        }
+    }
+
+    public static void PutBehind(nint window, nint other) => Place(window, new HWND(other));
+
     public static TimeSpan SinceLastInput
     {
         get

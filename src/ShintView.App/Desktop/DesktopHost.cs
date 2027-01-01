@@ -281,13 +281,19 @@ public sealed class DesktopHost : IDisposable
                 var front = DesktopWindow.IsPassedByAnother(window) switch
                 {
                     null => Front.Nobody,
-                    false => Front.ShintView,
+                    false => DesktopWindow.IsInUse ? Front.ShintView : Front.ShintViewWithoutKeyboard,
                     true => Front.Another,
                 };
-                if (keeper.MustReturn(front, _shell.Disk.IsLoading, _clock.Elapsed, DesktopWindow.SinceLastInput))
+                var (now, sinceLastInput) = (_clock.Elapsed, DesktopWindow.SinceLastInput);
+                var pointed = front == Front.ShintViewWithoutKeyboard ? DesktopWindow.PointedInUse : null;
+                if (keeper.MustReturn(front, _shell.Disk.IsLoading, now, sinceLastInput))
                 {
                     OpenWindow();
                     DesktopWindow.ShowAboveOthers(window);
+                }
+                else if (keeper.MustYield(pointed, now, sinceLastInput))
+                {
+                    DesktopWindow.PutBehind(window, pointed!.Value.Window);
                 }
 
                 return !keeper.IsOver;
