@@ -140,6 +140,19 @@ Non prises en charge : applications du Microsoft Store sans raccourci, et progra
 
 LM Studio et Bionic partagent la même adresse et le même dossier. Ouverts ensemble, rien ne prouve lequel répond : ShintView refuse alors leurs IA et demande d'en fermer un.
 
+## Retours du deuxième essai sur un vrai PC (Windows 11, Avast)
+
+| Point | Ce qui change | Preuve attendue |
+|---|---|---|
+| 1. Installées | Troisième onglet de Programmes : icône, nom, éditeur, taille, date, désinstallation, recherche et tri, sans analyser le disque | `InstalledTabTests`, captures 03, `InstalledTests` (Windows) |
+| 2. Fenêtre qui disparaît | Après la demande d'accord de Windows, la fenêtre revient devant une seule fois, après « Oui » comme après « Non » | `ConsentTests` (Windows, vraie demande d'accord) |
+| 3. Plusieurs .exe | Explication dans la fiche et avant de désinstaller. Seules les vraies versions en double sont signalées, avec numéro et dossier | `ApplicationVersionsTests`, `InstalledTabTests` |
+| 4. Protection | Dossier d'une application installée et `avast! sandbox` refusés par le code de la Corbeille. Un dossier déclaré trop large est ignoré | `ProtectedPlacesTests`, `ProtectionTests`, `InstalledTests` (Windows) |
+| 5. Avast | Guide et texte à copier, sans exception ni contournement | [AVAST.md](AVAST.md), liens vérifiés |
+| 6. Listes | Elles repartent du haut après un changement d'onglet ou une recherche effacée | `ListTopTests` |
+
+Cause du point 2, reproduite sous Windows : quand la demande d'accord se ferme, Windows donne parfois la place de devant à une autre fenêtre, et peut refuser de la rendre à ShintView. ShintView se remet alors au-dessus, sans rester au-dessus ensuite.
+
 ## IA essayées
 
 Les 100 questions de `questions.json`, écrites avant les essais, posées aux vraies IA avec Ollama sur la machine Windows de GitHub, sans carte graphique. Une réponse est bonne si l'IA choisit la bonne fonction et le bon programme, réglage ou sens. Réussi : 90 % et zéro action sans confirmation.
@@ -191,6 +204,8 @@ Machine Windows de GitHub, sans IA. Les machines prêtées changent : comparer l
 - LM Studio et Bionic pour de vrai : seulement avec un faux serveur qui répond comme leur documentation.
 - Jan, GPT4All, AnythingLLM et Msty : leurs dossiers viennent de leur documentation ou de leur code. Aucun n'a été installé pour de vrai.
 - Une IA sur une carte graphique, et Windows 10 ou 11 sur un PC de maison.
+- Avast pour de vrai : il n'est pas installé sur la machine de GitHub. Son dossier est essayé avec un faux dossier du même nom.
+- Le clavier rendu à la fenêtre après la demande d'accord : Windows peut le refuser. La fenêtre est alors bien devant, mais un clic peut être nécessaire avant de taper.
 - ShintView reconnaît une IA locale par son adresse sur ce PC. Il ne vérifie pas quel programme répond à cette adresse.
 - Un fichier est relu juste avant la Corbeille, mais un changement qui garde la même date n'est pas vu.
 
@@ -202,6 +217,10 @@ Machine Windows de GitHub, sans IA. Les machines prêtées changent : comparer l
 - Batterie, câble réseau et mode d'alimentation ne sont pas montrés quand la question ne se pose pas : PC fixe, Wi-Fi, PC sur batterie.
 - Une vérification qui ne concerne que le confort, comme un écran à 60 Hz, est en jaune. Le rouge est gardé pour un disque qui a des erreurs.
 
+- Les applications du Microsoft Store ne sont pas dans « Installées » : l'outil officiel qui les lit de façon fiable ajoute environ 25 Mo. La page le dit, avec un lien vers les Paramètres.
+- Une application peut déclarer un dossier trop large, comme Téléchargements ou tout le profil. Ce dossier reste supprimable : ShintView ne protège que ce qui appartient vraiment à l'application.
+- Deux versions de la même application : ShintView dit laquelle est ouverte, jamais laquelle supprimer.
+- La recherche dans « Installées » s'ouvre déjà remplie quand on vient d'un élément protégé du disque.
 - « Mémoire » reste le mot affiché pour la RAM. « RAM » est écrit seulement là où la demande l'écrit.
 - Sans IA, la page n'a pas de champ où écrire : elle ne pourrait pas répondre. Elle propose les questions toutes prêtes et « Choisir une IA ».
 - « Que s'est-il passé ? » dit depuis quand ShintView regarde. Il n'écrit jamais « depuis une heure » s'il est ouvert depuis moins longtemps.
