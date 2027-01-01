@@ -15,10 +15,12 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
 {
     private const string Policies = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System";
     private const uint TopWindow = 2;
+    private const uint LongestFreeze = 1000;
     private const string User = "shintview-test";
     private static readonly string Secret = $"{Guid.NewGuid():N}aA!";
     private static readonly Lazy<bool> Account = new(CreateAccount);
     private readonly Dictionary<string, object?> _policies = [];
+    private nint _window;
 
     [Fact]
     public void AfterAYesTheWindowComesBackOnceWithTheProgress()
@@ -27,7 +29,7 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
         using var app = StartAnalysis();
         CoverWith(other);
         Answer("yes");
-        WaitUntilAbove(app);
+        WaitUntilAbove();
         app.Find("Analyzing the disk");
         Assert.NotEmpty(Process.GetProcessesByName("ShintView.Scanner"));
         RunningApp.Capture("2 apres oui");
@@ -54,15 +56,14 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
         using var app = StartAnalysis();
         CoverWith(other);
         Answer("yes");
-        WaitUntilAbove(app);
-        var window = app.Window.Properties.NativeWindowHandle.Value;
+        WaitUntilAbove();
         PutInFront(other.Process.MainWindowHandle);
-        RunningApp.WaitFor("ShintView in front again", () => Visible == window ? "back" : null, 5);
+        RunningApp.WaitFor("ShintView in front again", () => Visible == _window ? "back" : null, 5);
         app.Find("Analyze again");
         var watch = Stopwatch.StartNew();
         while (watch.Elapsed < TimeSpan.FromSeconds(4))
         {
-            Assert.Equal(window, Visible);
+            Assert.Equal(_window, Visible);
             Thread.Sleep(50);
         }
 
@@ -76,13 +77,12 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
         using var app = StartAnalysis();
         CoverWith(other);
         Answer("no");
-        WaitUntilAbove(app);
+        WaitUntilAbove();
         app.Find("Analyzing the disk");
         Assert.Empty(Process.GetProcessesByName("ShintView.Scanner"));
         RunningApp.Capture("4 apres non");
         PutInFront(other.Process.MainWindowHandle);
-        var window = app.Window.Properties.NativeWindowHandle.Value;
-        RunningApp.WaitFor("ShintView in front again", () => Visible == window ? "back" : null, 5);
+        RunningApp.WaitFor("ShintView in front again", () => Visible == _window ? "back" : null, 5);
     }
 
     public void Dispose()
@@ -128,13 +128,22 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(window, GetForegroundWindow());
     }
 
-    private void WaitUntilAbove(RunningApp app)
+    private void WaitUntilAbove()
     {
-        var window = app.Window.Properties.NativeWindowHandle.Value;
-        RunningApp.WaitFor("the window above the others", () => Visible == window ? "above" : null);
-        Thread.Sleep(2000);
-        Assert.Equal(window, Visible);
-        output.WriteLine($"Keyboard given back: {GetForegroundWindow() == window}");
+        RunningApp.WaitFor("the window above the others", () => IsAnswering() && Visible == _window ? "above" : null);
+        for (var watch = Stopwatch.StartNew(); watch.Elapsed < TimeSpan.FromSeconds(2); Thread.Sleep(50))
+        {
+            Assert.True(IsAnswering());
+        }
+
+        Assert.Equal(_window, Visible);
+        output.WriteLine($"Keyboard given back: {GetForegroundWindow() == _window}");
+    }
+
+    private bool IsAnswering()
+    {
+        Assert.True(SendMessageTimeout(_window, 0, 0, 0, 0, LongestFreeze, out _) != 0, "ShintView is frozen");
+        return true;
     }
 
     private static bool CreateAccount()
@@ -177,7 +186,8 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
         app.Click("Fast analysis", ControlType.Button);
         RunningApp.WaitFor("the question of Windows", () => Process.GetProcessesByName("consent").FirstOrDefault());
         Thread.Sleep(3000);
-        Assert.NotEqual(app.Window.Properties.NativeWindowHandle.Value, GetForegroundWindow());
+        _window = app.Window.Properties.NativeWindowHandle.Value;
+        Assert.NotEqual(_window, GetForegroundWindow());
         return app;
     }
 
@@ -191,6 +201,9 @@ public sealed partial class ConsentTests(ITestOutputHelper output) : IDisposable
         RunningApp.WaitFor("the end of the question", () => Process.GetProcessesByName("consent").Length == 0 ? "gone" : null);
         output.WriteLine($"{answer}: answered in {watch.ElapsedMilliseconds} ms");
     }
+
+    [LibraryImport("user32.dll", EntryPoint = "SendMessageTimeoutW")]
+    private static partial nint SendMessageTimeout(nint window, uint message, nint first, nint second, uint flags, uint patience, out nint answer);
 
     [LibraryImport("user32.dll")]
     private static partial nint GetForegroundWindow();
