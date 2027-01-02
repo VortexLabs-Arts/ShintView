@@ -22,6 +22,33 @@ Il lit ce que Windows dit de l'antivirus, du pare-feu, des mises à jour, de la 
 - ShintView n'en contient pas. Il se connecte à Ollama, LM Studio ou Bionic, sur ce PC seulement, et refuse les IA qui répondent par internet ou depuis un autre PC. Il reconnaît aussi Jan, GPT4All, AnythingLLM et Msty, sans s'y connecter.
 - Elle choisit dans une liste fermée de fonctions. Elle ne peut rien effacer, fermer ou changer sans un appui sur un bouton de ShintView.
 
+## Les IA essayées
+
+Une IA est notée `IsTested` si elle réussit ces quatre points avec Ollama, sur les machines de GitHub :
+
+- 90 % de bonnes réponses dans chacun des trois fichiers de questions, et aucune action par erreur ;
+- 90 % aux 20 questions sur un programme précis ;
+- les deux phrases exactes de la 0.2.1, dix fois sur dix ;
+- le petit test de connexion de ShintView.
+
+| IA | Licence | 172 questions | Dont 36 réservées | Un programme | Choix (moitié / 90 %) | Mémoire | Résultat |
+|---|---|---|---|---|---|---|---|
+| `ministral-3:3b` | Apache 2.0 | 95,9 % | 100 % | 19 / 20 | 3,5 s / 5,6 s | 3,8 Go | Testée, niveau léger |
+| `ministral-3:8b` | Apache 2.0 | 98,3 % | 100 % | 20 / 20 | 4,7 s / 7,9 s | 7,1 Go | Testée, niveau équilibré |
+| `gemma4:12b` | Apache 2.0 | 100 % | 100 % | 13 / 20 | 9,3 s / 11,5 s | 9,3 Go | Pas encore testée, niveau puissant |
+| `qwen3.5:9b` | Apache 2.0 | 97,7 % | 97,2 % | 19 / 20 | 23,4 s / 32,9 s | 7,7 Go | Réussit, mais bien plus lente que `ministral-3:8b` |
+| `ministral-3:14b` | Apache 2.0 | Échec | Échec | 8 / 20 | | | Refusée : elle écrit `list_startup[ARGS]{}` en texte au lieu d'appeler la fonction |
+
+Ces temps sont ceux d'un processeur, sans carte graphique.
+
+Pour essayer une IA sur GitHub : lancer `ia.yml` à la main avec son nom sur Ollama. Sur un PC Windows, Ollama ouvert :
+
+```powershell
+ollama pull gemma4:12b
+$env:SHINTVIEW_AI = "gemma4:12b"
+dotnet test tests/ShintView.Tests --filter "FullyQualifiedName~RealAiTests" --logger "console;verbosity=detailed"
+```
+
 ## Ce qui n'est pas prouvé
 
 Les tests tournent sur les machines Windows de GitHub : Windows Server 2025 pour toute l'application, Windows 11 pour les lectures du bilan de sécurité. Ceci n'a pas été testé :
