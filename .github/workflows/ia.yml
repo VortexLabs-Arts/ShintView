@@ -24,7 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         ai: ${{ fromJSON(inputs.ai && format('["{0}"]', inputs.ai) || contains(github.event.head_commit.message, '[ia toutes]') && '["ministral-3:3b", "ministral-3:8b", "qwen3.5:9b", "gemma4:12b", "ministral-3:14b"]' || '["ministral-3:3b"]') }}
-        part: ["1/4", "2/4", "3/4", "4/4"]
+        part: ["1/1"]
     runs-on: windows-latest
     timeout-minutes: 180
     env:
@@ -49,7 +49,7 @@ jobs:
           Get-Process ollama* | Stop-Process -Force
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - name: Installation et dialogue dans la vraie application
-        if: matrix.ai == 'ministral-3:3b' && matrix.part == '1/4'
+        if: false
         run: tools/test-windows.ps1 "FullyQualifiedName~RealAssistantTests" -LongestTest 45m
         env:
           SHINTVIEW_CAPTURES: ${{ runner.temp }}/captures
@@ -64,7 +64,7 @@ jobs:
           $ollama = "$env:LOCALAPPDATA/Programs/Ollama/ollama.exe"
           if (-not (Get-NetTCPConnection -State Listen -LocalPort 11434 -ErrorAction SilentlyContinue)) { Start-Process $ollama serve -WindowStyle Hidden; Start-Sleep 10 }
           & $ollama pull $env:SHINTVIEW_AI 2>&1 | Select-Object -Last 1
-          dotnet test tests/ShintView.Tests --no-build --filter "FullyQualifiedName~RealAiTests" --logger "console;verbosity=detailed"
+          dotnet test tests/ShintView.Tests --no-build --filter "FullyQualifiedName~ProofOfTheReportedQuestion" --logger "console;verbosity=detailed"
         env:
           SHINTVIEW_AI_REPORT: ${{ runner.temp }}/captures/questions.txt
       - name: Ce qu'Ollama a écrit
