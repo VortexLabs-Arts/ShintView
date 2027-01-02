@@ -12,11 +12,19 @@ public sealed record ExamplePc(string Name, params PcPart[] Parts)
         "tour-intel-nvidia",
         new ProcessorPart { Name = "Intel Core i7-13700K", Cores = 16, Threads = 24, Gigahertz = 3.4 },
         new BoardPart { Maker = "ASUS", Model = "PRIME Z790-P", BiosVersion = "1661", BiosDate = new DateOnly(2024, 4, 18) },
-        new MemoryPart { Total = 32 * Gigabyte, Kind = "DDR5", Speed = 6000, RatedSpeed = 6000, Modules = 2, Slots = 4 },
+        new MemoryPart
+        {
+            Total = 32 * Gigabyte, Kind = "DDR5", Speed = 6000, RatedSpeed = 6000, Modules = 2, Slots = 4,
+            Sticks =
+            [
+                new MemoryStick { Place = "DIMM_A2", Maker = "Corsair", Reference = "CMK32GX5M2B6000C36", Size = 16 * Gigabyte, Speed = 6000 },
+                new MemoryStick { Place = "DIMM_B2", Size = 16 * Gigabyte, Speed = 6000 },
+            ],
+        },
         new GraphicsPart(
         [
             new GraphicsCard { Name = "Intel UHD Graphics 770", IsDedicated = false, DriverVersion = "32.0.101.6078" },
-            new GraphicsCard { Name = "NVIDIA GeForce RTX 4070", IsDedicated = true, Memory = 12 * Gigabyte, DriverVersion = "32.0.15.6614" },
+            new GraphicsCard { Name = "NVIDIA GeForce RTX 4070", IsDedicated = true, Memory = 12 * Gigabyte, DriverVersion = "32.0.15.6614", CardMaker = "MSI" },
         ]),
         new DrivesPart(
         [
@@ -44,7 +52,11 @@ public sealed record ExamplePc(string Name, params PcPart[] Parts)
         "portable-amd",
         new ProcessorPart { Name = "AMD Ryzen 7 7840U", Cores = 8, Threads = 16, Gigahertz = 3.3 },
         new BoardPart { Maker = "LENOVO", Model = "21K3", BiosVersion = "R2FET40W", BiosDate = new DateOnly(2024, 1, 9) },
-        new MemoryPart { Total = 16 * Gigabyte, Kind = "LPDDR5", Speed = 6400, RatedSpeed = 6400 },
+        new MemoryPart
+        {
+            Total = 16 * Gigabyte, Kind = "LPDDR5", Speed = 6400, RatedSpeed = 6400,
+            Sticks = [new MemoryStick { IsSoldered = true, Maker = "Samsung", Size = 16 * Gigabyte, Speed = 6400 }],
+        },
         new GraphicsPart([new GraphicsCard { Name = "AMD Radeon 780M", IsDedicated = false, DriverVersion = "31.0.24002.92" }]),
         new DrivesPart([new PhysicalDrive { Name = "WD PC SN740", HoldsWindows = true, Kind = DriveKind.NvmeSsd, Size = 512 * DriveGigabyte, Health = DriveHealth.Good }]),
         new ScreensPart([new PcScreen { Width = 1920, Height = 1200, Hertz = 60, BestHertz = 60 }]),

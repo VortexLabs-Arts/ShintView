@@ -66,6 +66,8 @@ public sealed record AppSettings
 
     public ChosenAi? ChosenAi { get; init; }
 
+    public PowerSupplyNote? PowerSupply { get; init; }
+
     public double DiskMapShare { get; init; } = 0.6;
 
     public DiskPane EnlargedDiskPane { get; init; }

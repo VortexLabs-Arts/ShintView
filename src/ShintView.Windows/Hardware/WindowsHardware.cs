@@ -111,7 +111,8 @@ public sealed class WindowsHardware : IHardware
         const FIRMWARE_TABLE_PROVIDER Smbios = (FIRMWARE_TABLE_PROVIDER)0x52534D42;
         var table = new byte[PInvoke.GetSystemFirmwareTable(Smbios, 0, null)];
         PInvoke.GetSystemFirmwareTable(Smbios, 0, table);
-        var memory = table.Length > Header ? MemoryTable.Read(table.AsSpan(Header)) : new MemoryPart();
+        var items = table.AsSpan(Math.Min(Header, table.Length));
+        var memory = MemoryTable.Read(items) with { Sticks = MemoryTable.ReadSticks(items) };
         return PInvoke.GetPhysicallyInstalledSystemMemory(out var kilobytes) ? memory with { Total = (long)kilobytes << 10 } : memory;
     }
 

@@ -36,6 +36,7 @@ public sealed partial class Preferences : ObservableObject
         Quiet = settings.Quiet;
         _quietUntil = settings.QuietUntil;
         ChosenAi = settings.ChosenAi;
+        PowerSupply = settings.PowerSupply;
         DiskMapShare = settings.DiskMapShare;
         EnlargedDiskPane = settings.EnlargedDiskPane;
     }
@@ -90,6 +91,9 @@ public sealed partial class Preferences : ObservableObject
 
     [ObservableProperty]
     public partial ChosenAi? ChosenAi { get; set; }
+
+    [ObservableProperty]
+    public partial PowerSupplyNote? PowerSupply { get; set; }
 
     [ObservableProperty]
     public partial double DiskMapShare { get; set; }
@@ -154,6 +158,7 @@ public sealed partial class Preferences : ObservableObject
         Quiet = Quiet,
         QuietUntil = _quietUntil,
         ChosenAi = ChosenAi,
+        PowerSupply = PowerSupply,
         DiskMapShare = DiskMapShare,
         EnlargedDiskPane = EnlargedDiskPane,
     };

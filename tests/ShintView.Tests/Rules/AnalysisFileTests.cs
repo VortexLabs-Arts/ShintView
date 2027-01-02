@@ -30,7 +30,15 @@ public sealed class AnalysisFileTests : IDisposable
         Assert.Single(_folder.GetFiles());
     }
 
+    [Fact]
+    public void AnAnalysisOfThePreviousVersionStaysWithoutTheBrands()
+    {
+        System.IO.File.WriteAllText(Place, """{"Format":1,"Analysis":{"Time":"2026-03-14T15:42:00+00:00","Parts":[{"$type":"Memory","Total":34359738368,"Modules":2,"Slots":4}]}}""");
+        Assert.Equal(new MemoryPart { Total = 32L << 30, Modules = 2, Slots = 4 }, Assert.Single(File.Load()!.Parts));
+    }
+
     [Theory]
+    [InlineData("""{"Format":1,"Analysis":{"Time":"2026-03-14T15:42:00+00:00","Parts":[{"$type":"Memory","Sticks":[null]}]}}""")]
     [InlineData("")]
     [InlineData("null")]
     [InlineData("[]")]

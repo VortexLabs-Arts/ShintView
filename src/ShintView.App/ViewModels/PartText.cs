@@ -122,7 +122,8 @@ public static class PartText
         [
             new(null,
             [
-                Fact("part.model", processor.Name),
+                Fact("part.maker", processor.Maker),
+                Fact("part.model", processor.Model),
                 Fact("part.processor.cores", Number(processor.Cores)),
                 Fact("part.processor.threads", Number(processor.Threads)),
                 Fact("part.processor.speed", processor.Gigahertz is { } speed ? $"{speed.ToString("0.0", Culture)}\u00A0GHz" : null),
@@ -148,6 +149,15 @@ public static class PartText
                 Fact("part.memory.modules", Number(memory.Modules)),
                 Fact("part.memory.free", Number(memory.Slots - memory.Modules)),
             ]),
+            .. (memory.Sticks ?? []).Select((stick, index) => new PartFacts(
+                stick.IsSoldered ? Text["part.memory.soldered"] : Text.Format("part.memory.stick", ("number", Number(index + 1))),
+                [
+                    new(Text["part.maker"], stick.Maker ?? Text["part.maker.unknown"]),
+                    Fact("part.memory.reference", stick.Reference),
+                    Fact("part.drives.size", stick.Size is { } size ? Texts.Format.Size(size) : null),
+                    Fact("part.memory.speed", stick.Speed is { } speed ? MemorySpeed(speed) : null),
+                    .. stick.Place is { } place ? (DialogFact[])[Fact("part.memory.place", place)] : [],
+                ])),
         ],
         GraphicsPart graphics => Groups(graphics.Cards, card => card.Name, card =>
         [
@@ -157,6 +167,8 @@ public static class PartText
             Fact("part.graphics.memory", card.IsDedicated == false
                 ? Text["part.graphics.shared"]
                 : card.Memory is { } memory ? Texts.Format.Size(memory) : null),
+            new(Text["part.graphics.chip"], card.ChipMaker ?? Text["part.maker.unknown"]),
+            .. card.IsDedicated == true ? (DialogFact[])[new(Text["part.graphics.card"], card.CardMaker ?? Text["part.maker.unknown"])] : [],
             Fact("part.graphics.driver", card.DriverVersion),
         ]),
         DrivesPart drives => Groups(drives.Drives, drive => drive.Name, drive =>

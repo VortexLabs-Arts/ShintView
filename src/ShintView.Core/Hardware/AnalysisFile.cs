@@ -64,6 +64,7 @@ public sealed class AnalysisFile(string path)
     private static bool IsComplete(ComponentsAnalysis analysis) => analysis.Parts.Count > 0 && analysis.Parts.All(part => part switch
     {
         null => false,
+        MemoryPart { Sticks: { } sticks } => sticks.All(stick => stick is not null),
         GraphicsPart graphics => graphics.Cards.All(card => card is not null),
         DrivesPart drives => drives.Drives.All(drive => drive is not null),
         ScreensPart screens => screens.Screens.All(screen => screen is not null),

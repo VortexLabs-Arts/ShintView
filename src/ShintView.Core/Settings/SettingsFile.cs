@@ -100,6 +100,7 @@ public sealed class SettingsFile(string path)
             Quiet = reader.Get("quiet", normal.Quiet, Enum.IsDefined),
             QuietUntil = reader.Get("quietUntil", normal.QuietUntil),
             ChosenAi = reader.Get("chosenAi", normal.ChosenAi, ai => ai is { IsValid: true }),
+            PowerSupply = reader.Get("powerSupply", normal.PowerSupply, note => note is { IsValid: true }),
             DiskMapShare = reader.Get("diskMapShare", normal.DiskMapShare, value => value is >= 0.1 and <= 0.9),
             EnlargedDiskPane = reader.Get("enlargedDiskPane", normal.EnlargedDiskPane, Enum.IsDefined),
         };

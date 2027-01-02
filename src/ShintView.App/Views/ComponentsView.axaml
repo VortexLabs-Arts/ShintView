@@ -234,6 +234,37 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </Border>
+        <Border Classes="card" Padding="20,12" DataContext="{Binding PowerSupply}">
+          <StackPanel>
+            <Grid MinHeight="44" ColumnDefinitions="Auto,*,Auto">
+              <c:LineIcon Width="24" Height="24" Data="{StaticResource Icon.Bolt}" Foreground="{DynamicResource InkSoft}" />
+              <StackPanel Grid.Column="1" Margin="20,0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Classes="strong" Text="{t:Tr supply.name}" />
+                <TextBlock Classes="body soft" AutomationProperties.LiveSetting="Polite" Text="{Binding Sentence}" TextWrapping="Wrap" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Orientation="Horizontal" IsVisible="{Binding !IsEditing}" Spacing="8">
+                <Button Classes="quiet" Command="{Binding EraseCommand}" Content="{t:Tr supply.erase}" IsVisible="{Binding HasNote}" />
+                <Button AutomationProperties.HelpText="{t:Tr supply.name}" Command="{Binding EditCommand}" Content="{Binding EditText}" />
+              </StackPanel>
+            </Grid>
+            <StackPanel Margin="44,12,16,8" IsVisible="{Binding IsEditing}" Spacing="12">
+              <Grid ColumnDefinitions="*,16,200" RowDefinitions="Auto,8,Auto">
+                <TextBlock Classes="small soft" Text="{t:Tr supply.maker}" />
+                <TextBox Name="SupplyMaker" Grid.Row="2" AutomationProperties.Name="{t:Tr supply.maker}" MaxLength="40" Text="{Binding Maker}" />
+                <TextBlock Grid.Column="2" Classes="small soft" Text="{t:Tr supply.watts}" />
+                <TextBox Grid.Row="2" Grid.Column="2" AutomationProperties.Name="{t:Tr supply.watts}" MaxLength="6" Text="{Binding Watts}" />
+              </Grid>
+              <DockPanel HorizontalSpacing="8" IsVisible="{Binding IsRefused}">
+                <c:StateIcon Width="16" Height="16" Level="Watch" />
+                <TextBlock Classes="body" AutomationProperties.LiveSetting="Polite" Text="{t:Tr supply.refused}" TextWrapping="Wrap" />
+              </DockPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Command="{Binding SaveCommand}" Content="{t:Tr widget.save}" />
+                <Button Classes="quiet" Command="{Binding CancelCommand}" Content="{t:Tr dialog.cancel}" />
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+        </Border>
       </StackPanel>
     </ScrollViewer>
   </Grid>

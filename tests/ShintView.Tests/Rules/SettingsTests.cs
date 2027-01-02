@@ -43,6 +43,7 @@ public sealed class SettingsTests : IDisposable
             HighSound = AlertSound.Glass,
             CriticalSound = AlertSound.Drop,
             Volume = 12,
+            PowerSupply = new PowerSupplyNote("Corsair", 750),
             DiskMapShare = 0.35,
             EnlargedDiskPane = DiskPane.Folders,
             Quiet = Quiet.UntilTomorrow,

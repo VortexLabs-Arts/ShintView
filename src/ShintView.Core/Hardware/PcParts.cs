@@ -60,6 +60,10 @@ public sealed record ProcessorPart : PcPart
     public int? Threads { get; init; }
 
     public double? Gigahertz { get; init; }
+
+    public string? Maker => Brands.ChipMakerOf(Name);
+
+    public string? Model => Brands.WithoutMaker(Name, Maker);
 }
 
 public sealed record BoardPart : PcPart
@@ -86,6 +90,24 @@ public sealed record MemoryPart : PcPart
     public int? Modules { get; init; }
 
     public int? Slots { get; init; }
+
+    /// <summary>Null in an analysis kept by a version that did not read them.</summary>
+    public IReadOnlyList<MemoryStick>? Sticks { get; init; }
+}
+
+public sealed record MemoryStick
+{
+    public string? Place { get; init; }
+
+    public bool IsSoldered { get; init; }
+
+    public string? Maker { get; init; }
+
+    public string? Reference { get; init; }
+
+    public long? Size { get; init; }
+
+    public int? Speed { get; init; }
 }
 
 public sealed record GraphicsCard
@@ -97,6 +119,10 @@ public sealed record GraphicsCard
     public long? Memory { get; init; }
 
     public string? DriverVersion { get; init; }
+
+    public string? CardMaker { get; init; }
+
+    public string? ChipMaker => Brands.ChipMakerOf(Name);
 }
 
 public sealed record GraphicsPart(IReadOnlyList<GraphicsCard> Cards) : PcPart;

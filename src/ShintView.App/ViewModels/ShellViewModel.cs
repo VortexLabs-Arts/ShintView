@@ -45,7 +45,7 @@ public sealed partial class ShellViewModel : ObservableObject
             Journal.Add,
             new InstalledViewModel(services.Disk, Disk, Pictures, services.Analysis.Pages, AskAsync, services.Assistant?.Clock),
             services.Software);
-        Components = new ComponentsViewModel(services.Hardware, services.Analysis);
+        Components = new ComponentsViewModel(services.Hardware, services.Analysis, preferences);
         Past = services.Past is null ? null : new PastViewModel(services.Past, AskAsync);
         Widget = new WidgetEditorViewModel(preferences, OpenWorkshop);
         Settings = new SettingsViewModel(preferences, services.Sounds);

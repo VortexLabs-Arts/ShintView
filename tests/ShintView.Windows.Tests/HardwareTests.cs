@@ -34,7 +34,7 @@ public sealed class HardwareTests(ITestOutputHelper output)
     public async Task TheMemoryIsTheOneOfWindows()
     {
         var part = await ReadAsync<MemoryPart>(PartKind.Memory);
-        var windows = PowerShell.Ask("Get-CimInstance Win32_PhysicalMemory | Select-Object Capacity, ConfiguredClockSpeed, Speed, SMBIOSMemoryType");
+        var windows = PowerShell.Ask("Get-CimInstance Win32_PhysicalMemory | Select-Object Capacity, ConfiguredClockSpeed, Speed, SMBIOSMemoryType, Manufacturer, PartNumber");
         output.WriteLine(string.Join('\n', windows.Select(module => module.GetRawText())));
         Assert.Equal(windows.Sum(module => module.GetProperty("Capacity").GetInt64()), part.Total);
         Assert.Equal(windows.Length, part.Modules);
@@ -43,6 +43,10 @@ public sealed class HardwareTests(ITestOutputHelper output)
         Assert.Equal(speed == 0 ? null : speed, part.Speed);
         var rated = windows.Min(module => module.GetProperty("Speed") is { ValueKind: JsonValueKind.Number } value ? value.GetInt32() : 0);
         Assert.Equal(rated == 0 ? null : rated, part.RatedSpeed);
+        output.WriteLine(string.Join('\n', part.Sticks!));
+        Assert.Equal(
+            windows.Select(module => (module.GetProperty("Capacity").GetInt64(), MakerText.CleanMemoryMaker(module.GetProperty("Manufacturer").GetString()), MakerText.CleanReference(module.GetProperty("PartNumber").GetString()))),
+            part.Sticks!.Select(stick => (stick.Size!.Value, stick.Maker, stick.Reference)));
     }
 
     [Fact]

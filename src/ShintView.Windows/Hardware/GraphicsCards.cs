@@ -37,6 +37,7 @@ internal static class GraphicsCards
                 IsDedicated = !isIntegrated,
                 Memory = isIntegrated == true || about.DedicatedVideoMemory == 0 ? null : (long)about.DedicatedVideoMemory,
                 DriverVersion = DriverOf(adapter),
+                CardMaker = isIntegrated == false ? Brands.CardMakerOf(about.SubSysId & 0xFFFF) : null,
             });
         }
 

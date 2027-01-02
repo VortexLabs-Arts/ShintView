@@ -64,10 +64,11 @@ public sealed partial class ComponentsViewModel : PageViewModel
     private ComponentsAnalysis? _analysis;
     private bool _isLoaded;
 
-    public ComponentsViewModel(IHardware hardware, AnalysisServices services)
+    public ComponentsViewModel(IHardware hardware, AnalysisServices services, Preferences preferences)
     {
         _hardware = hardware;
         _services = services;
+        PowerSupply = new PowerSupplyViewModel(preferences);
         _limit = new AnalysisLimit(services.Clock);
         Rows = [.. Enum.GetValues<PartKind>().Where(kind => kind <= PartKind.Windows).Select(kind => new PartRow(kind))];
         Steps = [.. Enum.GetValues<PartKind>().Select(kind => new CheckStep(kind))];
@@ -91,6 +92,8 @@ public sealed partial class ComponentsViewModel : PageViewModel
     }
 
     public IReadOnlyList<PartRow> Rows { get; }
+
+    public PowerSupplyViewModel PowerSupply { get; }
 
     public IReadOnlyList<CheckStep> Steps { get; }
 
@@ -126,7 +129,12 @@ public sealed partial class ComponentsViewModel : PageViewModel
 
     public string CopyText => Text[WasCopied ? "components.copied" : CopyFailed ? "components.copy.failed" : "components.copy"];
 
-    public string Sheet => string.Join("\n\n", Rows.Select(SheetOf).Prepend(Date));
+    public string Sheet => string.Join("\n\n", 
+    [
+        Date,
+        .. Rows.Select(SheetOf),
+        .. PowerSupply.Note is { } note ? (string[])[$"{PowerSupplyViewModel.Name}{Text["components.colon"]} {note}"] : [],
+    ]);
 
     private string SheetOf(PartRow row) => string.Join(
         '\n',
@@ -188,6 +196,7 @@ public sealed partial class ComponentsViewModel : PageViewModel
             step.Translate();
         }
 
+        PowerSupply.Translate();
         Open();
         base.OnLanguageChanged();
     }

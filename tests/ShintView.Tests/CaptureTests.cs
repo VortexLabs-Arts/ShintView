@@ -207,7 +207,14 @@ public sealed class CaptureTests
         Save(scene, "10-composants-1-tour-exemple", theme, language);
         components.Rows[3].IsOpen = true;
         components.Sections[0].Groups[0].Rows[0].IsOpen = true;
-        Save(scene, "10-composants-2-details-exemple", theme, language, height: 2300);
+        components.Rows[(int)PartKind.Memory].IsOpen = true;
+        components.PowerSupply.EditCommand.Execute(null);
+        components.PowerSupply.Watts = "?";
+        components.PowerSupply.SaveCommand.Execute(null);
+        Save(scene, "10-composants-2-details-exemple", theme, language, height: 3900);
+        (components.PowerSupply.Maker, components.PowerSupply.Watts) = ("Corsair RM750x", "750");
+        components.PowerSupply.SaveCommand.Execute(null);
+        Save(scene, "10-composants-2-note-exemple", theme, language, height: 3900);
         for (var turn = 1; turn <= AnalysisLimit.MostPerPeriod; turn++)
         {
             scene.AnalyzeComponents();
