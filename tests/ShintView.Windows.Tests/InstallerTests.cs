@@ -106,9 +106,9 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData("0.1.0-beta.1")]
-    [InlineData("0.2.0-beta.1")]
-    public void APublishedVersionUpdatesToThisOneAndKeepsTheSettings(string published)
+    [InlineData("0.1.0-beta.1", "No, never connect to the internet")]
+    [InlineData("0.2.0-beta.1", "No, don't look for them")]
+    public void APublishedVersionUpdatesToThisOneAndKeepsTheSettings(string published, string noUpdates)
     {
         var installer = Environment.GetEnvironmentVariable("SHINTVIEW_INSTALLER");
         var old = Environment.GetEnvironmentVariable("SHINTVIEW_OLD");
@@ -128,7 +128,7 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
 
         using (var app = new RunningApp(Process.Start(App)))
         {
-            app.SkipWelcome("No, never connect to the internet");
+            app.SkipWelcome(noUpdates);
             app.Click("Settings");
             app.Click("Start with Windows", ControlType.CheckBox);
             Thread.Sleep(1000);

@@ -35,13 +35,20 @@ jobs:
       - run: |
           tools/build.ps1
           "SHINTVIEW_APP=${{ github.workspace }}/artifacts/ShintView/ShintView.exe" >> $env:GITHUB_ENV
-      - if: matrix.part.id == 'ouverture' && github.ref_name == 'beta-3'
+      - name: Version publiée, pour comparer sur la même machine
+        if: matrix.part.id == 'ouverture' || matrix.part.id == 'disques'
         run: |
-          git fetch --depth 1 origin beta-2
+          git fetch --depth 1 origin tag v0.2.0-beta.1
           git worktree add ../previous FETCH_HEAD
           ../previous/tools/build.ps1
           "SHINTVIEW_PREVIOUS_APP=$(Resolve-Path ../previous/artifacts/ShintView/ShintView.exe)" >> $env:GITHUB_ENV
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: La même mesure sur la version publiée
+        if: matrix.part.id == 'disques'
+        continue-on-error: true
+        run: tools/test-windows.ps1 "${{ matrix.part.filter }}" -LongestTest 45m
+        env:
+          SHINTVIEW_APP: ${{ env.SHINTVIEW_PREVIOUS_APP }}
       - run: tools/test-windows.ps1 "${{ matrix.part.filter }}" -LongestTest 45m
         env:
           SHINTVIEW_MINUTES: 30

@@ -106,6 +106,8 @@ public static class QuestionWords
     private static readonly PlainSearch Identity = new(
         "marque* brand* maker modele* model models reference* barrette* dimm slot slots emplacement* coeur* core cores thread threads ghz mhz frequence* fabricant* manufacturer");
 
+    private static readonly PlainSearch Owning = new("mon ma mes my", "j ai", "i have");
+
     // What ShintView never knows, even about a subject that it knows.
     private static readonly PlainSearch Beyond = new(
         """
@@ -197,7 +199,8 @@ public static class QuestionWords
     }
 
     // "What brand is my RAM" is about the part, not about what programs use.
-    private static bool IsAboutAPart(string text) => Identity.IsIn(text) && !UsingIt.IsIn(text) && !Software.IsIn(text);
+    private static bool IsAboutAPart(string text) =>
+        !UsingIt.IsIn(text) && !Software.IsIn(text) && (Identity.IsIn(text) || (Owning.IsIn(text) && !Measuring.IsIn(text) && !Left.IsIn(text) && !Filling.IsIn(text) && !Slow.IsIn(text)));
 
     /// <summary>The known subjects of a question, for the functions that only read.</summary>
     public static IReadOnlyList<AssistantTopic> TopicsOf(string question)
