@@ -131,7 +131,16 @@ public sealed partial class WidgetTests(ITestOutputHelper output)
     {
         using var app = Start(InGames);
         var widget = WaitForWidget();
+
+        // The window exists a moment before it is at its place.
         var before = AreaOf(widget);
+        Assert.True(Until(() =>
+        {
+            var previous = before;
+            Thread.Sleep(500);
+            before = AreaOf(widget);
+            return before == previous;
+        }));
         var center = CenterOf(widget);
         app.ChooseInTray(Placing);
         Assert.True(Until(() => FindWindow(null, Placing) != 0 && FindWindow(null, "ShintView widget") == 0));
