@@ -106,9 +106,10 @@ public sealed class StartingWindow : IDisposable
             PInvoke.GetModuleHandle((PCWSTR)null), (char*)PInvoke.IDI_APPLICATION, GDI_IMAGE_TYPE.IMAGE_ICON, side, side, default).Value;
         var canvas = PInvoke.BeginPaint(window, out var painting);
         PInvoke.DrawIconEx(canvas, (Scale(Width) - side) / 2, Scale(32), icon, side, side, 0, default, DI_FLAGS.DI_NORMAL);
-        fixed (char* family = "Segoe UI", text = _text)
+        var look = new LOGFONTW { lfHeight = -Scale(TextSize), lfWeight = 400, lfFaceName = "Segoe UI" };
+        fixed (char* text = _text)
         {
-            var font = PInvoke.CreateFont(-Scale(TextSize), 0, 0, 0, 400, 0, 0, 0, default, default, default, default, 0, family);
+            var font = PInvoke.CreateFontIndirect(&look);
             var before = PInvoke.SelectObject(canvas, font);
             PInvoke.SetBkMode(canvas, BACKGROUND_MODE.TRANSPARENT);
             PInvoke.SetTextColor(canvas, (COLORREF)PInvoke.GetSysColor(Ink));

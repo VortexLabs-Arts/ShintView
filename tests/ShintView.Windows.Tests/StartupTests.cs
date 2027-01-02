@@ -6,6 +6,7 @@ using FlaUI.UIA3;
 using Microsoft.Win32;
 using ShintView.Core.Programs;
 using ShintView.Windows.Programs;
+using ShintView.Windows.Desktop;
 
 namespace ShintView.Windows.Tests;
 
@@ -30,6 +31,22 @@ public sealed class StartupTests : IDisposable
     }
 
     public void Dispose() => Clean();
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheSmallStartingWindowIsDrawn(bool isDark)
+    {
+        // A mistake in its drawing stops the whole program, this test included.
+        using (new StartingWindow("ShintView", isDark))
+        {
+            RunningApp.WaitFor("the small window", () => RunningApp.StartingWindow == 0 ? null : "seen");
+            Thread.Sleep(1000);
+            RunningApp.Capture($"petite fenetre {(isDark ? "sombre" : "claire")}");
+        }
+
+        RunningApp.WaitFor("the end of the small window", () => RunningApp.StartingWindow == 0 ? "gone" : null);
+    }
 
     [Fact]
     public async Task AnEntryOfTheUserIsTurnedOffAndOnAsInWindows()
