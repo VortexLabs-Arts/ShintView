@@ -59,6 +59,11 @@ jobs:
         run: tools/test-windows.ps1 "FullyQualifiedName~RealAssistantTests" -LongestTest 45m
         env:
           SHINTVIEW_CAPTURES: ${{ runner.temp }}/captures
+      - name: Ce que Windows dit de ShintView
+        if: failure()
+        run: |
+          Get-Process ShintView* | Format-List Id, ProcessName, StartTime, Responding, MainWindowTitle, CPU
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2; StartTime = (Get-Date).AddMinutes(-10) } -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message
       - name: Les 172 questions
         if: success() || failure()
         run: |

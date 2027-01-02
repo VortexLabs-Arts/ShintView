@@ -89,7 +89,7 @@ public static class QuestionWords
     private static readonly Words Foreign = new("imprim* print printing formate* formatte* format formatting reformat* traduis traduire translate envoie* telephon*");
 
     private static readonly string[] Asking =
-        ["quel", "quels", "quelle", "quelles", "qui", "qu", "pourquoi", "comment", "combien", "ou", "which", "what", "why", "how", "who", "where"];
+        ["quel", "quels", "quelle", "quelles", "qui", "qu", "pourquoi", "combien", "ou", "which", "what", "why", "who", "where"];
 
     private static readonly Words Ordering = new(
         "desactiv* disabl* etein* coupe* arret* stop* supprim* desinstall* uninstall* remove* enlev* retir* vire* kill* telecharg* download* installe install", "turn off", "get rid", "shut down");

@@ -76,11 +76,13 @@ public sealed record SuggestedAi(LocalModel Model, Uri Page)
         {
             Level = AiLevel.Balanced,
             LmStudioId = "mistralai/ministral-3-8b",
+            IsTested = true,
         },
-        new(new LocalModel("ministral-3:14b", "Ministral 3 14B", AiSoftware.Ollama, 9_082_537_546, 11_178_921_377), Ministral)
+        new(new LocalModel("gemma4:12b", "Gemma 4 12B", AiSoftware.Ollama, 8_021_618_941, 9_958_864_982), new Uri("https://ollama.com/library/gemma4"))
         {
             Level = AiLevel.Powerful,
-            LmStudioId = "mistralai/ministral-3-14b",
+            LmStudioId = "google/gemma-4-12b",
+            IsTested = true,
         },
     ];
 
@@ -88,7 +90,7 @@ public sealed record SuggestedAi(LocalModel Model, Uri Page)
 
     public string? LmStudioId { get; init; }
 
-    /// <summary>True only when this AI passed every question of the tests with ShintView, as said in docs/DEVELOPPEMENT.md.</summary>
+    /// <summary>True only with 90 % of right answers and no wrong action in the tests with Ollama, as written in docs/DEVELOPPEMENT.md.</summary>
     public bool IsTested { get; init; }
 
     public string? IdFor(AiSoftware software) => software switch

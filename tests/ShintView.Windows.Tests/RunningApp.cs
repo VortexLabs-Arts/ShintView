@@ -64,7 +64,9 @@ public sealed partial class RunningApp : IDisposable
 
     public static nint StartingWindow => FindWindowEx(0, 0, "ShintView.Starting", null);
 
-    public Window Window => WaitFor("the window", FindWindow);
+    public Window Window => WaitFor("the window", () => Process.HasExited
+        ? throw new InvalidOperationException($"ShintView stopped by itself, with code {Process.ExitCode:X}.")
+        : FindWindow());
 
     public bool HasWindow => FindWindow() is not null;
 

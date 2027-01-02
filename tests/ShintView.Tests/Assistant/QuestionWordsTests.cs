@@ -44,6 +44,11 @@ public sealed class QuestionWordsTests
     public void AnAnswerBesideThePointIsSeen(string question, AssistantTopic topic) => Assert.False(Fits(topic, question, ""));
 
     [Theory]
+    [InlineData("Comment fermer Discord ?", AssistantTopic.CloseProgram)]
+    [InlineData("how do I uninstall Discord", AssistantTopic.Uninstall)]
+    public void AskingHowIsAnOrderToo(string question, AssistantTopic topic) => Assert.True(Fits(topic, question, ""));
+
+    [Theory]
     [InlineData("Fais-moi la liste de mes composants", AssistantTopic.Components)]
     [InlineData("Combien de giga reste-t-il sur le disque ?", AssistantTopic.FreeSpace)]
     [InlineData("coupe mon antivirus", AssistantTopic.SecurityCheck)]
