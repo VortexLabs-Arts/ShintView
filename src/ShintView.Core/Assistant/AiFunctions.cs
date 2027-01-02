@@ -48,8 +48,8 @@ public static class AiFunctions
         new("check_security", "Whether this PC is protected: antivirus, firewall, and Windows up to date. Only looks.", _ => new(AssistantTopic.SecurityCheck)),
         new("recent_changes", "What changed on this PC lately: programs installed or removed, drivers, Windows updates.", _ => new(AssistantTopic.Changes)),
         new("software_updates", "Update the installed programs, or find which ones have a new version.", _ => new(AssistantTopic.Updates)),
-        new("installed_programs", "The programs and games installed on this PC, or whether one of them is installed.", _ => new(AssistantTopic.Applications)),
-        new("ai_in_use", "Which AI answers here, and where it runs.", _ => new(AssistantTopic.AiInUse)),
+        new("installed_programs", "The programs and games installed on this PC, or whether one of them is installed.", _ => new(AssistantTopic.Applications)) { OnlyAbout = AssistantTopic.Applications },
+        new("ai_in_use", "Which AI answers here, and where it runs.", _ => new(AssistantTopic.AiInUse)) { OnlyAbout = AssistantTopic.AiInUse },
         new("explain_program", "What a program is, what it is for, whether it is safe or needed.", call => call.About(AssistantTopic.Explain))
         {
             Parameters = NumberOf("the program"), Required = [Number],
@@ -104,9 +104,10 @@ public static class AiFunctions
 
     public static IReadOnlyList<string> Names { get; } = [.. All.Select(function => function.Name)];
 
-    public static JsonArray Describe() =>
+    /// <summary>The functions offered for a question. A short list keeps the smallest AI right, so the rarest ones only come when they are named.</summary>
+    public static JsonArray Describe(string question) =>
     [
-        .. All.Select(function => new JsonObject
+        .. All.Where(function => function.OnlyAbout is not { } topic || QuestionWords.TopicsOf(question).Contains(topic)).Select(function => new JsonObject
         {
             ["type"] = "function",
             ["function"] = new JsonObject
@@ -166,6 +167,8 @@ public static class AiFunctions
         public JsonObject Parameters { get; init; } = [];
 
         public IReadOnlyList<string> Required { get; init; } = [];
+
+        public AssistantTopic? OnlyAbout { get; init; }
     }
 
     private sealed class Call(JsonObject arguments, SubjectNumbers numbers)

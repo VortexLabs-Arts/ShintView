@@ -123,7 +123,7 @@ public sealed class LocalAiTests : IAsyncDisposable
         var model = await FindAsync(ai);
         Assert.Equal(AssistantTopic.Memory, (await ai.AskAsync(model, Question("combien de ram"), Cancellation))!.Topic);
         var body = JsonNode.Parse(_server.Asked.Last(asked => asked.Path == "/api/chat").Body)!;
-        Assert.Equal(AiFunctions.Names, body["tools"]!.AsArray().Select(tool => (string)tool!["function"]!["name"]!));
+        Assert.Equal(AiFunctions.Names.Except(["installed_programs", "ai_in_use"]), body["tools"]!.AsArray().Select(tool => (string)tool!["function"]!["name"]!));
         Assert.True((int)body["keep_alive"]! <= 120);
         Assert.DoesNotContain(Environment.UserName, $"{body["messages"]}", StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(Environment.MachineName, $"{body["messages"]}", StringComparison.OrdinalIgnoreCase);

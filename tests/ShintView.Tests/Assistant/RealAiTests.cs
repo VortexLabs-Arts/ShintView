@@ -311,7 +311,7 @@ public sealed class RealAiTests(ITestOutputHelper output)
             ["stream"] = false,
             ["options"] = new JsonObject { ["temperature"] = 0, ["num_ctx"] = 8192, ["num_predict"] = 300 },
             ["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = question }),
-            ["tools"] = AiFunctions.Describe(),
+            ["tools"] = AiFunctions.Describe(question),
         };
         using var client = new HttpClient { Timeout = SlowMachine };
         using var answer = await client.PostAsync(

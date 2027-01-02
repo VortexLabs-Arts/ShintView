@@ -86,6 +86,17 @@ public sealed class GuardTests
         Assert.DoesNotContain(AiFunctions.Names, name => forbidden.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase)));
     }
 
+    [Theory]
+    [InlineData("quels logiciels sont installés ?", "installed_programs")]
+    [InlineData("which AI are you using?", "ai_in_use")]
+    [InlineData("combien de RAM est utilisée ?", null)]
+    public void TheRarestFunctionsAreOnlyOfferedWhenTheyAreNamed(string question, string? rare)
+    {
+        var offered = AiFunctions.Describe(question).Select(function => (string)function!["function"]!["name"]!).ToArray();
+        string[] others = ["installed_programs", "ai_in_use"];
+        Assert.Equal(AiFunctions.Names.Where(name => name == rare || !others.Contains(name)), offered);
+    }
+
     [Fact]
     public void ANumberIsNeverGivenTwice()
     {
