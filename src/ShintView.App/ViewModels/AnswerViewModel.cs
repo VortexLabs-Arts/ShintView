@@ -18,6 +18,8 @@ public enum AnswerState
 
 public sealed record AnswerRow(string Name, string? Detail, string Value)
 {
+    public string? Text { get; init; }
+
     public string? Initial { get; init; }
 
     public Bitmap? Picture { get; init; }
@@ -38,11 +40,13 @@ public sealed record AnswerRow(string Name, string? Detail, string Value)
 
     public bool HasDetail => Detail is not null;
 
+    public bool HasText => Text is not null;
+
     public bool HasPercent => Percent is not null;
 
     public bool CanOpen => Open is not null;
 
-    public override string ToString() => string.Join(", ", new[] { Name, Detail, Value }.Where(text => !string.IsNullOrEmpty(text)));
+    public override string ToString() => string.Join(", ", new[] { Name, Text, Detail, Value }.Where(text => !string.IsNullOrEmpty(text)));
 }
 
 public sealed record AnswerAction(string Text, ICommand Command)
@@ -98,6 +102,17 @@ public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic
     public partial IReadOnlyList<AnswerRow> Rows { get; set; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasClose))]
+    public partial IReadOnlyList<ReadyQuestion> Close { get; set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasParts))]
+    public partial ComponentsViewModel? Parts { get; set; }
+
+    [ObservableProperty]
+    public partial string Searching { get; set; } = "";
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAction))]
     public partial AnswerAction? Action { get; set; }
 
@@ -129,6 +144,10 @@ public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic
 
     public bool HasRows => Rows.Count > 0;
 
+    public bool HasClose => Close.Count > 0;
+
+    public bool HasParts => Parts is not null;
+
     public bool HasAction => Action is not null;
 
     public bool HasMainAction => MainAction is not null;
@@ -154,7 +173,21 @@ public sealed record ReadyQuestion(AssistantTopic Topic, string Icon, LiveText T
         Of(AssistantTopic.Duplicates, "Icon.Copy"),
         Of(AssistantTopic.Startup, "Icon.Start"),
         Of(AssistantTopic.Growth, "Icon.Grown"),
+        Of(AssistantTopic.Components, "Icon.Board"),
+        Of(AssistantTopic.SecurityCheck, "Icon.Shield"),
     ];
+
+    private static readonly ReadyQuestion[] Others =
+    [
+        Of(AssistantTopic.FreeSpace, "Icon.Disk"),
+        Of(AssistantTopic.Changes, "Icon.Clock"),
+        Of(AssistantTopic.Updates, "Icon.Refresh"),
+        Of(AssistantTopic.Bin, "Icon.Trash"),
+        Of(AssistantTopic.PastSlowness, "Icon.Speed"),
+    ];
+
+    public static IReadOnlyList<ReadyQuestion> CloseTo(string question) =>
+        [.. QuestionWords.CloseTo(question).Select(topic => All.Concat(Others).First(ready => ready.Topic == topic))];
 
     public static string KeyOf(AssistantTopic topic) => topic switch
     {
@@ -165,6 +198,13 @@ public sealed record ReadyQuestion(AssistantTopic Topic, string Icon, LiveText T
         AssistantTopic.OldFiles => "question.old",
         AssistantTopic.Duplicates => "question.duplicates",
         AssistantTopic.Growth => "question.growth",
+        AssistantTopic.Components => "question.components",
+        AssistantTopic.SecurityCheck => "question.security",
+        AssistantTopic.FreeSpace => "question.free",
+        AssistantTopic.Changes => "question.changes",
+        AssistantTopic.Updates => "question.updates",
+        AssistantTopic.Bin => "question.bin",
+        AssistantTopic.PastSlowness => "question.past",
         _ => "question.startup",
     };
 

@@ -15,6 +15,7 @@
         </Panel>
         <StackPanel Grid.Column="1" VerticalAlignment="Center">
           <TextBlock Classes="trim" Text="{Binding Name}" />
+          <TextBlock Classes="soft" Margin="0,0,0,8" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding HasText}" />
           <TextBlock Classes="small soft trim" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
         </StackPanel>
         <c:MeterBar Grid.Column="2" Width="240" Margin="16,0,0,0" Percent="{Binding Percent}" IsVisible="{Binding HasPercent}" />
@@ -82,7 +83,7 @@
     </Border>
 
     <Border Classes="card" Padding="20" IsVisible="{Binding IsSearching}">
-      <TextBlock Classes="heading" AutomationProperties.LiveSetting="Polite" Text="{t:Tr answer.searching}" />
+      <TextBlock Classes="heading" AutomationProperties.LiveSetting="Polite" Text="{Binding Searching}" />
     </Border>
 
     <StackPanel IsVisible="{Binding IsReady}" Spacing="16">
@@ -128,8 +129,35 @@
       </Border>
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button Classes="primary" Command="{Binding MainAction.Command}" Content="{Binding MainAction.Text}" IsVisible="{Binding HasMainAction}" />
+        <Button Name="Copy" IsVisible="{Binding HasParts}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Panel>
+              <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Copy}" IsVisible="{Binding !Parts.WasCopied}" />
+              <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Check}" IsVisible="{Binding Parts.WasCopied}" />
+            </Panel>
+            <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding Parts.CopyText}" />
+          </StackPanel>
+        </Button>
         <Button Command="{Binding Action.Command}" Content="{Binding Action.Text}" IsVisible="{Binding HasAction}" />
       </StackPanel>
+      <ItemsControl ItemsSource="{Binding Close}" IsVisible="{Binding HasClose}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ReadyQuestion">
+            <Button Classes="choice"
+                    AutomationProperties.Name="{Binding Text.Value}"
+                    Command="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).AskQuestionCommand}"
+                    CommandParameter="{Binding}">
+              <DockPanel HorizontalSpacing="12">
+                <c:LineIcon Width="20" Height="20" Data="{Binding Icon, Converter={x:Static t:Converters.Icon}}" Foreground="{DynamicResource InkSoft}" />
+                <TextBlock Classes="body" Text="{Binding Text.Value}" />
+              </DockPanel>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
     </StackPanel>
   </Panel>
 </UserControl>

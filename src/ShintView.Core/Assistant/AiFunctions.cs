@@ -44,11 +44,16 @@ public static class AiFunctions
         new("past_slowdowns", "Why the PC was slow or frozen earlier, during the last hour. Only for the past.", _ => new(AssistantTopic.PastSlowness)),
         new("top_memory", "The open programs that use the most memory (RAM).", call => call.List(AssistantTopic.Memory)) { Parameters = CountOnly() },
         new("top_processor", "The open programs that use the most processor (CPU), or make the fan loud.", call => call.List(AssistantTopic.Processor)) { Parameters = CountOnly() },
+        new("list_components", "The hardware parts of this PC: processor model, installed RAM, graphics card, disks, screens, battery, Windows version.", _ => new(AssistantTopic.Components)),
+        new("check_security", "Whether this PC is protected: antivirus, firewall, and Windows up to date. Only looks.", _ => new(AssistantTopic.SecurityCheck)),
+        new("recent_changes", "What changed on this PC lately: programs installed or removed, drivers, Windows updates.", _ => new(AssistantTopic.Changes)),
+        new("software_updates", "Update the installed programs, or find which ones have a new version.", _ => new(AssistantTopic.Updates)),
         new("explain_program", "What a program is, what it is for, whether it is safe or needed.", call => call.About(AssistantTopic.Explain))
         {
             Parameters = NumberOf("the program"), Required = [Number],
         },
         new("disk_usage", "What fills the disk: space used by games, videos, images, applications, Windows.", _ => new(AssistantTopic.Space)),
+        new("free_space", "How much free space is left on the disks.", _ => new(AssistantTopic.FreeSpace)),
         new("find_files", "Find or list files on the disk by kind, by age or by name. Only shows them.", call => call.Files(AssistantTopic.Files))
         {
             Parameters = FileFilter(), Required = [Category, Old],

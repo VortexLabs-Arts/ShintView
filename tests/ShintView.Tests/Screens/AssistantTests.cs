@@ -207,6 +207,95 @@ public sealed class AssistantTests
         Assert.Contains("I can tell you", assistant.Answer.Detail, StringComparison.Ordinal);
         Assert.Empty(assistant.Answer.Rows);
         Assert.Null(assistant.Answer.MainAction);
+        Assert.Equal(3, assistant.Answer.Close.Count);
+    }
+
+    [AvaloniaFact]
+    public void AVagueQuestionOffersCloseOnesThatAnswerAtOnce()
+    {
+        using var scene = new Scene();
+        var assistant = scene.Connect();
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Unsure);
+        scene.Ask("my components list maybe");
+        Assert.Equal("I am not sure I understood", assistant.Answer!.Headline);
+        Assert.Null(assistant.Answer.MainAction);
+        Assert.Null(scene.Shell.Dialog);
+        assistant.AskQuestionCommand.Execute(assistant.Answer.Close[0]);
+        Scene.Settle();
+        Assert.Equal("Here are the parts of your PC", assistant.Answer!.Headline);
+        Assert.Single(scene.Ai.Asked);
+    }
+
+    [AvaloniaFact]
+    public void TheComponentsAreListedAndCopiedWithoutSerialNumber()
+    {
+        using var scene = new Scene(language: "fr");
+        var assistant = scene.Connect();
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Components);
+        scene.Ask("Fais-moi la liste de mes composants en texte");
+        Assert.Equal("Voici les composants de votre PC", assistant.Answer!.Headline);
+        Assert.Equal(scene.Shell.Components.Rows.Select(row => row.Sentence), assistant.Answer.Rows.Select(row => row.Text));
+        Assert.Null(assistant.Answer.Source);
+        string? copied = null;
+        Scene.WaitFor(assistant.Answer.Parts!.CopyAsync(text =>
+        {
+            copied = text;
+            return Task.CompletedTask;
+        }));
+        Assert.Equal(scene.Shell.Components.Sheet, copied);
+        Assert.DoesNotContain("Camille", copied, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("série", copied, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AssistantTopic.Components, "Here are the parts of your PC")]
+    [InlineData(AssistantTopic.FreeSpace, " free on ")]
+    [InlineData(AssistantTopic.SecurityCheck, "")]
+    [InlineData(AssistantTopic.Changes, "Nothing has changed")]
+    [InlineData(AssistantTopic.Updates, "updates")]
+    public void TheNewQuestionsAreAnsweredWithoutAi(AssistantTopic topic, string headline)
+    {
+        using var scene = new Scene();
+        var assistant = scene.OpenAssistant();
+        Scene.WaitFor(assistant.AskReadyAsync(topic));
+        Assert.Equal(AnswerState.Ready, assistant.Answer!.State);
+        Assert.Contains(headline, assistant.Answer.Headline, StringComparison.Ordinal);
+        Assert.NotNull(assistant.Answer.Action);
+        Assert.Null(assistant.Answer.MainAction);
+        Assert.Empty(scene.Ai.Asked);
+        Assert.False(scene.Shell.Programs.Software!.HasSearched);
+        assistant.Answer.Action.Command.Execute(null);
+        Scene.Settle();
+        Assert.NotSame(assistant, scene.Shell.Current.Page);
+    }
+
+    [AvaloniaFact]
+    public void TheLastChangesAreListedWithTheirDay()
+    {
+        using var scene = new Scene(clock: new SampleClock(SamplePast.Now));
+        scene.ChangeFile.Save(SamplePast.Memory);
+        var assistant = scene.Connect();
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Changes);
+        scene.Ask("the 3 last changes");
+        Scene.WaitFor(scene.Shell.Past!.LookAsync());
+        Assert.EndsWith("recent changes", assistant.Answer!.Headline, StringComparison.Ordinal);
+        Assert.Equal(3, assistant.Answer.Rows.Count);
+        Assert.All(assistant.Answer.Rows, row => Assert.NotEmpty(row.Value));
+    }
+
+    [AvaloniaFact]
+    public void AnOldSecurityCheckIsDoneAgain()
+    {
+        var clock = new SampleClock(DateTimeOffset.UtcNow);
+        using var scene = new Scene(clock: clock);
+        scene.AnalyzeComponents();
+        var first = scene.Shell.Components.Analysis;
+        var assistant = scene.OpenAssistant();
+        Scene.WaitFor(assistant.AskReadyAsync(AssistantTopic.Components));
+        Assert.Same(first, scene.Shell.Components.Analysis);
+        clock.Now += TimeSpan.FromHours(1);
+        Scene.WaitFor(assistant.AskReadyAsync(AssistantTopic.SecurityCheck));
+        Assert.NotSame(first, scene.Shell.Components.Analysis);
     }
 
     [AvaloniaFact]

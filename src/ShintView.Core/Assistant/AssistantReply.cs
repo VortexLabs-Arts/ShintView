@@ -25,7 +25,13 @@ public enum AssistantTopic
     StartupOn,
     StartupOff,
     Setting,
+    Components,
+    FreeSpace,
+    SecurityCheck,
+    Changes,
+    Updates,
     Security,
+    Unsure,
     OffTopic,
 }
 

@@ -165,6 +165,22 @@ public sealed partial class ComponentsViewModel : PageViewModel
         }
     }
 
+    /// <summary>The last analysis, done first when there is none or when it is older than <paramref name="oldest"/>.</summary>
+    public async Task<ComponentsAnalysis?> FindAsync(TimeSpan? oldest = null)
+    {
+        if (IsLoading)
+        {
+            await (AnalyzeCommand.ExecutionTask ?? Task.CompletedTask);
+        }
+        else if (_limit.CanStart && (Analysis is not { } last || _services.Clock.GetLocalNow() - last.Time > oldest))
+        {
+            await AnalyzeCommand.ExecuteAsync(null);
+        }
+
+        Open();
+        return Analysis;
+    }
+
     protected override void OnLanguageChanged()
     {
         foreach (var step in Steps)

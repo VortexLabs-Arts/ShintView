@@ -82,7 +82,7 @@ public sealed class GuardTests
     public void NoFunctionDeletesForeverOrRunsACommand()
     {
         string[] forbidden = ["empty", "format", "erase", "command", "script", "registry", "defender", "antivirus", "firewall", "download", "open_file", "read_file"];
-        Assert.Equal(18, AiFunctions.Names.Count);
+        Assert.Equal(23, AiFunctions.Names.Count);
         Assert.DoesNotContain(AiFunctions.Names, name => forbidden.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase)));
     }
 

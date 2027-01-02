@@ -7,14 +7,22 @@ public sealed class AnalysisLimit(TimeProvider clock)
 
     private readonly Queue<long> _starts = [];
 
+    public bool CanStart
+    {
+        get
+        {
+            while (_starts.TryPeek(out var first) && clock.GetElapsedTime(first) >= Period)
+            {
+                _starts.Dequeue();
+            }
+
+            return _starts.Count < MostPerPeriod;
+        }
+    }
+
     public bool TryStart()
     {
-        while (_starts.TryPeek(out var first) && clock.GetElapsedTime(first) >= Period)
-        {
-            _starts.Dequeue();
-        }
-
-        if (_starts.Count == MostPerPeriod)
+        if (!CanStart)
         {
             return false;
         }

@@ -63,7 +63,11 @@ public sealed partial class ShellViewModel : ObservableObject
                 () => OpenPrograms(0),
                 () => OpenPrograms(1),
                 OpenSheet,
-                () => Components.Analysis),
+                Components,
+                OpenComponents,
+                Past,
+                OpenChanges,
+                () => OpenPrograms(3)),
             Journal);
         Navigation =
         [
@@ -207,6 +211,12 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         GoTo(Programs);
         Programs.TabIndex = tab;
+    }
+
+    private void OpenChanges()
+    {
+        GoTo(Past);
+        Past?.TabIndex = 0;
     }
 
     private void OpenSlowdowns()

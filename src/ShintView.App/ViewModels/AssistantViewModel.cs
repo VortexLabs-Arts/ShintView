@@ -25,7 +25,17 @@ public sealed record PcReading(SystemSnapshot Snapshot, Verdict Verdict, IReadOn
 public sealed record PastReading(int Count, IReadOnlyList<SlowdownRow> Slowdowns, string Nothing);
 
 public sealed record AssistantDoors(
-    Func<PcReading?> Pc, Func<PastReading> Past, Action<DiskFilter> Disk, Action Programs, Action Startup, Action<string> Sheet, Func<ComponentsAnalysis?> Components);
+    Func<PcReading?> Pc,
+    Func<PastReading> Past,
+    Action<DiskFilter> Disk,
+    Action Programs,
+    Action Startup,
+    Action<string> Sheet,
+    ComponentsViewModel Components,
+    Action OpenComponents,
+    PastViewModel? Changes,
+    Action OpenChanges,
+    Action Updates);
 
 public sealed record JournalRow(string Time, string Text);
 
@@ -297,7 +307,8 @@ public sealed partial class AssistantViewModel : PageViewModel
                 action.Command.Execute(null);
             }
         }
-        else if (!answer.AsksToChoose && reply.Topic is not (AssistantTopic.OffTopic or AssistantTopic.Security or AssistantTopic.Scan))
+        else if (!answer.AsksToChoose && reply.Topic is not (AssistantTopic.OffTopic or AssistantTopic.Unsure or AssistantTopic.Security or AssistantTopic.Scan
+            or AssistantTopic.Components or AssistantTopic.FreeSpace or AssistantTopic.SecurityCheck or AssistantTopic.Changes or AssistantTopic.Updates))
         {
             await SayAsync(answer, reply);
         }
@@ -372,6 +383,9 @@ public sealed partial class AssistantViewModel : PageViewModel
         answer.Detail = null;
         answer.Note = null;
         answer.Rows = [];
+        answer.Close = [];
+        answer.Parts = null;
+        answer.Searching = Text["answer.searching"];
         answer.Leader = null;
         answer.Culprit = null;
         answer.ExplainsCause = false;
@@ -460,9 +474,30 @@ public sealed partial class AssistantViewModel : PageViewModel
             case AssistantTopic.CloseProgram:
                 FillClosing(answer, reply.Subject!);
                 break;
+            case AssistantTopic.Components:
+                await FillComponentsAsync(answer);
+                break;
+            case AssistantTopic.SecurityCheck:
+                await FillSecurityCheckAsync(answer);
+                break;
+            case AssistantTopic.FreeSpace:
+                await FillFreeSpaceAsync(answer);
+                break;
+            case AssistantTopic.Changes when _doors.Changes is { } changes:
+                await FillChangesAsync(answer, changes);
+                break;
+            case AssistantTopic.Updates when _programs.Software is { } software:
+                FillUpdates(answer, software);
+                break;
+            case AssistantTopic.Unsure:
+                answer.Headline = Text["answer.unsure"];
+                answer.Detail = Text["answer.unsure.detail"];
+                answer.Close = ReadyQuestion.CloseTo(answer.Question);
+                break;
             default:
                 answer.Headline = Text["answer.offtopic"];
                 answer.Detail = Text["answer.offtopic.detail"];
+                answer.Close = ReadyQuestion.CloseTo(answer.Question);
                 break;
         }
 
@@ -516,7 +551,7 @@ public sealed partial class AssistantViewModel : PageViewModel
         answer.Headline = diagnosis.Title;
         answer.Detail = $"{diagnosis.Cause} {diagnosis.Advice}";
         answer.ExplainsCause = pc.Verdict.Main.Cause is not null;
-        answer.Note = _doors.Components() is { } analysis ? NoteOf(analysis) : null;
+        answer.Note = _doors.Components.Analysis is { } analysis ? NoteOf(analysis) : null;
         if (pc.Verdict.Main.Cause == Measure.Disk)
         {
             answer.Action = new AnswerAction(Text["home.action.disk"], new RelayCommand(() => _doors.Disk(DiskFilter.Everything)));

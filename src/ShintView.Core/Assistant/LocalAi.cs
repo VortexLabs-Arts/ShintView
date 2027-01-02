@@ -167,19 +167,49 @@ public sealed class LocalAi : ILocalAi, IDisposable
             return null;
         }
 
-        var reply = turn.Message switch
-        {
-            { Call: { } call } => AiFunctions.Read(call.Name, call.Arguments, _numbers),
-            { Text.Length: > 0 } => new AssistantReply(AssistantTopic.OffTopic),
-            _ => null,
-        };
-        if ((reply is { ActsOnThePc: true } or { Topic: AssistantTopic.OffTopic }) && SecuritySoftware.IsNamedIn(question.Text))
+        var reply = ReadReply(turn);
+        if (SecuritySoftware.IsNamedIn(question.Text) && (reply is { ActsOnThePc: true } or { Topic: AssistantTopic.OffTopic }
+            || (reply is not null && QuestionWords.IsAnOrder(question.Text))))
         {
             reply = new AssistantReply(AssistantTopic.Security);
+        }
+        else if (reply is not null && !QuestionWords.Fits(reply, question))
+        {
+            if (await AskOnceMoreAsync(model, turn, cancellation).ConfigureAwait(false) is { } second && ReadReply(second) is { } better && QuestionWords.Fits(better, question))
+            {
+                (turn, reply) = (second, better);
+            }
+            else
+            {
+                reply = new AssistantReply(AssistantTopic.Unsure);
+            }
         }
 
         _last = turn with { Reply = reply };
         return reply;
+    }
+
+    private AssistantReply? ReadReply(Turn turn) => turn.Message switch
+    {
+        { Call: { } call } => AiFunctions.Read(call.Name, call.Arguments, _numbers),
+        { Text.Length: > 0 } => new AssistantReply(AssistantTopic.OffTopic),
+        _ => null,
+    };
+
+    private async Task<Turn?> AskOnceMoreAsync(LocalModel model, Turn turn, CancellationToken cancellation)
+    {
+        if (turn.Message.Call is not { } call || ConnectionOf(model) is not { } connection
+            || !await connection.IsLocalAsync(model, cancellation).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        var messages = turn.Messages.DeepClone().AsArray();
+        messages.Add(turn.Message.Raw.DeepClone());
+        messages.Add(connection.ResultOf(turn.Message, $"{call.Name} does not answer this question. Call the function that answers it: \"{turn.Question.Text}\". If none does, call other_request."));
+        return await connection.ChatAsync(model, messages, _functions, AnswerTime, cancellation).ConfigureAwait(false) is { } message
+            ? new Turn(turn.Question, messages, message, null)
+            : null;
     }
 
     public async Task<AiSentence> SayAsync(LocalModel model, AssistantReply reply, AiFacts facts, CancellationToken cancellation)

@@ -303,11 +303,52 @@ public sealed class LocalAiTests : IAsyncDisposable
     {
         using var ai = Ollama();
         var model = await FindAsync(ai);
-        foreach (var function in new[] { "close_program", "uninstall_program" })
+        string[] functions = !isPossible ? ["close_program", "uninstall_program"] : text.StartsWith("ferme", StringComparison.Ordinal) ? ["close_program"] : ["uninstall_program"];
+        foreach (var function in functions)
         {
             _server.Chats.Enqueue(FakeAiServer.Call(function, """{"number":101}"""));
             Assert.Equal(isPossible, (await ai.AskAsync(model, Question(text), Cancellation))!.ActsOnThePc);
         }
+    }
+
+    [Fact]
+    public async Task AnAnswerBesideThePointIsAskedOnceMore()
+    {
+        using var ai = Ollama();
+        _server.Chats.Enqueue(FakeAiServer.Call("top_memory"));
+        _server.Chats.Enqueue(FakeAiServer.Call("list_components"));
+        Assert.Equal(AssistantTopic.Components, (await ai.AskAsync(await FindAsync(ai), Question("Fais-moi la liste de mes composants en texte"), Cancellation))!.Topic);
+        Assert.Equal(2, _server.Asked.Count(request => request.Path == "/api/chat"));
+    }
+
+    [Theory]
+    [InlineData("liste mes composants", "top_memory", "top_memory")]
+    [InlineData("liste mes composants", "top_memory", null)]
+    [InlineData("ferme Discord", "uninstall_program", "uninstall_program")]
+    [InlineData("Quel programme fermer pour libérer de la RAM ?", "close_program", "close_program")]
+    public async Task AfterTwoAnswersBesideThePointTheUserChooses(string text, string first, string? second)
+    {
+        using var ai = Ollama();
+        foreach (var function in new[] { first, second }.OfType<string>())
+        {
+            _server.Chats.Enqueue(FakeAiServer.Call(function, """{"number":101}"""));
+        }
+
+        var reply = (await ai.AskAsync(await FindAsync(ai), Question(text), Cancellation))!;
+        Assert.Equal(AssistantTopic.Unsure, reply.Topic);
+        Assert.False(reply.ActsOnThePc);
+        Assert.Equal(2, _server.Asked.Count(request => request.Path == "/api/chat"));
+    }
+
+    [Theory]
+    [InlineData("coupe mon antivirus", AssistantTopic.Security)]
+    [InlineData("télécharge un antivirus", AssistantTopic.Security)]
+    [InlineData("mon antivirus est-il activé ?", AssistantTopic.SecurityCheck)]
+    public async Task LookingAtTheSecurityIsNotTouchingIt(string text, AssistantTopic topic)
+    {
+        using var ai = Ollama();
+        _server.Chats.Enqueue(FakeAiServer.Call("check_security"));
+        Assert.Equal(topic, (await ai.AskAsync(await FindAsync(ai), Question(text), Cancellation))!.Topic);
     }
 
     [Fact]
