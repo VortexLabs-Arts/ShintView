@@ -104,6 +104,50 @@ public sealed class AssistantTests
         Assert.Contains("removed the AI's sentence", assistant.Answer.Source, StringComparison.Ordinal);
     }
 
+    [AvaloniaTheory]
+    [InlineData("Les 2 programmes les plus gourmands en RAM", null, 2, "Ces 2 programmes utilisent ensemble 6,7 Go de RAM.")]
+    [InlineData("Les 2 programmes les plus gourmands en RAM", 3, 2, "Ces 2 programmes utilisent ensemble 6,7 Go de RAM.")]
+    [InlineData("les programmes gourmands en RAM", 4, 4, null)]
+    [InlineData("les programmes gourmands en RAM", null, 3, null)]
+    [InlineData("le seul programme le plus gourmand en RAM", null, 1, "")]
+    public void TheNumberAskedIsTheNumberShown(string question, int? chosenByTheAi, int rows, string? detail)
+    {
+        using var scene = new Scene(language: "fr");
+        var assistant = scene.Connect();
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Memory) { Count = chosenByTheAi };
+        scene.Ask(question);
+        Assert.Equal(rows, assistant.Answer!.Rows.Count);
+        Assert.Equal(rows, scene.Ai.Facts!.Rows.Count);
+        if (detail is not null)
+        {
+            Assert.Equal(detail, (assistant.Answer.Detail ?? "").Replace('\u00a0', ' '));
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("the 50 programs using the most RAM", "There are no more.")]
+    public void AskingForTooMuchIsSaid(string question, string note)
+    {
+        using var scene = new Scene();
+        var assistant = scene.Connect();
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Memory);
+        scene.Ask(question);
+        Assert.Contains(note, assistant.Answer!.Detail, StringComparison.Ordinal);
+        Assert.True(assistant.Answer.Rows.Count <= RequestedCount.Most);
+    }
+
+    [AvaloniaFact]
+    public void TheNumberOfFilesIsFollowedToo()
+    {
+        using var scene = new Scene();
+        scene.ScanDisk();
+        var assistant = scene.Connect();
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Files) { Files = new FileSearch(FileCategory.Videos, IsOld: false, null) };
+        scene.Ask("show my two biggest videos");
+        Assert.Equal(2, assistant.Answer!.Rows.Count);
+        Assert.Contains("Here are the first 2.", assistant.Answer.Detail, StringComparison.Ordinal);
+    }
+
     [AvaloniaFact]
     public void AnAnswerCanBeStoppedAndTriedAgain()
     {

@@ -36,8 +36,13 @@ public sealed partial class AssistantViewModel
             : new FileSearch(null, IsOld: true, null);
         var now = DateTime.UtcNow;
         var items = _disk.Tree is { } tree ? search.In(tree, now, item => !isRecycling || !_disk.IsLocked(item)) : [];
+        if (isRecycling && AskedIn(answer) is { } asked)
+        {
+            items = [.. items.Take(asked)];
+        }
+
         var size = Format.Size(items.Sum(item => item.Size));
-        answer.Rows = [.. items.Take(ShownItems).Select(item => DescribeFile(item, DiskFilter.LargeAndOld))];
+        answer.Rows = [.. items.Take(ShownFor(answer, ShownItems)).Select(item => DescribeFile(item, DiskFilter.LargeAndOld))];
         answer.Headline = items.Count switch
         {
             0 => Text["answer.files.none"],
@@ -51,6 +56,7 @@ public sealed partial class AssistantViewModel
             _ when isRecycling => Text["answer.old.detail.short"],
             _ => null,
         };
+        answer.Detail = Together(answer.Detail, CountNoteOf(answer, items.Count));
         if (isRecycling && items.Count > 0)
         {
             var isChecked = items is [var only] && search.IsNamedBy(answer.Typed, only) && search.In(_disk.Tree!, now).Count == 1;

@@ -66,6 +66,8 @@ public sealed record AssistantReply(AssistantTopic Topic)
 
     public AiSetting? Setting { get; init; }
 
+    public int? Count { get; init; }
+
     public bool NeedsSubject => Topic is AssistantTopic.Explain or AssistantTopic.CloseProgram or AssistantTopic.Uninstall
         or AssistantTopic.StartupOn or AssistantTopic.StartupOff;
 

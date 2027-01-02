@@ -523,7 +523,8 @@ public sealed partial class AssistantViewModel : PageViewModel
             return;
         }
 
-        answer.Rows = RowsOf(pc, pc.Verdict.Main.Cause ?? Measure.Memory);
+        var measure = pc.Verdict.Main.Cause ?? Measure.Memory;
+        answer.Rows = RowsOf(ProgramRanking.Greediest(pc.Programs, measure, ShownPrograms), measure);
         answer.Leader = answer.Rows is [var first, ..] ? first.Name : null;
         answer.Culprit = pc.Verdict.Main.Program?.Name;
         answer.Action = new AnswerAction(Text["home.action.programs"], new RelayCommand(_doors.Programs));
@@ -542,7 +543,7 @@ public sealed partial class AssistantViewModel : PageViewModel
 
     private void FillPrograms(AnswerViewModel answer, Measure measure)
     {
-        if (_doors.Pc() is not { } pc || ProgramRanking.Greediest(pc.Programs, measure, ShownPrograms) is not [var first, ..] greediest)
+        if (_doors.Pc() is not { } pc || ProgramRanking.Greediest(pc.Programs, measure, ShownFor(answer, ShownPrograms)) is not [var first, ..] greediest)
         {
             answer.Headline = Text["answer.measuring"];
             return;
@@ -561,21 +562,38 @@ public sealed partial class AssistantViewModel : PageViewModel
                 : pc.Snapshot.ProcessorPercent < BusyProcessor
                     ? Text["answer.processor.quiet"]
                     : Text.Format("answer.processor.spread", ("percent", Format.Percent(pc.Snapshot.ProcessorPercent)));
-        answer.Detail = Text.Format(
+        var together = greediest.Count == 1 ? null : Text.Format(
             HasAi(greediest) ? "answer.programs.with.ai" : "answer.programs",
             ("count", Format.Count(greediest.Count)),
             ("used", isMemory
                 ? Format.Size(greediest.Sum(program => program.MemoryBytes))
                 : Format.SmallPercent(greediest.Sum(program => program.ProcessorPercent))),
             ("measure", Text[isMemory ? "answer.of.memory" : "answer.of.processor"]));
-        answer.Rows = RowsOf(pc, measure);
+        answer.Detail = Together(together, LimitNoteOf(answer, greediest.Count));
+        answer.Rows = RowsOf(greediest, measure);
         answer.Action = new AnswerAction(Text["home.all"], new RelayCommand(_doors.Programs));
     }
 
     private bool HasAi(IEnumerable<ProgramUsage> programs) => IsConnected && programs.Any(program => AiPrograms.Includes(program.Id));
 
-    private AnswerRow[] RowsOf(PcReading pc, Measure measure) =>
-        [.. ProgramRanking.Greediest(pc.Programs, measure, ShownPrograms).Select(program => RowOf(program, measure))];
+    private AnswerRow[] RowsOf(IEnumerable<ProgramUsage> programs, Measure measure) => [.. programs.Select(program => RowOf(program, measure))];
+
+    // The number written by the user comes before the one of the AI.
+    private static int? AskedIn(AnswerViewModel answer) => (answer.Typed is { } question ? RequestedCount.In(question) : null) ?? answer.Reply?.Count;
+
+    private static int ShownFor(AnswerViewModel answer, int usual) => Math.Min(AskedIn(answer) ?? usual, RequestedCount.Most);
+
+    private static string? LimitNoteOf(AnswerViewModel answer, int shown) =>
+        AskedIn(answer) is not { } asked || asked <= shown ? null
+            : shown == RequestedCount.Most ? Text.Format("answer.count.most", ("count", Format.Count(shown)))
+            : Text[shown == 1 ? "answer.count.less.one" : "answer.count.less"];
+
+    // The title gives the total: the number of rows under it is said too.
+    private static string? CountNoteOf(AnswerViewModel answer, int total) => AskedIn(answer) is not null && answer.Rows.Count is > 0 and var shown && shown < total
+        ? LimitNoteOf(answer, shown) ?? (shown == 1 ? Text["answer.count.first.one"] : Text.Format("answer.count.first", ("count", Format.Count(shown))))
+        : answer.Rows.Count > 0 ? LimitNoteOf(answer, answer.Rows.Count) : null;
+
+    private static string? Together(params string?[] sentences) => sentences.OfType<string>().ToArray() is { Length: > 0 } said ? string.Join(' ', said) : null;
 
     private AnswerRow RowOf(ProgramUsage program, Measure measure) => new(
         program.Name,
@@ -626,7 +644,7 @@ public sealed partial class AssistantViewModel : PageViewModel
         answer.State = AnswerState.Searching;
         var found = await _disk.LookAsync(filter);
         var items = found.Items;
-        answer.Rows = [.. items.Take(ShownItems).Select(item => DescribeFile(item, filter))];
+        answer.Rows = [.. items.Take(ShownFor(answer, ShownItems)).Select(item => DescribeFile(item, filter))];
         answer.Leader = filter != DiskFilter.Duplicates && answer.Rows is [var first, ..] ? first.Name : null;
         var total = Format.Size(filter == DiskFilter.Duplicates
             ? items.Where(item => item.Copy is { Number: > 1 }).Sum(item => item.Size)
@@ -666,6 +684,8 @@ public sealed partial class AssistantViewModel : PageViewModel
                 answer.Headline = Text[found.ComparedWith is null ? "answer.growth.unknown" : "answer.growth.none"];
                 break;
         }
+
+        answer.Detail = Together(answer.Detail, CountNoteOf(answer, items.Count));
     }
 
     private static AnswerRow DescribeFile(FoundItem item, DiskFilter filter) => new(
@@ -700,15 +720,15 @@ public sealed partial class AssistantViewModel : PageViewModel
             1 => Text["answer.startup.one"],
             _ => Text.Format("answer.startup", ("count", Format.Count(active.Length))),
         };
-        answer.Detail = active.Length > 0 ? Text["answer.startup.detail"] : null;
         answer.Rows =
         [
-            .. active.Take(ShownStartup).Select(entry => new AnswerRow(entry.Name, null, entry.Publisher ?? "")
+            .. active.Take(ShownFor(answer, ShownStartup)).Select(entry => new AnswerRow(entry.Name, null, entry.Publisher ?? "")
             {
                 Initial = entry.Name[..1],
                 Picture = entry.ProgramId is { } id ? _pictures[id] : null,
             }),
         ];
+        answer.Detail = active.Length > 0 ? Together(Text["answer.startup.detail"], CountNoteOf(answer, active.Length)) : null;
         answer.Action = new AnswerAction(Text["answer.startup.action"], new RelayCommand(_doors.Startup));
     }
 

@@ -15,6 +15,7 @@ public static class AiFunctions
     private const string Setting = "setting";
     private const string Protected = "protected_folders";
     private const string Any = "any";
+    private const string HowMany = "count";
 
     private static readonly Dictionary<string, FileCategory?> Categories = new()
     {
@@ -41,8 +42,8 @@ public static class AiFunctions
     [
         new("explain_slowness", "Why the PC is slow, blocked or lagging right now, or whether the PC is healthy.", _ => new(AssistantTopic.Slowness)),
         new("past_slowdowns", "Why the PC was slow or frozen earlier, during the last hour. Only for the past.", _ => new(AssistantTopic.PastSlowness)),
-        new("top_memory", "The open programs that use the most memory (RAM).", _ => new(AssistantTopic.Memory)),
-        new("top_processor", "The open programs that use the most processor (CPU), or make the fan loud.", _ => new(AssistantTopic.Processor)),
+        new("top_memory", "The open programs that use the most memory (RAM).", call => call.List(AssistantTopic.Memory)) { Parameters = CountOnly() },
+        new("top_processor", "The open programs that use the most processor (CPU), or make the fan loud.", call => call.List(AssistantTopic.Processor)) { Parameters = CountOnly() },
         new("explain_program", "What a program is, what it is for, whether it is safe or needed.", call => call.About(AssistantTopic.Explain))
         {
             Parameters = NumberOf("the program"), Required = [Number],
@@ -123,6 +124,11 @@ public static class AiFunctions
         [Number] = new JsonObject { ["type"] = "integer", ["description"] = $"The number of {what} in the list given with the question" },
     };
 
+    private static JsonObject CountOnly() => new()
+    {
+        [HowMany] = new JsonObject { ["type"] = "integer", ["description"] = "How many programs to show, only if the user gives a number" },
+    };
+
     private static JsonObject Boolean(string description) => new() { ["type"] = "boolean", ["description"] = description };
 
     private static JsonObject Choice(IEnumerable<string> values) => new()
@@ -165,7 +171,9 @@ public static class AiFunctions
             : value.TryGetValue<string>(out var text) && bool.TryParse(text, out var written) ? written
             : null;
 
-        public AssistantReply About(AssistantTopic topic) => new(topic) { Subject = Number() is { } number ? numbers.Find(number) : null };
+        public AssistantReply About(AssistantTopic topic) => new(topic) { Subject = Number(AiFunctions.Number) is { } number ? numbers.Find(number) : null };
+
+        public AssistantReply List(AssistantTopic topic) => new(topic) { Count = Number(HowMany) is >= 1 and <= RequestedCount.Most and var count ? count : null };
 
         public AssistantReply? Files(AssistantTopic topic)
         {
@@ -181,7 +189,7 @@ public static class AiFunctions
                 : null;
         }
 
-        private int? Number() => arguments[AiFunctions.Number] is not JsonValue value ? null
+        private int? Number(string name) => arguments[name] is not JsonValue value ? null
             : value.TryGetValue<JsonElement>(out var element) && element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out var number) ? number
             : value.TryGetValue<string>(out var text) && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var written) ? written
             : null;

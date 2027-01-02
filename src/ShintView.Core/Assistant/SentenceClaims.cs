@@ -37,7 +37,8 @@ internal sealed partial class SentenceClaims(string sentence, AiFacts facts)
     private bool AreCountsTrue()
     {
         var counted = SentenceGuard.CountsIn($"{facts}").ToLookup(count => count.Thing, count => count.Number);
-        return SentenceGuard.CountsIn(sentence).All(count => !counted.Contains(count.Thing) || counted[count.Thing].Contains(count.Number));
+        return SentenceGuard.CountsIn(sentence).All(count => !counted.Contains(count.Thing) || counted[count.Thing].Contains(count.Number))
+            && (facts.Rows.Count == 0 || RequestedCount.In(sentence) is not { } shown || shown == facts.Rows.Count || counted.Any(count => count.Contains(shown)));
     }
 
     private bool NamesEveryResult() => facts.Names.Count > 1 && Cited.Length == facts.Names.Count;
