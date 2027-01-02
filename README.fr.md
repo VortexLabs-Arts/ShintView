@@ -4,7 +4,7 @@
 
 **Comprendre en 10 secondes pourquoi votre PC rame ou est plein.** Gratuit, sans publicité et sans compte.
 
-[![Télécharger pour Windows](docs/images/download-fr.svg)](https://github.com/VortexLabs-Arts/ShintView/releases/download/v0.2.0-beta.1/ShintView-Setup.exe)
+[![Télécharger pour Windows](docs/images/download-fr.svg)](https://github.com/VortexLabs-Arts/ShintView/releases/download/v0.2.1-beta.1/ShintView-Setup.exe)
 
 Windows 10 (1809 ou plus récent) ou Windows 11, 64 bits. [Toutes les versions](https://github.com/VortexLabs-Arts/ShintView/releases)
 
@@ -30,7 +30,7 @@ Ces images montrent des données d'exemple.
 
 ## Installer
 
-1. Téléchargez [ShintView-Setup.exe](https://github.com/VortexLabs-Arts/ShintView/releases/download/v0.2.0-beta.1/ShintView-Setup.exe).
+1. Téléchargez [ShintView-Setup.exe](https://github.com/VortexLabs-Arts/ShintView/releases/download/v0.2.1-beta.1/ShintView-Setup.exe).
 2. Ouvrez-le. Aucun droit administrateur n'est demandé.
 
 C'est une bêta non signée : elle peut avoir des défauts, et Windows peut vous prévenir à l'ouverture. [Pourquoi, et comment vérifier le fichier](docs/VERIFIER.md).

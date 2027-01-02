@@ -4,7 +4,7 @@
 
 **Understand in 10 seconds why your PC is slow or full.** Free, no ads, no account.
 
-[![Download for Windows](docs/images/download-en.svg)](https://github.com/VortexLabs-Arts/ShintView/releases/download/v0.2.0-beta.1/ShintView-Setup.exe)
+[![Download for Windows](docs/images/download-en.svg)](https://github.com/VortexLabs-Arts/ShintView/releases/download/v0.2.1-beta.1/ShintView-Setup.exe)
 
 Windows 10 (1809 or later) or Windows 11, 64-bit. [All versions](https://github.com/VortexLabs-Arts/ShintView/releases)
 
@@ -30,7 +30,7 @@ These pictures show example data.
 
 ## Install
 
-1. Download [ShintView-Setup.exe](https://github.com/VortexLabs-Arts/ShintView/releases/download/v0.2.0-beta.1/ShintView-Setup.exe).
+1. Download [ShintView-Setup.exe](https://github.com/VortexLabs-Arts/ShintView/releases/download/v0.2.1-beta.1/ShintView-Setup.exe).
 2. Open it. No administrator rights are needed.
 
 This is a beta and it is not signed: it may have bugs, and Windows may warn you when you open it. [Why, and how to check the file](docs/VERIFY.md).
