@@ -112,6 +112,7 @@ public sealed class FolderScan : IDisposable
 
     private unsafe bool Read(Folder folder, Reading reading, CancellationToken cancellation)
     {
+        cancellation.ThrowIfCancellationRequested();
         using var handle = PInvoke.CreateFile(
             folder.Path,
             ListFolder,
@@ -130,9 +131,8 @@ public sealed class FolderScan : IDisposable
             while (PInvoke.GetFileInformationByHandleEx(
                 (HANDLE)handle.DangerousGetHandle(), FILE_INFO_BY_HANDLE_CLASS.FileIdBothDirectoryInfo, start, BufferLength))
             {
-                cancellation.ThrowIfCancellationRequested();
-                Describe(folder, start, reading.Entries);
-                Add(folder, start, reading);
+                Describe(folder, start, reading.Entries, cancellation);
+                Add(folder, start, reading, cancellation);
             }
         }
 
@@ -140,11 +140,13 @@ public sealed class FolderScan : IDisposable
         return error is WIN32_ERROR.ERROR_NO_MORE_FILES or WIN32_ERROR.ERROR_FILE_NOT_FOUND;
     }
 
-    private static unsafe void Describe(Folder folder, byte* start, List<Entry> entries)
+    private static unsafe void Describe(Folder folder, byte* start, List<Entry> entries, CancellationToken cancellation)
     {
         entries.Clear();
         for (var item = (FILE_ID_BOTH_DIR_INFO*)start; ; item = (FILE_ID_BOTH_DIR_INFO*)((byte*)item + item->NextEntryOffset))
         {
+            // Asking Windows for the size of a compressed file can take long: hundreds of them fit in one buffer.
+            cancellation.ThrowIfCancellationRequested();
             var name = new ReadOnlySpan<char>(&item->FileName, (int)item->FileNameLength / sizeof(char));
             if (name is not ("." or ".."))
             {
@@ -193,11 +195,12 @@ public sealed class FolderScan : IDisposable
         };
     }
 
-    private unsafe void Add(Folder folder, byte* start, Reading reading)
+    private unsafe void Add(Folder folder, byte* start, Reading reading, CancellationToken cancellation)
     {
         reading.Folders.Clear();
         lock (_tree)
         {
+            cancellation.ThrowIfCancellationRequested();
             foreach (var entry in reading.Entries)
             {
                 var name = new ReadOnlySpan<char>(start + entry.Name, entry.NameLength);
@@ -219,7 +222,7 @@ public sealed class FolderScan : IDisposable
         Interlocked.Add(ref _pending, reading.Folders.Count);
         foreach (var next in reading.Folders)
         {
-            _waiting.Add(next);
+            _waiting.Add(next, cancellation);
         }
 
         Report();
