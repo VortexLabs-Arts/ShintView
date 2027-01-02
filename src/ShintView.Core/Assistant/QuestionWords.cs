@@ -172,7 +172,7 @@ public static class QuestionWords
             AssistantTopic.PastSlowness => Slow.IsIn(text) || Past.IsIn(text),
             AssistantTopic.Memory => !IsAboutAPart(text) && Memory.IsIn(text),
             AssistantTopic.Processor => !IsAboutAPart(text) && Processor.IsIn(text),
-            AssistantTopic.Explain => Explaining.IsIn(text) ? reply.Subject is null || IsNamed(reply.Subject, question) : IsNamed(reply.Subject, question) && !AsksForANumber(text),
+            AssistantTopic.Explain => Explaining.IsIn(text) ? reply.Subject is null || IsNamed(reply.Subject, question) : IsNamed(reply.Subject, question) && !AsksForANumber(text) && !Installed.IsIn(text),
             AssistantTopic.Space => (Place.IsIn(text) || Filling.IsIn(text)) && !AsksWhatIsLeft(text),
             AssistantTopic.FreeSpace => AsksWhatIsLeft(text),
             AssistantTopic.Files => FileKinds.IsIn(text) && !Discarding.IsIn(text),

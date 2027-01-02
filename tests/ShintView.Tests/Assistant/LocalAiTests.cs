@@ -361,6 +361,15 @@ public sealed class LocalAiTests : IAsyncDisposable
         Assert.Single(_server.Asked, request => request.Path == "/api/chat");
     }
 
+    [Fact]
+    public async Task AnInstalledAppIsLookedForEvenWhenTheAiExplainsSomethingElse()
+    {
+        using var ai = Ollama();
+        _server.Chats.Enqueue(FakeAiServer.Call("top_memory"));
+        _server.Chats.Enqueue(FakeAiServer.Call("top_memory"));
+        Assert.Equal(AssistantTopic.Applications, (await ai.AskAsync(await FindAsync(ai), Question("is Spotify installed?"), Cancellation))!.Topic);
+    }
+
     [Theory]
     [InlineData("liste mes composants", "top_memory", "top_memory")]
     [InlineData("liste mes composants", "top_memory", null)]

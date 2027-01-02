@@ -49,6 +49,7 @@ public sealed class QuestionWordsTests
     [InlineData("Combien de place prend Chrome sur mon disque ?", false)]
     [InlineData("C'est quoi ce Chrome qui prend toute ma RAM ?", true)]
     [InlineData("Parle-moi de Chrome", true)]
+    [InlineData("is Chrome installed?", false)]
     public void ANumberIsNeverReplacedByADescription(string question, bool fits) =>
         Assert.Equal(fits, Fits(AssistantTopic.Explain, question, "explain_program:Chrome"));
 

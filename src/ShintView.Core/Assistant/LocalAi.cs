@@ -190,7 +190,7 @@ public sealed class LocalAi : ILocalAi, IDisposable
             {
                 (turn, reply) = (second, better);
             }
-            else if (clear is { } topic && (reply.Topic == AssistantTopic.OffTopic || AskedParts.In(question.Text).Count > 0))
+            else if (clear is { } topic && (reply.Topic == AssistantTopic.OffTopic || topic == AssistantTopic.Applications || AskedParts.In(question.Text).Count > 0))
             {
                 // No sentence of the AI follows: it did not choose this subject.
                 return new AssistantReply(topic);
