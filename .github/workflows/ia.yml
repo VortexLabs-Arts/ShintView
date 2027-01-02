@@ -5,6 +5,10 @@ name: Vraie IA
 # leurs questions sont partagées entre plusieurs machines.
 on:
   workflow_dispatch:
+    inputs:
+      ai:
+        description: Le nom d'une IA sur Ollama
+        default: "ministral-3:3b"
   push:
     branches: ["beta-*"]
 
@@ -19,18 +23,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ai: ["ministral-3:3b", "ministral-3:8b", "qwen3.5:9b", "gemma4:12b", "ministral-3:14b"]
+        ai: ${{ fromJSON(inputs.ai && format('["{0}"]', inputs.ai) || contains(github.event.head_commit.message, '[ia toutes]') && '["ministral-3:3b", "ministral-3:8b", "qwen3.5:9b", "gemma4:12b", "ministral-3:14b"]' || '["ministral-3:3b"]') }}
         part: ["1/4", "2/4", "3/4", "4/4"]
-        all: ["${{ contains(github.event.head_commit.message, '[ia toutes]') }}"]
-        exclude:
-          - all: "false"
-            ai: "ministral-3:8b"
-          - all: "false"
-            ai: "qwen3.5:9b"
-          - all: "false"
-            ai: "gemma4:12b"
-          - all: "false"
-            ai: "ministral-3:14b"
     runs-on: windows-latest
     timeout-minutes: 180
     env:

@@ -52,6 +52,8 @@ public static class QuestionWords
     private static readonly Words Explaining = new(
         "risque* danger* safe important* utile* useful sert explique* explain", "c est quoi", "what is", "what s", "do i need", "should i", "dois je", "faut il");
 
+    private static readonly Words Measuring = new("combien pourcentage prend prends prennent utilise utilisent consomme* take takes taking use uses using percent*", "how much");
+
     private static readonly Words Deleting = new("supprim* effac* jete* jette* debarrass* vire* enlev* retir* delete* remove* throw erase* nettoy* clean* liber*", "get rid", "free up");
 
     // Showing the files is not what was asked: the button to recycle them would be missing.
@@ -133,7 +135,7 @@ public static class QuestionWords
             AssistantTopic.PastSlowness => Slow.AreIn(text) || Past.AreIn(text),
             AssistantTopic.Memory => Memory.AreIn(text),
             AssistantTopic.Processor => Processor.AreIn(text),
-            AssistantTopic.Explain => IsNamed(reply.Subject, question) || (reply.Subject is null && Explaining.AreIn(text)),
+            AssistantTopic.Explain => Explaining.AreIn(text) ? reply.Subject is null || IsNamed(reply.Subject, question) : IsNamed(reply.Subject, question) && !AsksForANumber(text),
             AssistantTopic.Space => (Place.AreIn(text) || Filling.AreIn(text)) && !AsksWhatIsLeft(text),
             AssistantTopic.FreeSpace => AsksWhatIsLeft(text),
             AssistantTopic.Files => FileKinds.AreIn(text) && !Discarding.AreIn(text),
@@ -166,6 +168,8 @@ public static class QuestionWords
     }
 
     private static bool AsksWhatIsLeft(string text) => Place.AreIn(text) && Left.AreIn(text) && !Freeing.AreIn(text);
+
+    private static bool AsksForANumber(string text) => Measuring.AreIn(text) && (Memory.AreIn(text) || Processor.AreIn(text) || Place.AreIn(text));
 
     private static bool IsNamed(AiSubject? subject, AiQuestion question)
     {

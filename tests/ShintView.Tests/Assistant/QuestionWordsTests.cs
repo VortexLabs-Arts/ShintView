@@ -44,6 +44,15 @@ public sealed class QuestionWordsTests
     public void AnAnswerBesideThePointIsSeen(string question, AssistantTopic topic) => Assert.False(Fits(topic, question, ""));
 
     [Theory]
+    [InlineData("Combien de RAM prend Chrome ?", false)]
+    [InlineData("How much CPU is Chrome using?", false)]
+    [InlineData("Combien de place prend Chrome sur mon disque ?", false)]
+    [InlineData("C'est quoi ce Chrome qui prend toute ma RAM ?", true)]
+    [InlineData("Parle-moi de Chrome", true)]
+    public void ANumberIsNeverReplacedByADescription(string question, bool fits) =>
+        Assert.Equal(fits, Fits(AssistantTopic.Explain, question, "explain_program:Chrome"));
+
+    [Theory]
     [InlineData("Comment fermer Discord ?", AssistantTopic.CloseProgram)]
     [InlineData("how do I uninstall Discord", AssistantTopic.Uninstall)]
     public void AskingHowIsAnOrderToo(string question, AssistantTopic topic) => Assert.True(Fits(topic, question, ""));
