@@ -741,6 +741,8 @@ public sealed class CaptureTests
             ? "quelle est la marque de ma ram, raconte moi une blague, montre la corbeille, et montre mes doublons"
             : "what brand is my ram, tell me a joke, show the recycle bin, and show my duplicates");
         Save(scene, "12-assistant-41-une-partie-impossible", theme, language, height: 1900);
+        scene.Ask(isFrench ? "quels logiciels sont installés, et quelle ia me répond ?" : "which apps are installed, and which AI answers me?");
+        Save(scene, "12-assistant-42-applications-et-ia", theme, language, height: 1500);
     }
 
     [AvaloniaTheory]

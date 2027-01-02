@@ -160,6 +160,21 @@ public sealed class SeveralRequestsTests
         Assert.Contains(scene.Assistant.Answer!.Rows, row => row.Text?.Contains("ajouté par vous", StringComparison.Ordinal) == true);
     }
 
+    [AvaloniaTheory]
+    [InlineData("quels logiciels sont installés", "applications installées")]
+    [InlineData("est-ce que Blender est installé ?", "Blender 4.5")]
+    [InlineData("est-ce que Firefox est installé ?", "Firefox n'est pas dans la liste")]
+    [InlineData("quelle ia me répond ?", "Ministral 3 3B vous répond")]
+    public void WhatIsInstalledAndTheAiAreKnown(string question, string headline)
+    {
+        using var scene = Prepare(isScanned: false);
+        scene.Ask(question);
+        Assert.Equal(AnswerState.Ready, scene.Assistant.Answer!.State);
+        Assert.Contains(headline, scene.Assistant.Answer.Headline, StringComparison.Ordinal);
+        Assert.Null(scene.Assistant.Answer.MainAction);
+        Assert.NotNull(scene.Assistant.Answer.Action);
+    }
+
     private static Scene Prepare(bool isScanned = true)
     {
         var scene = new Scene(language: Localizer.French);

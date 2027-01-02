@@ -39,7 +39,23 @@ public sealed partial class AssistantViewModel
         PartAnswer[] parts = [.. asked.Select(part => Describe(part, analysis))];
         answer.Headline = parts is [var only] ? $"{only.Name}{Text["components.colon"]} {only.Identity ?? only.Sentence}" : Text["answer.components.asked"];
         answer.Detail = parts is [{ Identity: not null } known] ? $"{known.Sentence} {answer.Detail}" : answer.Detail;
+        answer.Note = WatchedIn(asked, analysis);
         answer.Rows = [.. parts.SelectMany(part => RowsOf(part, isAlone: parts.Length == 1))];
+    }
+
+    private static string? WatchedIn(IReadOnlyList<AskedPart> asked, ComponentsAnalysis analysis)
+    {
+        var kinds = asked.SelectMany(part => (CheckKind[])(part switch
+        {
+            AskedPart.Memory => [CheckKind.MemoryModules, CheckKind.MemorySpeed],
+            AskedPart.Drives => [CheckKind.DriveHealth, CheckKind.WindowsDrive],
+            AskedPart.Screens => [CheckKind.Screen],
+            AskedPart.Battery => [CheckKind.Battery],
+            _ => [],
+        })).ToHashSet();
+        var watched = PcChecks.Of(analysis).Where(check => check.Result == CheckResult.Watch && kinds.Contains(check.Kind)).ToArray();
+        return watched.Length == 0 ? null : string.Join(
+            '\n', watched.Select(check => $"{CheckText.NameOf(check, analysis)}{Text["components.colon"]} {CheckText.FindingOf(check, analysis)}"));
     }
 
     private void FillEveryPart(AnswerViewModel answer)
@@ -89,7 +105,9 @@ public sealed partial class AssistantViewModel
         AskedPart.Board => OfRow(PartKind.Board),
         AskedPart.Bios => OfRow(PartKind.Board) with { Name = "BIOS", Identity = null, Sentence = PartText.BiosOf(analysis.Find(PartKind.Board) as BoardPart) },
         AskedPart.Memory => OfRow(PartKind.Memory),
-        AskedPart.Graphics => OfRow(PartKind.Graphics),
+        AskedPart.Graphics => OfRow(PartKind.Graphics) is var graphics && _doors.Pc()?.Snapshot.GraphicsPercent is { } use
+            ? graphics with { Groups = [.. graphics.Groups, new PartFacts(null, [new(Text["sheet.use"], Format.Percent(use))])] }
+            : graphics,
         AskedPart.Drives => OfRow(PartKind.Drives),
         AskedPart.Screens => OfRow(PartKind.Screens),
         AskedPart.Battery => OfRow(PartKind.Battery),

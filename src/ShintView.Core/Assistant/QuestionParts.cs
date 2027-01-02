@@ -33,7 +33,7 @@ public static partial class QuestionParts
     private static readonly AssistantTopic[] ClearWithoutAVerb =
     [
         AssistantTopic.Startup, AssistantTopic.Bin, AssistantTopic.FreeSpace, AssistantTopic.SecurityCheck, AssistantTopic.Updates,
-        AssistantTopic.Duplicates, AssistantTopic.Components,
+        AssistantTopic.Duplicates, AssistantTopic.Components, AssistantTopic.Applications,
     ];
 
     public static IReadOnlyList<string> Of(string question)

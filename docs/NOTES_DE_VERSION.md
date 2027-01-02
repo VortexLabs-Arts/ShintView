@@ -2,7 +2,7 @@
 
 ## Nouveau
 
-- **L'assistant répond à plus de questions** : la liste de vos composants, à copier en un clic, la place libre, vos protections, ce qui a changé, les mises à jour de vos logiciels.
+- **L'assistant répond à plus de questions** : la liste de vos composants, à copier en un clic, la place libre, vos protections, ce qui a changé, les mises à jour de vos logiciels, le BIOS, les pilotes, la santé des disques, les applications installées et l'IA utilisée.
 - **Jusqu'à trois demandes dans une question** : elles reçoivent chacune leur réponse, dans l'ordre. Si une partie n'est pas possible, ShintView dit laquelle. Une seule action par question, toujours avec votre accord.
 - **Trois niveaux d'IA** : légère, équilibrée et puissante. ShintView conseille celle qui va avec votre PC. Rien ne se télécharge sans votre accord.
 - **On voit quand ShintView travaille** : ce qu'elle lit en ce moment, l'avancement réel, et un message si plus rien n'avance.
@@ -28,7 +28,7 @@ Windows 10 (1809 ou plus récent) ou Windows 11, 64 bits.
 
 ## New
 
-- **The assistant answers more questions**: the list of your components, copied in one click, the free space, your protections, what changed, the updates of your software.
+- **The assistant answers more questions**: the list of your components, copied in one click, the free space, your protections, what changed, the updates of your software, the BIOS, the drivers, the health of your disks, the installed apps and the AI in use.
 - **Up to three requests in one question**: each gets its own answer, in order. When a part is not possible, ShintView says which one. Only one action per question, always with your agreement.
 - **Three levels of AI**: light, balanced and powerful. ShintView recommends the one that suits your PC. Nothing is downloaded without your agreement.
 - **You see when ShintView is working**: what it is reading right now, the real progress, and a message when nothing moves any more.

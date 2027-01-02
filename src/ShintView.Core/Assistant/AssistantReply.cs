@@ -30,6 +30,8 @@ public enum AssistantTopic
     SecurityCheck,
     Changes,
     Updates,
+    Applications,
+    AiInUse,
     Security,
     Unsure,
     OffTopic,

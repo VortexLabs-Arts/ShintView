@@ -30,6 +30,7 @@ public sealed record AssistantDoors(
     Action<DiskFilter> Disk,
     Action Programs,
     Action Startup,
+    Action Installed,
     Action<string> Sheet,
     ComponentsViewModel Components,
     Action OpenComponents,
@@ -526,6 +527,12 @@ public sealed partial class AssistantViewModel : PageViewModel
             case AssistantTopic.Updates when _programs.Software is { } software:
                 FillUpdates(answer, software);
                 break;
+            case AssistantTopic.Applications:
+                await FillApplicationsAsync(answer);
+                break;
+            case AssistantTopic.AiInUse when Model is { } model:
+                FillAiInUse(answer, model);
+                break;
             case AssistantTopic.Unsure:
                 answer.Headline = Text["answer.unsure"];
                 answer.Detail = Text["answer.unsure.detail"];
@@ -551,7 +558,8 @@ public sealed partial class AssistantViewModel : PageViewModel
     {
         if (Model is not { } model || !IsOnScreen(answer) || answer is not { State: AnswerState.Ready, AsksToChoose: false, Reply: { ActsOnThePc: false } reply }
             || reply.Topic is AssistantTopic.OffTopic or AssistantTopic.Unsure or AssistantTopic.Security or AssistantTopic.Scan
-                or AssistantTopic.Components or AssistantTopic.FreeSpace or AssistantTopic.SecurityCheck or AssistantTopic.Changes or AssistantTopic.Updates)
+                or AssistantTopic.Components or AssistantTopic.FreeSpace or AssistantTopic.SecurityCheck or AssistantTopic.Changes or AssistantTopic.Updates
+                or AssistantTopic.Applications or AssistantTopic.AiInUse)
         {
             return;
         }
@@ -650,6 +658,9 @@ public sealed partial class AssistantViewModel : PageViewModel
                 : Format.SmallPercent(greediest.Sum(program => program.ProcessorPercent))),
             ("measure", Text[isMemory ? "answer.of.memory" : "answer.of.processor"]));
         answer.Detail = Together(together, LimitNoteOf(answer, greediest.Count));
+        answer.Note = isMemory
+            ? Text.Format("answer.memory.total", ("used", Format.Size(pc.Snapshot.MemoryUsed)), ("total", Format.Size(pc.Snapshot.MemoryTotal)), ("percent", Format.Percent(pc.Snapshot.MemoryPercent)))
+            : Text.Format("answer.processor.total", ("percent", Format.Percent(pc.Snapshot.ProcessorPercent)));
         answer.Rows = RowsOf(greediest, measure);
         answer.Action = new AnswerAction(Text["home.all"], new RelayCommand(_doors.Programs));
     }
@@ -809,6 +820,9 @@ public sealed partial class AssistantViewModel : PageViewModel
             }),
         ];
         answer.Detail = active.Length > 0 ? Together(Text["answer.startup.detail"], CountNoteOf(answer, active.Length)) : null;
+        answer.Note = entries.Where(entry => !entry.IsEnabled).Select(entry => entry.Name).ToArray() is { Length: > 0 } off
+            ? Text.Format("answer.startup.off", ("names", string.Join(", ", off)))
+            : null;
         answer.Action = new AnswerAction(Text["answer.startup.action"], new RelayCommand(_doors.Startup));
     }
 

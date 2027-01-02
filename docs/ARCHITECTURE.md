@@ -32,6 +32,22 @@ Exemple du bilan de sécurité : `SecurityReader` lit, `SecuritySettings`, `Wind
 4. `QuestionWords` vérifie que la fonction parle de la même chose que la question. Sinon, ou si l'IA ne répond rien, elle est interrogée une seconde fois, puis ShintView propose trois questions proches. Une action demande un vrai ordre : « quel programme fermer ? » n'en est pas un. Si l'IA dit ne pas savoir alors qu'un seul sujet connu est nommé, elle est aussi interrogée une seconde fois, puis ce sujet est utilisé. Jamais pour une action.
 5. ShintView remplit la réponse. Pour les composants, `AskedParts` lit dans la question ceux qui sont demandés. `SentenceGuard` refuse une phrase de l'IA dont un chiffre ne vient pas de là.
 
+### Ce que l'assistant sait donner
+
+| Affiché dans ShintView | Fonction | Détail |
+|---|---|---|
+| Processeur, RAM, lenteur en cours | `top_processor`, `top_memory`, `explain_slowness` | Programmes et total |
+| Carte graphique en ce moment | `list_components` | Avec la carte demandée |
+| Composants, BIOS, pilotes, barrettes, batterie, écrans, câble, alimentation notée, dernier redémarrage | `list_components` | `AskedParts` choisit la partie, et ses points à surveiller |
+| Protections et Windows | `check_security` | |
+| Place, fichiers, doublons, dossiers qui grossissent, Corbeille | `disk_usage`, `free_space`, `find_*`, `bin_size` | |
+| Démarrage, actif et désactivé | `list_startup` | |
+| Applications installées | `installed_programs` | Liste, ou une seule |
+| Mises à jour, changements, lenteurs passées | `software_updates`, `recent_changes`, `past_slowdowns` | |
+| IA utilisée | `ai_in_use` | |
+
+Il ne donne pas : le débit du réseau, les restes d'une application désinstallée, ce que le disque lit en ce moment sauf pour un programme nommé, les réglages du widget. Il ne lit jamais le contenu d'un fichier, un mot de passe ou un numéro de série.
+
 `AiAdvice` décide quelle IA convient à quel PC. Seule une IA notée `IsTested` peut être conseillée.
 
 ## Ce qui est gardé sur le PC

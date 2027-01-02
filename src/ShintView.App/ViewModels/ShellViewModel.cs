@@ -63,6 +63,7 @@ public sealed partial class ShellViewModel : ObservableObject
                 OpenDisk,
                 () => OpenPrograms(0),
                 () => OpenPrograms(1),
+                () => OpenPrograms(2),
                 OpenSheet,
                 Components,
                 OpenComponents,

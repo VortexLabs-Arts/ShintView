@@ -90,6 +90,14 @@ public static class QuestionWords
     private static readonly PlainSearch Software = new(
         "programme* program programs logiciel* software appli applis application* app apps jeu jeux game games");
 
+    private static readonly PlainSearch Installed = new("install* possede* own");
+
+    private static readonly PlainSearch Lately = new("chang* nouveau* nouvel* new recent* lately derni* last depuis since hier yesterday semaine week mois month");
+
+    private static readonly PlainSearch Ai = new(
+        "ia mistral ministral gemma qwen ollama llm chatbot", "intelligence artificielle", "artificial intelligence", "qui es tu", "who are you", "lm studio",
+        "which ai", "what ai", "the ai", "my ai", "this ai", "an ai");
+
     private static readonly PlainSearch UsingIt = new(
         "gourmand* greed* hog hogs prend* prenne* utilise* consomme* bouffe* mange* use uses using used eat* take takes taking ventil* fan fans chauff*", "fait tourner", "fait travailler");
 
@@ -114,7 +122,7 @@ public static class QuestionWords
     [
         AssistantTopic.Slowness, AssistantTopic.PastSlowness, AssistantTopic.Memory, AssistantTopic.Processor, AssistantTopic.Components,
         AssistantTopic.Space, AssistantTopic.FreeSpace, AssistantTopic.SecurityCheck, AssistantTopic.Changes, AssistantTopic.Updates,
-        AssistantTopic.Startup, AssistantTopic.Duplicates, AssistantTopic.Growth, AssistantTopic.Bin,
+        AssistantTopic.Startup, AssistantTopic.Duplicates, AssistantTopic.Growth, AssistantTopic.Bin, AssistantTopic.Applications, AssistantTopic.AiInUse,
     ];
 
     private static readonly string[] Asking =
@@ -179,6 +187,8 @@ public static class QuestionWords
             AssistantTopic.StartupOn => Starting.IsIn(text) && Allowing.IsIn(text) && !Preventing.IsIn(text),
             AssistantTopic.Setting => SettingsOfShintView.IsIn(text),
             AssistantTopic.Components => Parts.IsIn(text) || AskedParts.In(question.Text).Count > 0,
+            AssistantTopic.Applications => Installed.IsIn(text) || (Software.IsIn(text) && !UsingIt.IsIn(text) && !Starting.IsIn(text) && !Explaining.IsIn(text)),
+            AssistantTopic.AiInUse => Ai.IsIn(text),
             AssistantTopic.SecurityCheck => Guarding.IsIn(text) || (Current.IsIn(text) && PlainWords.Contains(text, "windows")),
             AssistantTopic.Changes => Changing.IsIn(text),
             AssistantTopic.Updates => Updating.IsIn(text),
@@ -210,6 +220,8 @@ public static class QuestionWords
 
         found.ExceptWith(found.Contains(AssistantTopic.Bin) ? [AssistantTopic.Space] : []);
         found.ExceptWith(Slow.IsIn(text) && Past.IsIn(text) ? [AssistantTopic.Slowness] : [AssistantTopic.PastSlowness]);
+        found.ExceptWith(Installed.IsIn(text) && !Lately.IsIn(text) ? [AssistantTopic.Changes] : []);
+        found.ExceptWith(found.Count > 1 ? [AssistantTopic.Applications] : []);
         return [.. ReadingTopics.Where(found.Contains)];
     }
 
@@ -218,7 +230,7 @@ public static class QuestionWords
     {
         var text = PlainWords.Of(question);
         return !Beyond.IsIn(text) && !Foreign.IsIn(text) && !Doing.Any(words => words.IsIn(text)) && QuestionParts.IsARequestToRead(question)
-            && TopicsOf(question) is [var only] && (!FileKinds.IsIn(text) || only == AssistantTopic.Duplicates)
+            && TopicsOf(question) is [var only] && (!FileKinds.IsIn(text) || only is AssistantTopic.Duplicates or AssistantTopic.Applications)
                 ? only
                 : null;
     }

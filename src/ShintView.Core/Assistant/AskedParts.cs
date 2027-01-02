@@ -35,8 +35,7 @@ public static class AskedParts
         (AskedPart.Board, new("motherboard mainboard", "carte mere", "cartes meres", "carte mer")),
         (AskedPart.Memory, new("ram memoire* memory barrette* dimm", "emplacements libres", "free slots")),
         (AskedPart.Graphics, new("gpu", "carte graphique", "cartes graphiques", "carte grafique", "graphics card", "video card", "carte video")),
-        (AskedPart.Drives, new("ssd nvme hdd", "disque dur", "disques durs", "hard drive", "hard disk", "sante du disque", "sante des disques", "sante de mes disques",
-            "sante de mon disque", "etat du disque", "etat des disques", "etat de mes disques", "etat de mon disque", "disk health", "drive health", "my disks healthy", "my drives healthy", "modele de disque", "marque du disque", "marque de mon disque")),
+        (AskedPart.Drives, new("ssd nvme hdd", "disque dur", "disques durs", "hard drive", "hard disk", "modele de disque", "marque du disque", "marque de mon disque")),
         (AskedPart.Screens, new("ecran* screen* monitor monitors moniteur*")),
         (AskedPart.Battery, new("batterie* battery batteries baterie")),
         (AskedPart.Windows, new("", "version de windows", "windows version", "version of windows", "which windows", "quel windows", "edition de windows")),
@@ -45,11 +44,21 @@ public static class AskedParts
         (AskedPart.Restart, new("", "dernier redemarrage", "derniere fois redemarre", "last restart", "last reboot", "last restarted", "redemarre pour la derniere", "pas redemarre", "allume depuis")),
     ];
 
+    // A disk alone is a question about its space.
+    private static readonly PlainSearch Disk = new("disque disques disk disks drive drives");
+
+    private static readonly PlainSearch Health = new("sante health healthy etat");
+
     public static IReadOnlyList<AskedPart> In(string question)
     {
         var text = PlainWords.Of(question);
         return Everything.IsIn(text)
             ? []
-            : [.. Parts.Select(one => (one.Part, Place: one.Words.PlaceIn(text))).Where(one => one.Place >= 0).OrderBy(one => one.Place).Select(one => one.Part)];
+            : [.. Parts.Select(one => (one.Part, Place: PlaceOf(one.Part, one.Words, text))).Where(one => one.Place >= 0).OrderBy(one => one.Place).Select(one => one.Part)];
     }
+
+    private static int PlaceOf(AskedPart part, PlainSearch words, string text) =>
+        words.PlaceIn(text) is >= 0 and var place ? place
+            : part == AskedPart.Drives && Health.IsIn(text) ? Disk.PlaceIn(text)
+            : -1;
 }
