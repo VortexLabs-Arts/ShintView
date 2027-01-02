@@ -95,7 +95,14 @@ public sealed class RealAiTests(ITestOutputHelper output)
             Write(FormattableString.Invariant($"ROW\t{Model}\t{file}\t{question.Kind}\t{outcome}\t{choice:0.0}\t{choice + watch.Elapsed.TotalSeconds:0.0}\t{question.Text}\t{answer}"));
         }
 
-        var loaded = (await ai.FindAsync(null, cancellation)).Models.Single(found => found.Id == Model);
+        // Only a measure: right after a long answer, a full machine can be too slow for the search.
+        LocalModel? loaded = null;
+        for (var look = 0; look < Attempts && loaded is null; look++)
+        {
+            loaded = (await ai.FindAsync(null, cancellation)).Models.SingleOrDefault(found => found.Id == Model);
+        }
+
+        Assert.NotNull(loaded);
         Write(FormattableString.Invariant($"MEMORY\t{Model}\t{loaded.Size}\t{loaded.MemoryNeeded}\t{loaded.IsLoaded}"));
         foreach (var group in results.GroupBy(result => result.Asked.Kind))
         {

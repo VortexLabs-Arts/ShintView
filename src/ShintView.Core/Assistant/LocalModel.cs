@@ -82,6 +82,7 @@ public sealed record SuggestedAi(LocalModel Model, Uri Page)
         {
             Level = AiLevel.Powerful,
             LmStudioId = "google/gemma-4-12b",
+            IsTested = true,
         },
     ];
 

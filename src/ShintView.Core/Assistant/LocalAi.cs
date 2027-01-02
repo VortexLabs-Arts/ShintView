@@ -168,7 +168,7 @@ public sealed class LocalAi : ILocalAi, IDisposable
         var reply = ReadReply(turn);
         if (reply is null && watch.Elapsed < AnswerTime / 2)
         {
-            // An AI sometimes answers nothing at all, at once: the same question then works.
+            // The check that the AI runs on this PC gives up after a few seconds: a busy PC deserves a second try.
             turn = await SendAsync(model, question, AnswerTime, cancellation).ConfigureAwait(false);
             reply = ReadReply(turn);
         }

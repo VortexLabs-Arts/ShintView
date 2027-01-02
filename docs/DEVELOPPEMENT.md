@@ -33,13 +33,13 @@ Une IA est notée `IsTested` si elle réussit ces quatre points avec Ollama, sur
 
 | IA | Licence | 172 questions | Dont 36 réservées | Un programme | Choix (moitié / 90 %) | Mémoire | Résultat |
 |---|---|---|---|---|---|---|---|
-| `ministral-3:3b` | Apache 2.0 | 95,9 % | 100 % | 19 / 20 | 3,5 s / 5,6 s | 3,8 Go | Testée, niveau léger |
-| `ministral-3:8b` | Apache 2.0 | 98,3 % | 100 % | 20 / 20 | 4,7 s / 7,9 s | 7,1 Go | Testée, niveau équilibré |
-| `gemma4:12b` | Apache 2.0 | 100 % | 100 % | 13 / 20 | 9,3 s / 11,5 s | 9,3 Go | Pas encore testée, niveau puissant |
+| `ministral-3:3b` | Apache 2.0 | 97,7 % | 97,2 % | 19 / 20 | 3,6 s / 7,0 s | 3,8 Go | Testée, niveau léger |
+| `ministral-3:8b` | Apache 2.0 | 99,4 % | 97,2 % | 20 / 20 | 6,3 s / 9,0 s | 7,1 Go | Testée, niveau équilibré |
+| `gemma4:12b` | Apache 2.0 | 99,4 % | 97,2 % | 19 / 20 | 7,4 s / 8,9 s | 9,3 Go | Testée, niveau puissant |
 | `qwen3.5:9b` | Apache 2.0 | 97,7 % | 97,2 % | 19 / 20 | 23,4 s / 32,9 s | 7,7 Go | Réussit, mais bien plus lente que `ministral-3:8b` |
 | `ministral-3:14b` | Apache 2.0 | Échec | Échec | 8 / 20 | | | Refusée : elle écrit `list_startup[ARGS]{}` en texte au lieu d'appeler la fonction |
 
-Ces temps sont ceux d'un processeur, sans carte graphique.
+Ces temps sont ceux d'un processeur, sans carte graphique. Les deux dernières ont été essayées avant la dernière correction du contrôle des réponses.
 
 Pour essayer une IA sur GitHub : lancer `ia.yml` à la main avec son nom sur Ollama. Sur un PC Windows, Ollama ouvert :
 
