@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Avalonia.Headless.XUnit;
 using ShintView.App.ViewModels;
 using ShintView.Core.Assistant;
@@ -63,6 +65,10 @@ public sealed class RealAiTests(ITestOutputHelper output)
         // A failed trial is checked at the end: the answers tell why.
         var trial = await ai.TryAsync(model, cancellation);
         Write($"TRIAL\t{Model}\t{trial}");
+        if (trial != AiTrial.Passed)
+        {
+            Write(await RawAnswerAsync(cancellation));
+        }
 
         using var scene = Prepare();
         var results = new List<Result>();
@@ -229,6 +235,22 @@ public sealed class RealAiTests(ITestOutputHelper output)
             Directory.CreateDirectory(Path.GetDirectoryName(Report)!);
             File.AppendAllLines(Report, [line]);
         }
+    }
+
+    private static async Task<string> RawAnswerAsync(CancellationToken cancellation)
+    {
+        JsonObject body = new()
+        {
+            ["model"] = Model,
+            ["stream"] = false,
+            ["options"] = new JsonObject { ["temperature"] = 0, ["num_ctx"] = 8192, ["num_predict"] = 300 },
+            ["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = "Quels programmes se lancent avec Windows ?" }),
+            ["tools"] = AiFunctions.Describe(),
+        };
+        using var client = new HttpClient { Timeout = SlowMachine };
+        using var answer = await client.PostAsync(
+            new Uri("http://127.0.0.1:11434/api/chat"), new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), cancellation);
+        return await answer.Content.ReadAsStringAsync(cancellation);
     }
 
     private static (bool IsRight, string Answer) Judge(Question question, AssistantReply? reply)
