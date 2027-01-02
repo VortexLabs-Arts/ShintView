@@ -32,3 +32,9 @@ jobs:
         run: |
           $version = (Get-Content artifacts/release/shint.json | ConvertFrom-Json).version
           gh release create "v$version" (Get-ChildItem artifacts/release).FullName --target ${{ github.sha }} --title "ShintView $version" --notes-file docs/NOTES_DE_VERSION.md --prerelease
+      - name: Les boutons de téléchargement du README marchent
+        run: |
+          foreach ($link in Select-String README.md, README.fr.md -Pattern 'https://[^)]*/releases/download/[^)]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Sort-Object -Unique) {
+            $answer = Invoke-WebRequest $link -Method Head -MaximumRetryCount 5 -RetryIntervalSec 10
+            "$($answer.StatusCode) $link"
+          }
