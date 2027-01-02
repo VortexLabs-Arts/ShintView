@@ -165,10 +165,12 @@
                 <RadioButton GroupName="level" Padding="16,12" AutomationProperties.Name="{Binding}" IsChecked="{Binding IsSelected}">
                   <StackPanel Spacing="4">
                     <TextBlock Classes="strong" Text="{Binding Level}" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <c:StateIcon Width="16" Height="16" Level="{Binding OpinionLevel}" StrokeThickness="2" />
-                      <TextBlock Text="{Binding Opinion}" />
-                    </StackPanel>
+                    <Panel MinHeight="20">
+                      <StackPanel IsVisible="{Binding HasOpinion}" Orientation="Horizontal" Spacing="8">
+                        <c:StateIcon Width="16" Height="16" Level="{Binding OpinionLevel}" StrokeThickness="2" />
+                        <TextBlock Text="{Binding Opinion}" />
+                      </StackPanel>
+                    </Panel>
                     <TextBlock Classes="small" Text="{t:Tr ai.level.best}" IsVisible="{Binding IsBest}" />
                   </StackPanel>
                 </RadioButton>

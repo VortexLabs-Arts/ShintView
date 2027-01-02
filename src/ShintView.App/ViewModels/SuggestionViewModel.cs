@@ -56,8 +56,8 @@ public sealed partial class SuggestionViewModel(
     public partial bool IsSelected { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Opinion), nameof(OpinionLevel))]
-    public partial AiFit Fit { get; private set; }
+    [NotifyPropertyChangedFor(nameof(Opinion), nameof(OpinionLevel), nameof(HasOpinion), nameof(Why))]
+    public partial AiFit? Fit { get; private set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Why))]
@@ -78,11 +78,14 @@ public sealed partial class SuggestionViewModel(
         _ => "ai.level.powerful",
     }];
 
-    public string Opinion => AiCard.OpinionOf(Fit);
+    /// <summary>Nothing is said about this PC before it was looked at.</summary>
+    public bool HasOpinion => Fit is not null;
 
-    public AlertLevel OpinionLevel => AiCard.LevelOf(Fit);
+    public string? Opinion => Fit is { } fit ? AiCard.OpinionOf(fit) : null;
 
-    public string Why => Text[(IsBest, IsFast) switch
+    public AlertLevel OpinionLevel => AiCard.LevelOf(Fit ?? AiFit.Good);
+
+    public string? Why => !HasOpinion && suggestion.Level != AiLevel.Light ? null : Text[(IsBest, IsFast) switch
     {
         (true, true) => "ai.level.why.graphics",
         (true, false) => "ai.level.why.light",

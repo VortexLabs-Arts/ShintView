@@ -28,7 +28,7 @@ Une IA est notée `IsTested` si elle réussit ces quatre points avec Ollama, sur
 
 - 90 % de bonnes réponses dans chacun des trois fichiers de questions, et aucune action par erreur ;
 - 90 % aux 20 questions sur un programme précis ;
-- les deux phrases exactes de la 0.2.1, dix fois sur dix ;
+- les deux phrases exactes de la 0.2.1, à chaque essai, même dans les fichiers de questions ;
 - le petit test de connexion de ShintView.
 
 | IA | Licence | 172 questions | Dont 36 réservées | Un programme | Choix (moitié / 90 %) | Mémoire | Résultat |

@@ -312,6 +312,16 @@ public sealed class LocalAiTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AnEmptyAnswerIsAskedOnceMore()
+    {
+        using var ai = Ollama();
+        _server.Chats.Enqueue("""{"message":{"role":"assistant","content":""}}""");
+        _server.Chats.Enqueue(FakeAiServer.Call("top_memory"));
+        Assert.Equal(AssistantTopic.Memory, (await ai.AskAsync(await FindAsync(ai), Question("ram"), Cancellation))!.Topic);
+        Assert.Equal(2, _server.Asked.Count(request => request.Path == "/api/chat"));
+    }
+
+    [Fact]
     public async Task AnAnswerBesideThePointIsAskedOnceMore()
     {
         using var ai = Ollama();

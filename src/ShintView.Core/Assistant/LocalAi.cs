@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json.Nodes;
 using ShintView.Core.Languages;
 using ShintView.Core.Services;
@@ -162,12 +163,21 @@ public sealed class LocalAi : ILocalAi, IDisposable
     public async Task<AssistantReply?> AskAsync(LocalModel model, AiQuestion question, CancellationToken cancellation)
     {
         _last = null;
-        if (await SendAsync(model, question, AnswerTime, cancellation).ConfigureAwait(false) is not { } turn)
+        var watch = Stopwatch.StartNew();
+        var turn = await SendAsync(model, question, AnswerTime, cancellation).ConfigureAwait(false);
+        var reply = ReadReply(turn);
+        if (reply is null && watch.Elapsed < AnswerTime / 2)
+        {
+            // An AI sometimes answers nothing at all, at once: the same question then works.
+            turn = await SendAsync(model, question, AnswerTime, cancellation).ConfigureAwait(false);
+            reply = ReadReply(turn);
+        }
+
+        if (turn is null)
         {
             return null;
         }
 
-        var reply = ReadReply(turn);
         if (SecuritySoftware.IsNamedIn(question.Text) && (reply is { ActsOnThePc: true } or { Topic: AssistantTopic.OffTopic }
             || (reply is not null && QuestionWords.IsAnOrder(question.Text))))
         {
@@ -189,7 +199,7 @@ public sealed class LocalAi : ILocalAi, IDisposable
         return reply;
     }
 
-    private AssistantReply? ReadReply(Turn turn) => turn.Message switch
+    private AssistantReply? ReadReply(Turn? turn) => turn?.Message switch
     {
         { Call: { } call } => AiFunctions.Read(call.Name, call.Arguments, _numbers),
         { Text.Length: > 0 } => new AssistantReply(AssistantTopic.OffTopic),

@@ -349,6 +349,23 @@ public sealed class AiChoiceTests
     }
 
     [AvaloniaFact]
+    public void NothingIsSaidAboutThePcBeforeItIsKnown()
+    {
+        using var scene = new Scene(state: SamplePc.Calm);
+        var search = scene.Ai.PendingSearch = new TaskCompletionSource();
+        scene.OpenAssistant(SampleAi.OnlySoftware).ChooseAiCommand.Execute(null);
+        Scene.Settle();
+        var suggestions = scene.Assistant.Choice.Suggestions;
+        Assert.DoesNotContain(suggestions, one => one.HasOpinion || one.IsBest);
+        Assert.Null(suggestions[1].Why);
+
+        search.SetResult();
+        Scene.Settle();
+        Assert.All(suggestions, one => Assert.NotNull(one.Opinion));
+        Assert.All(suggestions, one => Assert.NotNull(one.Why));
+    }
+
+    [AvaloniaFact]
     public void AGraphicsCardThatDoesNotAnswerBlocksNothing()
     {
         using var scene = new Scene(state: SamplePc.Calm);

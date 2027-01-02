@@ -28,7 +28,7 @@ Exemple du bilan de sécurité : `SecurityReader` lit, `SecuritySettings`, `Wind
 
 1. L'IA choisit une fonction dans la liste fermée de `AiFunctions`. Elle n'écrit aucun chiffre ni aucune liste.
 2. `RequestedCount` lit le nombre demandé dans la question, en chiffres ou en mots. Il passe avant celui de l'IA.
-3. `QuestionWords` vérifie que la fonction parle de la même chose que la question. Sinon, l'IA est interrogée une seconde fois, puis ShintView propose trois questions proches. Une action demande un vrai ordre : « quel programme fermer ? » n'en est pas un.
+3. `QuestionWords` vérifie que la fonction parle de la même chose que la question. Sinon, ou si l'IA ne répond rien, elle est interrogée une seconde fois, puis ShintView propose trois questions proches. Une action demande un vrai ordre : « quel programme fermer ? » n'en est pas un.
 4. ShintView remplit la réponse. `SentenceGuard` refuse une phrase de l'IA dont un chiffre ne vient pas de là.
 
 `AiAdvice` décide quelle IA convient à quel PC. Seule une IA notée `IsTested` peut être conseillée.
