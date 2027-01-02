@@ -8,14 +8,13 @@
              x:DataType="vm:SuggestionViewModel">
   <Border Classes="card" Padding="20">
     <StackPanel Spacing="12">
-      <TextBlock Classes="small soft" Text="{t:Tr suggest.title}" />
       <DockPanel HorizontalSpacing="12">
         <c:ProgramPicture Initial="{Binding Initial}" />
         <TextBlock Classes="heading" Text="{Binding Name}" TextWrapping="Wrap" />
       </DockPanel>
 
       <StackPanel IsVisible="{Binding ShowsFacts}" Spacing="12">
-        <TextBlock Classes="body" Text="{t:Tr suggest.why}" />
+        <TextBlock Classes="body" Text="{Binding Why}" />
         <StackPanel>
           <Grid MinHeight="28" ColumnDefinitions="*,Auto">
             <TextBlock Classes="soft" Text="{t:Tr suggest.download}" />
@@ -29,6 +28,14 @@
         <DockPanel HorizontalSpacing="8">
           <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Shield}" Foreground="{DynamicResource InkSoft}" />
           <TextBlock Classes="body" Text="{t:Tr suggest.private}" />
+        </DockPanel>
+        <DockPanel HorizontalSpacing="8" IsVisible="{Binding IsTested}">
+          <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Check}" Foreground="{DynamicResource InkSoft}" />
+          <TextBlock Classes="body" Text="{t:Tr ai.level.tested}" />
+        </DockPanel>
+        <DockPanel HorizontalSpacing="8" IsVisible="{Binding !IsTested}">
+          <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Info}" Foreground="{DynamicResource InkSoft}" />
+          <TextBlock Classes="body" Text="{t:Tr ai.level.untested}" />
         </DockPanel>
       </StackPanel>
 

@@ -11,7 +11,7 @@ public sealed class SampleAi : ILocalAi
 {
     private const long Gigabyte = 1L << 30;
 
-    public static LocalModel Ministral { get; } = SuggestedAi.Tested.Model;
+    public static LocalModel Ministral { get; } = SuggestedAi.All[0].Model;
 
     public static LocalModel Qwen { get; } = new(
         "qwen3.5-4b", "Qwen3.5 4B", AiSoftware.LmStudio, (long)(3.4 * Gigabyte), 6 * Gigabyte) { IsLoaded = true };
@@ -97,7 +97,9 @@ public sealed class SampleAi : ILocalAi
 
     public List<AiSoftware> Installed { get; } = [];
 
-    public SuggestedAi? Suggestion { get; set; } = SuggestedAi.Tested;
+    public List<SuggestedAi> Suggested { get; } = [];
+
+    public IReadOnlyList<SuggestedAi> Suggestions { get; set; } = SuggestedAi.All;
 
     public async Task<AiSearch> FindAsync(string? address, CancellationToken cancellation)
     {
@@ -145,9 +147,10 @@ public sealed class SampleAi : ILocalAi
     }
 
     public async Task<AiInstall> InstallAsync(
-        AiSoftware software, IProgress<double> progress, CancellationToken cancellation)
+        SuggestedAi suggestion, AiSoftware software, IProgress<double> progress, CancellationToken cancellation)
     {
         Installed.Add(software);
+        Suggested.Add(suggestion);
         Progress = progress;
         if (PendingInstall is { } pending)
         {

@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using ShintView.App.Theme;
 using ShintView.Core.Assistant;
 using ShintView.Core.Disk;
+using ShintView.Core.Hardware;
 using ShintView.Core.Measures;
 using ShintView.Core.Services;
 using ShintView.Core.Widgets;
@@ -67,7 +68,8 @@ public sealed partial class ShellViewModel : ObservableObject
                 OpenComponents,
                 Past,
                 OpenChanges,
-                () => OpenPrograms(3)),
+                () => OpenPrograms(3),
+                ReadGraphicsMemoryAsync),
             Journal);
         Navigation =
         [
@@ -212,6 +214,11 @@ public sealed partial class ShellViewModel : ObservableObject
         GoTo(Programs);
         Programs.TabIndex = tab;
     }
+
+    // Without an answer, the PC is judged as if it had no graphics card: a lighter AI is advised.
+    private async Task<long> ReadGraphicsMemoryAsync() => await DiagnosisReport.ReadAsync(_hardware, PartKind.Graphics) is GraphicsPart graphics
+        ? graphics.Cards.Where(card => card.IsDedicated == true).Max(card => card.Memory) ?? 0
+        : 0;
 
     private void OpenChanges()
     {

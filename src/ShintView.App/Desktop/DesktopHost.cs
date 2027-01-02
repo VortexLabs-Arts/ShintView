@@ -72,7 +72,7 @@ public sealed class DesktopHost : IDisposable
         _starting = starting;
         Dispatcher.UIThread.UnhandledException += OnUnexpectedError;
         _preferences = new Preferences(loaded.Settings);
-        _ai = new LocalAi(new AiPlaces(() => _shell?.Disk.Tree), SuggestedAi.Tested);
+        _ai = new LocalAi(new AiPlaces(() => _shell?.Disk.Tree), SuggestedAi.All);
         var protectedScan = new ProtectedScan(Path.Combine(AppContext.BaseDirectory, "ShintView.Scanner.exe"), ScannerFingerprint);
         protectedScan.Answered += () => Dispatcher.UIThread.Post(StayInFront);
         var startup = new WindowsStartup(Path.Combine(Folder, "added-to-startup.json"));

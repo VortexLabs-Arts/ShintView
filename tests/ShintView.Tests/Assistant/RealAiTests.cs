@@ -57,7 +57,7 @@ public sealed class RealAiTests(ITestOutputHelper output)
     {
         Assert.SkipWhen(Model is null, "This test needs a real AI. It runs in the workflow of [ia].");
         var cancellation = TestContext.Current.CancellationToken;
-        using var ai = new LocalAi(new FakePlaces(), suggestion: null) { TrialTime = SlowMachine, AnswerTime = SlowMachine };
+        using var ai = new LocalAi(new FakePlaces(), suggestions: []) { TrialTime = SlowMachine, AnswerTime = SlowMachine };
         var model = (await ai.FindAsync(null, cancellation)).Models.Single(found => found.Id == Model);
         Write($"{model}");
         Assert.Equal(AiTrial.Passed, await ai.TryAsync(model, cancellation));
@@ -114,7 +114,7 @@ public sealed class RealAiTests(ITestOutputHelper output)
     {
         Assert.SkipWhen(Model is null || Part[0] != 1, "This test needs a real AI. It runs in the workflow of [ia].");
         var cancellation = TestContext.Current.CancellationToken;
-        using var ai = new LocalAi(new FakePlaces(), suggestion: null) { TrialTime = SlowMachine, AnswerTime = SlowMachine };
+        using var ai = new LocalAi(new FakePlaces(), suggestions: []) { TrialTime = SlowMachine, AnswerTime = SlowMachine };
         var model = (await ai.FindAsync(null, cancellation)).Models.Single(found => found.Id == Model);
         using var scene = Prepare();
         for (var attempt = 0; attempt < Attempts; attempt++)
@@ -134,7 +134,7 @@ public sealed class RealAiTests(ITestOutputHelper output)
     {
         Assert.SkipWhen(Model is null || Part[0] != 1, "This test needs a real AI. It runs in the workflow of [ia].");
         var cancellation = TestContext.Current.CancellationToken;
-        using var ai = new LocalAi(new FakePlaces(), suggestion: null) { TrialTime = SlowMachine, AnswerTime = SlowMachine };
+        using var ai = new LocalAi(new FakePlaces(), suggestions: []) { TrialTime = SlowMachine, AnswerTime = SlowMachine };
         var model = (await ai.FindAsync(null, cancellation)).Models.Single(found => found.Id == Model);
         using var scene = PrepareWithTwins();
         scene.Ask("programmes");

@@ -7,11 +7,11 @@ using ShintView.Core.Services;
 
 namespace ShintView.App.ViewModels;
 
-public sealed partial class AiCard(LocalModel model, long totalMemory) : ObservableObject
+public sealed partial class AiCard(LocalModel model, PcStrength pc) : ObservableObject
 {
     public LocalModel Model { get; } = model;
 
-    public AiFit Fit { get; } = model.FitFor(totalMemory);
+    public AiFit Fit { get; } = AiAdvice.FitFor(model, pc);
 
     public string Name => Model.Name;
 
@@ -29,14 +29,20 @@ public sealed partial class AiCard(LocalModel model, long totalMemory) : Observa
 
     public string? State => !IsUsable ? null : Texts.Current[Model.IsLoaded ? "ai.state.loaded" : "ai.state.ready"];
 
-    public string Opinion => !IsUsable ? ReasonOf() : Texts.Current[Fit switch
+    public bool IsFast { get; } = AiAdvice.IsFast(model, pc);
+
+    public string Opinion => !IsUsable ? ReasonOf() : OpinionOf(Fit);
+
+    public AlertLevel OpinionLevel => LevelOf(Fit);
+
+    public static string OpinionOf(AiFit fit) => Texts.Current[fit switch
     {
         AiFit.Good => "ai.fit.good",
         AiFit.Heavy => "ai.fit.heavy",
         _ => "ai.fit.tooheavy",
     }];
 
-    public AlertLevel OpinionLevel => Fit switch
+    public static AlertLevel LevelOf(AiFit fit) => fit switch
     {
         AiFit.Good => AlertLevel.Calm,
         AiFit.Heavy => AlertLevel.Watch,
@@ -94,8 +100,11 @@ public sealed partial class AiChoiceViewModel : PageViewModel
     private readonly ILocalAi _ai;
     private readonly Func<DialogViewModel, Task<bool>> _ask;
     private readonly Func<(long Total, long Free)> _memory;
+    private readonly Func<Task<long>> _graphics;
     private readonly Action<LocalModel> _connect;
     private AiSearch _search = new([], [], []);
+    private PcStrength _pc = new(long.MaxValue, 0);
+    private bool _hasChosenLevel;
     private CancellationTokenSource? _trial;
     private Task _searching = Task.CompletedTask;
 
@@ -103,20 +112,33 @@ public sealed partial class AiChoiceViewModel : PageViewModel
         AssistantServices services,
         Func<DialogViewModel, Task<bool>> ask,
         Func<(long Total, long Free)> memory,
+        Func<Task<long>> graphics,
         Action<LocalModel> connect,
         Action<AcceptedAction> remember)
     {
         _ai = services.Ai;
         _ask = ask;
         _memory = memory;
+        _graphics = graphics;
         _connect = connect;
-        Suggestion = _ai.Suggestion is { } suggestion
-            ? new SuggestionViewModel(suggestion, services, ask, memory, SearchAsync, remember)
-            : null;
+        Suggestions = [.. _ai.Suggestions.Select(suggestion => new SuggestionViewModel(suggestion, services, ask, SearchAsync, remember))];
+        Suggestion = Suggestions is [var first, ..] ? first : null;
+        Suggestion?.IsSelected = true;
+        foreach (var suggestion in Suggestions)
+        {
+            suggestion.PropertyChanged += (_, change) => Follow(suggestion, change.PropertyName);
+        }
+
         State = PageState.Loading;
     }
 
-    public SuggestionViewModel? Suggestion { get; }
+    public IReadOnlyList<SuggestionViewModel> Suggestions { get; }
+
+    /// <summary>The level shown in detail.</summary>
+    [ObservableProperty]
+    public partial SuggestionViewModel? Suggestion { get; private set; }
+
+    public bool CanChangeLevel => Suggestion?.IsInstalling != true;
 
     public bool HasSuggestion => Suggestion is not null;
 
@@ -228,14 +250,34 @@ public sealed partial class AiChoiceViewModel : PageViewModel
         }
 
         Software = [.. _search.Software.Select(found => new SoftwareRow(found.Software, found.State))];
-        Suggestion?.Translate();
+        foreach (var suggestion in Suggestions)
+        {
+            suggestion.Translate();
+        }
+
         base.OnLanguageChanged();
+    }
+
+    private void Follow(SuggestionViewModel suggestion, string? property)
+    {
+        if (property == nameof(SuggestionViewModel.IsSelected) && suggestion.IsSelected)
+        {
+            _hasChosenLevel = true;
+            Suggestion = suggestion;
+            foreach (var other in Suggestions.Where(other => other != suggestion))
+            {
+                other.IsSelected = false;
+            }
+        }
+
+        OnPropertyChanged(nameof(CanChangeLevel));
     }
 
     private async Task SearchOnceAsync()
     {
         IsSearching = true;
         Trial = TrialState.None;
+        var graphics = _graphics();
         try
         {
             _search = await _ai.FindAsync(Address.Length > 0 ? Address : null, CancellationToken.None);
@@ -246,14 +288,14 @@ public sealed partial class AiChoiceViewModel : PageViewModel
         }
         finally
         {
+            _pc = new PcStrength(_memory().Total, await graphics);
             IsSearching = false;
         }
 
         Software = [.. _search.Software.Select(found => new SoftwareRow(found.Software, found.State))];
         var kept = Suggestion?.HasJustInstalled == true ? null : Selected?.Model ?? Connected;
-        var total = _memory().Total;
         var cards = _search.Models
-            .Select(model => new AiCard(model, total))
+            .Select(model => new AiCard(model, _pc))
             .OrderBy(card => !card.IsUsable)
             .ThenBy(card => card.Fit)
             .ToArray();
@@ -271,7 +313,18 @@ public sealed partial class AiChoiceViewModel : PageViewModel
 
         Cards = cards;
         State = PageState.Ready;
-        Suggestion?.Refresh(_search);
+        var best = AiAdvice.Best(_ai.Suggestions, _pc);
+        foreach (var suggestion in Suggestions)
+        {
+            suggestion.Refresh(_search, _pc, suggestion.Is(best));
+        }
+
+        if (!_hasChosenLevel && CanChangeLevel && Suggestions.FirstOrDefault(suggestion => suggestion.IsBest) is { } advised)
+        {
+            advised.IsSelected = true;
+            _hasChosenLevel = false;
+        }
+
         OnPropertyChanged(nameof(HasLoneFiles));
         OnPropertyChanged(nameof(LoneFilesText));
         OnPropertyChanged(nameof(NeedsStudioHelp));
@@ -331,14 +384,14 @@ public sealed partial class AiChoiceViewModel : PageViewModel
             model = _search.Models.FirstOrDefault(other => other.Id == model.Id && other.Software == model.Software) ?? model with { IsLoaded = false };
         }
 
-        return await AcceptsWeightAsync(new AiCard(model, long.MaxValue));
+        return await AcceptsWeightAsync(new AiCard(model, _pc with { Memory = long.MaxValue }));
     }
 
     private async Task<bool> AcceptsWeightAsync(AiCard card)
     {
         var (_, free) = _memory();
         var isTooHeavy = card.Fit == AiFit.TooHeavy;
-        if (card.Model.IsLoaded || (!isTooHeavy && free >= card.Model.MemoryNeeded))
+        if (card.Model.IsLoaded || card.IsFast || (!isTooHeavy && free >= card.Model.MemoryNeeded))
         {
             return true;
         }

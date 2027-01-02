@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using ShintView.App.ViewModels;
 using ShintView.Core.Assistant;
+using ShintView.Core.Hardware;
 using ShintView.Core.Services;
 using ShintView.Tests.Samples;
 
@@ -66,7 +67,7 @@ public sealed class AiChoiceTests
         Assert.Equal("Suits your PC", OpinionOf(choice, SampleAi.Ministral));
         Assert.Equal("A bit heavy", OpinionOf(choice, SampleAi.Llama));
         Assert.Equal("Too heavy", OpinionOf(choice, SampleAi.Mistral));
-        Assert.Equal(AiFit.TooHeavy, SampleAi.Ministral.FitFor(SamplePc.Weak.Snapshot.MemoryTotal));
+        Assert.Equal(AiFit.TooHeavy, AiAdvice.FitFor(SampleAi.Ministral, new PcStrength(SamplePc.Weak.Snapshot.MemoryTotal, 0)));
     }
 
     [AvaloniaFact]
@@ -320,6 +321,43 @@ public sealed class AiChoiceTests
         Assert.False(choice.Suggestion.CanInstall);
     }
 
+    [AvaloniaFact]
+    public void WithoutABigGraphicsCardTheLightAiIsAdvised()
+    {
+        using var scene = Choose(SampleAi.OnlySoftware, out var choice);
+        Assert.Equal(["Light", "Balanced", "Powerful"], choice.Suggestions.Select(one => one.Level));
+        Assert.Equal("Light", Assert.Single(choice.Suggestions, one => one.IsBest).Level);
+        Assert.Same(choice.Suggestions[0], choice.Suggestion);
+        Assert.StartsWith("The fastest on your PC", choice.Suggestion!.Why, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public void TheLevelChosenByTheUserIsKeptAndDownloaded()
+    {
+        using var scene = Choose(SampleAi.OnlySoftware, out var choice);
+        choice.Suggestions[1].IsSelected = true;
+        Assert.Same(choice.Suggestions[1], choice.Suggestion);
+        Assert.False(choice.Suggestions[0].IsSelected);
+        choice.SearchAgainCommand.Execute(null);
+        Scene.Settle();
+        Assert.Same(choice.Suggestions[1], choice.Suggestion);
+        Assert.Empty(scene.Ai.Installed);
+
+        Download(scene, choice);
+        Assert.False(choice.CanChangeLevel);
+        Assert.Equal([choice.Suggestions[1].Model.Id], scene.Ai.Suggested.Select(one => one.Model.Id));
+    }
+
+    [AvaloniaFact]
+    public void AGraphicsCardThatDoesNotAnswerBlocksNothing()
+    {
+        using var scene = new Scene(state: SamplePc.Calm);
+        scene.Hardware.Broken.Add(PartKind.Graphics);
+        scene.OpenAssistant(SampleAi.One).ChooseAiCommand.Execute(null);
+        Scene.Settle();
+        Assert.Equal("Light", Assert.Single(scene.Assistant.Choice.Suggestions, one => one.IsBest).Level);
+    }
+
     private static string OpinionOf(AiChoiceViewModel choice, LocalModel model) => choice.Cards.Single(card => card.Model == model).Opinion;
 
     private static AiSearch OnlyLmStudio { get; } = SampleAi.Nothing with
@@ -337,9 +375,10 @@ public sealed class AiChoiceTests
         return choice.Suggestion;
     }
 
-    private static Scene Choose(AiSearch search, out AiChoiceViewModel choice, SampleState? state = null, TimeProvider? clock = null)
+    private static Scene Choose(AiSearch search, out AiChoiceViewModel choice, SampleState? state = null, TimeProvider? clock = null, ExamplePc? pc = null)
     {
         var scene = new Scene(state: state ?? SamplePc.Calm, clock: clock);
+        scene.Hardware.Pc = pc ?? ExamplePc.Laptop;
         scene.OpenAssistant(search).ChooseAiCommand.Execute(null);
         Scene.Settle();
         choice = scene.Assistant.Choice;

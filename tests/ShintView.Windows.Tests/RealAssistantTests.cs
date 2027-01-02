@@ -26,7 +26,7 @@ public sealed class RealAssistantTests(ITestOutputHelper output)
         Assert.SkipWhen(Model is null, "This test needs a real AI. It runs in the workflow of [ia].");
         var cancellation = TestContext.Current.CancellationToken;
         var suggestion = new SuggestedAi(new LocalModel(Model, Model, AiSoftware.Ollama, 1, 1), new Uri("https://ollama.com"));
-        using var ai = new LocalAi(new AiPlaces(() => null), suggestion);
+        using var ai = new LocalAi(new AiPlaces(() => null), [suggestion]);
 
         Assert.Equal(SoftwareState.Closed, StateOf(await ai.FindAsync(null, cancellation)));
         Assert.True(await ai.OpenAsync(AiSoftware.Ollama));
@@ -36,13 +36,13 @@ public sealed class RealAssistantTests(ITestOutputHelper output)
         using (var stop = new CancellationTokenSource())
         {
             var early = new Reached(percent => { if (percent > 2) { stop.Cancel(); } });
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ai.InstallAsync(AiSoftware.Ollama, early, stop.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ai.InstallAsync(suggestion, AiSoftware.Ollama, early, stop.Token));
         }
 
         Assert.DoesNotContain((await ai.FindAsync(null, cancellation)).Models, model => model.Id == Model);
         output.WriteLine($"Stopped after {watch.Elapsed.TotalSeconds:0} s: nothing installed");
         var highest = 0.0;
-        Assert.Equal(AiInstall.Done, await ai.InstallAsync(AiSoftware.Ollama, new Reached(percent => highest = Math.Max(highest, percent)), cancellation));
+        Assert.Equal(AiInstall.Done, await ai.InstallAsync(suggestion, AiSoftware.Ollama, new Reached(percent => highest = Math.Max(highest, percent)), cancellation));
         Assert.Equal(100, highest, 0.01);
         var model = (await ai.FindAsync(null, cancellation)).Models.Single(found => found.Id == Model);
         Assert.Equal(AiProblem.None, model.Problem);

@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ShintView.App.Theme;
+using ShintView.Core.Alerts;
 using ShintView.Core.Assistant;
 using ShintView.Core.Services;
 
@@ -23,7 +24,6 @@ public sealed partial class SuggestionViewModel(
     SuggestedAi suggestion,
     AssistantServices services,
     Func<DialogViewModel, Task<bool>> ask,
-    Func<(long Total, long Free)> memory,
     Func<Task> searchAgain,
     Action<AcceptedAction> remember) : ObservableObject
 {
@@ -52,7 +52,43 @@ public sealed partial class SuggestionViewModel(
     [NotifyPropertyChangedFor(nameof(Problem), nameof(HasProblem))]
     public partial bool IsStillMissing { get; private set; }
 
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Opinion), nameof(OpinionLevel))]
+    public partial AiFit Fit { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Why))]
+    public partial bool IsBest { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Why))]
+    public partial bool IsFast { get; private set; }
+
     public LocalModel Model => suggestion.Model;
+
+    public bool IsTested => suggestion.IsTested;
+
+    public string Level => Text[suggestion.Level switch
+    {
+        AiLevel.Light => "ai.level.light",
+        AiLevel.Balanced => "ai.level.balanced",
+        _ => "ai.level.powerful",
+    }];
+
+    public string Opinion => AiCard.OpinionOf(Fit);
+
+    public AlertLevel OpinionLevel => AiCard.LevelOf(Fit);
+
+    public string Why => Text[(IsBest, IsFast) switch
+    {
+        (true, true) => "ai.level.why.graphics",
+        (true, false) => "ai.level.why.light",
+        (false, true) => "ai.level.about.fast",
+        _ => suggestion.Level == AiLevel.Light ? "ai.level.about.light" : "ai.level.about.slow",
+    }];
 
     public bool HasJustInstalled { get; private set; }
 
@@ -109,10 +145,17 @@ public sealed partial class SuggestionViewModel(
 
     public bool Is(LocalModel model) => suggestion.Is(model);
 
+    public bool Is(SuggestedAi? other) => suggestion == other;
+
+    public override string ToString() => string.Join(", ", new[] { Level, Name, Opinion, IsBest ? Text["ai.level.best"] : null }.Where(text => text is not null));
+
     public void Translate() => OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(null));
 
-    public void Refresh(AiSearch search)
+    public void Refresh(AiSearch search, PcStrength pc, bool isBest)
     {
+        Fit = AiAdvice.FitFor(Model, pc);
+        IsFast = AiAdvice.IsFast(Model, pc);
+        IsBest = isBest;
         _software = search.Software.FirstOrDefault(found => found.State == SoftwareState.Running && suggestion.IdFor(found.Software) is not null)?.Software;
         _hasClosedSoftware = !search.HasOpenSoftware
             && search.Software.Any(found => found.State == SoftwareState.Closed && suggestion.IdFor(found.Software) is not null);
@@ -126,7 +169,7 @@ public sealed partial class SuggestionViewModel(
         {
             State = SuggestionState.AlreadyHere;
         }
-        else if (Model.FitFor(memory().Total) == AiFit.TooHeavy)
+        else if (Fit == AiFit.TooHeavy)
         {
             State = SuggestionState.TooHeavy;
         }
@@ -192,7 +235,7 @@ public sealed partial class SuggestionViewModel(
 
         try
         {
-            var result = await services.Ai.InstallAsync(software, new Progress<double>(Follow), install.Token);
+            var result = await services.Ai.InstallAsync(suggestion, software, new Progress<double>(Follow), install.Token);
             State = result switch
             {
                 AiInstall.Done => SuggestionState.AlreadyHere,

@@ -35,7 +35,7 @@ public sealed class Scene : IDisposable
         Application.Current!.RequestedThemeVariant = theme ?? ThemeVariant.Dark;
         State = state ?? SamplePc.High;
         Disk = disk ?? new SampleDiskActions();
-        Ai.Suggestion = suggestsAnAi ? Ai.Suggestion : null;
+        Ai.Suggestions = suggestsAnAi ? Ai.Suggestions : [];
         Shell = new ShellViewModel(
             new Preferences(new AppSettings { HasFinishedWelcome = !isFirstLaunch }),
             new AppServices(Programs, Disk, Sounds, new SampleIcons(), Updates, Hardware, new AnalysisServices(Analysis, Pages) { Clock = clock ?? TimeProvider.System })

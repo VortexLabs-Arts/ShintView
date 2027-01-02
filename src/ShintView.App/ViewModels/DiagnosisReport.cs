@@ -59,7 +59,7 @@ public static class DiagnosisReport
             ? diagnosis with { Program = program with { Name = Texts.Current["report.program"] } }
             : diagnosis;
 
-    private static async Task<PcPart?> ReadAsync(IHardware hardware, PartKind kind)
+    public static async Task<PcPart?> ReadAsync(IHardware hardware, PartKind kind)
     {
         try
         {
@@ -67,7 +67,7 @@ public static class DiagnosisReport
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            System.Diagnostics.Trace.TraceError("{0} cannot be read for the diagnosis: {1}", kind, error);
+            System.Diagnostics.Trace.TraceError("{0} cannot be read: {1}", kind, error);
             return null;
         }
     }

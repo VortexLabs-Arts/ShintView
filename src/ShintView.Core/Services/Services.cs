@@ -184,7 +184,7 @@ public enum AiInstall
 
 public interface ILocalAi
 {
-    SuggestedAi? Suggestion { get; }
+    IReadOnlyList<SuggestedAi> Suggestions { get; }
 
     Task<AiSearch> FindAsync(string? address, CancellationToken cancellation);
 
@@ -200,7 +200,7 @@ public interface ILocalAi
 
     Task ReleaseAsync(LocalModel model);
 
-    Task<AiInstall> InstallAsync(AiSoftware software, IProgress<double> progress, CancellationToken cancellation);
+    Task<AiInstall> InstallAsync(SuggestedAi suggestion, AiSoftware software, IProgress<double> progress, CancellationToken cancellation);
 }
 
 public interface IStartupPrograms

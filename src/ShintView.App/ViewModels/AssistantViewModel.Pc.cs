@@ -42,7 +42,8 @@ public sealed partial class AssistantViewModel
 
         var checks = PcChecks.Of(analysis).Where(check => PcChecks.IsAboutSecurity(check.Kind)).OrderByDescending(check => check.Result == CheckResult.Watch).ToArray();
         answer.Headline = checks.Any(check => check.Result == CheckResult.Watch) ? CheckText.Headline(checks) : Text["check.headline.partial"];
-        answer.Detail = $"{CheckText.Date(analysis)}. {Text["components.security.note"]}";
+        answer.Detail = CheckText.Date(analysis);
+        answer.Note = Text["components.security.note"];
         answer.Rows =
         [
             .. checks.Select(check => new AnswerRow(CheckText.NameOf(check, analysis), null, "")

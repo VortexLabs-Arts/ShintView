@@ -745,6 +745,19 @@ public sealed class CaptureTests
         scene.Ai.Reply = new AssistantReply(AssistantTopic.Security);
         scene.Ask(isFrench ? "désactive avast" : "turn off avast");
         Save(scene, "12-assistant-33-securite", theme, language);
+
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Components);
+        scene.Ask(isFrench ? "fais-moi la liste de mes composants en texte" : "list my components as text");
+        Save(scene, "12-assistant-34-composants", theme, language, height: 1040);
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.SecurityCheck);
+        scene.Ask(isFrench ? "mon antivirus est-il activé ?" : "is my antivirus on?");
+        Save(scene, "12-assistant-35-protections", theme, language, height: 1040);
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.FreeSpace);
+        scene.Ask(isFrench ? "il me reste combien de place ?" : "how much space is left?");
+        Save(scene, "12-assistant-36-place-libre", theme, language);
+        scene.Ai.Reply = new AssistantReply(AssistantTopic.Unsure);
+        scene.Ask(isFrench ? "montre-moi le truc" : "show me the thing");
+        Save(scene, "12-assistant-37-questions-proches", theme, language);
     }
 
     [AvaloniaTheory]

@@ -32,15 +32,15 @@ public sealed class LocalAi : ILocalAi, IDisposable
     private OpenAiConnection? _other;
     private Turn? _last;
 
-    public LocalAi(IAiPlaces places, SuggestedAi? suggestion, Uri? ollama = null, Uri? lmStudio = null)
+    public LocalAi(IAiPlaces places, IReadOnlyList<SuggestedAi> suggestions, Uri? ollama = null, Uri? lmStudio = null)
     {
         _places = places;
-        Suggestion = suggestion;
+        Suggestions = suggestions;
         _ollama = new OllamaConnection(new LocalServer(ollama ?? OllamaAddress));
         _lmStudio = new LmStudioConnection(new LocalServer(lmStudio ?? LmStudioAddress), places);
     }
 
-    public SuggestedAi? Suggestion { get; }
+    public IReadOnlyList<SuggestedAi> Suggestions { get; }
 
     public TimeSpan TrialTime { get; init; } = TimeSpan.FromMinutes(4);
 
@@ -95,7 +95,7 @@ public sealed class LocalAi : ILocalAi, IDisposable
 
         return new AiSearch(
             software,
-            [.. models.Select(model => Suggestion?.Is(model) == true ? model with { Name = Suggestion.Model.Name } : model)],
+            [.. models.Select(model => Suggestions.FirstOrDefault(one => one.Is(model)) is { } known ? model with { Name = known.Model.Name } : model)],
             await lone.ConfigureAwait(false));
     }
 
@@ -236,15 +236,15 @@ public sealed class LocalAi : ILocalAi, IDisposable
     public Task ReleaseAsync(LocalModel model) =>
         ConnectionOf(model)?.ReleaseAsync(model, CancellationToken.None) ?? Task.CompletedTask;
 
-    public async Task<AiInstall> InstallAsync(AiSoftware software, IProgress<double> progress, CancellationToken cancellation)
+    public async Task<AiInstall> InstallAsync(SuggestedAi suggestion, AiSoftware software, IProgress<double> progress, CancellationToken cancellation)
     {
-        if (Suggestion?.IdFor(software) is not { } id)
+        if (suggestion.IdFor(software) is not { } id)
         {
             return AiInstall.Cut;
         }
 
         AiConnection connection = software == AiSoftware.Ollama ? _ollama : _lmStudio;
-        var end = await connection.InstallAsync(id, Suggestion.Model.Size, new Rising(progress), cancellation).ConfigureAwait(false);
+        var end = await connection.InstallAsync(id, suggestion.Model.Size, new Rising(progress), cancellation).ConfigureAwait(false);
         if (end == AiInstall.Done)
         {
             progress.Report(100);

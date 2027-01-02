@@ -48,13 +48,6 @@ public sealed record LocalModel(string Id, string Name, AiSoftware Software, lon
     public bool CanThink { get; init; }
 
     public Uri? Address { get; init; }
-
-    public AiFit FitFor(long totalMemory) => ((double)MemoryNeeded / totalMemory) switch
-    {
-        <= 0.4 => AiFit.Good,
-        <= 0.7 => AiFit.Heavy,
-        _ => AiFit.TooHeavy,
-    };
 }
 
 public sealed record SoftwareFound(AiSoftware Software, SoftwareState State);
@@ -70,11 +63,33 @@ public sealed record AiSearch(
 
 public sealed record SuggestedAi(LocalModel Model, Uri Page)
 {
-    public static readonly SuggestedAi Tested = new(
-        new LocalModel("ministral-3:3b", "Ministral 3 3B", AiSoftware.Ollama, 2_953_840_808, 4_130_920_129),
-        new Uri("https://ollama.com/library/ministral-3")) { LmStudioId = "mistralai/ministral-3-3b" };
+    private static readonly Uri Ministral = new("https://ollama.com/library/ministral-3");
+
+    public static IReadOnlyList<SuggestedAi> All { get; } =
+    [
+        new(new LocalModel("ministral-3:3b", "Ministral 3 3B", AiSoftware.Ollama, 2_953_840_808, 4_130_920_129), Ministral)
+        {
+            LmStudioId = "mistralai/ministral-3-3b",
+            IsTested = true,
+        },
+        new(new LocalModel("ministral-3:8b", "Ministral 3 8B", AiSoftware.Ollama, 6_000_000_000, 7_500_000_000), Ministral)
+        {
+            Level = AiLevel.Balanced,
+            LmStudioId = "mistralai/ministral-3-8b",
+        },
+        new(new LocalModel("ministral-3:14b", "Ministral 3 14B", AiSoftware.Ollama, 9_100_000_000, 11_000_000_000), Ministral)
+        {
+            Level = AiLevel.Powerful,
+            LmStudioId = "mistralai/ministral-3-14b",
+        },
+    ];
+
+    public AiLevel Level { get; init; }
 
     public string? LmStudioId { get; init; }
+
+    /// <summary>True only when this AI passed every question of the tests with ShintView, as said in docs/DEVELOPPEMENT.md.</summary>
+    public bool IsTested { get; init; }
 
     public string? IdFor(AiSoftware software) => software switch
     {

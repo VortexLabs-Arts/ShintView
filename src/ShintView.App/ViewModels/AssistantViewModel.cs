@@ -35,7 +35,8 @@ public sealed record AssistantDoors(
     Action OpenComponents,
     PastViewModel? Changes,
     Action OpenChanges,
-    Action Updates);
+    Action Updates,
+    Func<Task<long>> Graphics);
 
 public sealed record JournalRow(string Time, string Text);
 
@@ -85,7 +86,7 @@ public sealed partial class AssistantViewModel : PageViewModel
         _ask = ask;
         _doors = doors;
         _journal = journal;
-        Choice = new AiChoiceViewModel(services, ask, ReadMemory, Connect, journal.Add);
+        Choice = new AiChoiceViewModel(services, ask, ReadMemory, doors.Graphics, Connect, journal.Add);
         Choice.PropertyChanged += (_, change) =>
         {
             if (change.PropertyName is nameof(AiChoiceViewModel.IsSearching))

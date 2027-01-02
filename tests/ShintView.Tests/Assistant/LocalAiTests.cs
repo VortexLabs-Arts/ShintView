@@ -23,7 +23,7 @@ public sealed class LocalAiTests : IAsyncDisposable
     [Fact]
     public async Task NoAiIsFoundOnAnEmptyPc()
     {
-        using var ai = new LocalAi(_places, null, Nobody, Nobody);
+        using var ai = new LocalAi(_places, [], Nobody, Nobody);
         var search = await ai.FindAsync(null, Cancellation);
         Assert.Empty(search.Models);
         Assert.All(search.Software, found => Assert.Equal(SoftwareState.Missing, found.State));
@@ -34,7 +34,7 @@ public sealed class LocalAiTests : IAsyncDisposable
     {
         _places.Installed.Add(AiSoftware.LmStudio);
         _places.LoneFiles = ["alone.gguf"];
-        using var ai = new LocalAi(_places, null, Nobody, Nobody);
+        using var ai = new LocalAi(_places, [], Nobody, Nobody);
         var search = await ai.FindAsync(null, Cancellation);
         Assert.Equal([SoftwareState.Missing, SoftwareState.Closed], search.Software.Select(found => found.State));
         Assert.Equal(["alone.gguf"], search.LoneFiles);
@@ -113,7 +113,7 @@ public sealed class LocalAiTests : IAsyncDisposable
     [InlineData("https://127.0.0.1:11434")]
     [InlineData("http://127.0.0.1.example.com")]
     public void AnAddressElsewhereCannotEvenBePrepared(string address) =>
-        Assert.Throws<ArgumentException>(() => new LocalAi(_places, null, new Uri(address), Nobody));
+        Assert.Throws<ArgumentException>(() => new LocalAi(_places, [], new Uri(address), Nobody));
 
     [Fact]
     public async Task AClosedListAndNumbersAreSentAndNothingAboutThePc()
@@ -221,7 +221,7 @@ public sealed class LocalAiTests : IAsyncDisposable
     public async Task ASlowAnswerIsAbandoned()
     {
         _server.Silent.Add("/api/chat");
-        using var ai = new LocalAi(_places, null, _server.Address, Nobody) { AnswerTime = TimeSpan.FromMilliseconds(300) };
+        using var ai = new LocalAi(_places, [], _server.Address, Nobody) { AnswerTime = TimeSpan.FromMilliseconds(300) };
         Assert.Null(await ai.AskAsync(await FindAsync(ai), Question("ram"), Cancellation));
     }
 
@@ -373,9 +373,9 @@ public sealed class LocalAiTests : IAsyncDisposable
     {
         _server.Answers["/api/pull"] = lines.Replace('|', '\n');
         var suggestion = new SuggestedAi(new LocalModel("small:3b", "Small", AiSoftware.Ollama, 1, 1), new Uri("https://ollama.com"));
-        using var ai = new LocalAi(_places, suggestion, _server.Address, Nobody);
+        using var ai = new LocalAi(_places, [suggestion], _server.Address, Nobody);
         var reached = new Reached();
-        Assert.Equal(end, await ai.InstallAsync(AiSoftware.Ollama, reached, Cancellation));
+        Assert.Equal(end, await ai.InstallAsync(suggestion, AiSoftware.Ollama, reached, Cancellation));
         Assert.Equal(end == AiInstall.Done ? 100 : lines.Contains("completed") ? 40 : 0, reached.Percent);
         Assert.Contains("small:3b", _server.Asked.Single(asked => asked.Path == "/api/pull").Body, StringComparison.Ordinal);
     }
@@ -394,9 +394,9 @@ public sealed class LocalAiTests : IAsyncDisposable
             """{"status":"verifying sha256 digest"}""",
             """{"status":"success"}""");
         var suggestion = new SuggestedAi(new LocalModel("small:3b", "Small", AiSoftware.Ollama, 1000, 1), new Uri("https://ollama.com"));
-        using var ai = new LocalAi(_places, suggestion, _server.Address, Nobody);
+        using var ai = new LocalAi(_places, [suggestion], _server.Address, Nobody);
         var reached = new Reached();
-        Assert.Equal(AiInstall.Done, await ai.InstallAsync(AiSoftware.Ollama, reached, Cancellation));
+        Assert.Equal(AiInstall.Done, await ai.InstallAsync(suggestion, AiSoftware.Ollama, reached, Cancellation));
         Assert.Equal([2, 50, 99.2, 99.4, 100], reached.All.Select(percent => Math.Round(percent, 3)));
     }
 
@@ -405,9 +405,9 @@ public sealed class LocalAiTests : IAsyncDisposable
     {
         _server.Silent.Add("/api/pull");
         var suggestion = new SuggestedAi(new LocalModel("small:3b", "Small", AiSoftware.Ollama, 1, 1), new Uri("https://ollama.com"));
-        using var ai = new LocalAi(_places, suggestion, _server.Address, Nobody);
+        using var ai = new LocalAi(_places, [suggestion], _server.Address, Nobody);
         using var stop = new CancellationTokenSource(200);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ai.InstallAsync(AiSoftware.Ollama, new Progress<double>(), stop.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ai.InstallAsync(suggestion, AiSoftware.Ollama, new Progress<double>(), stop.Token));
     }
 
     [Fact]
@@ -431,7 +431,7 @@ public sealed class LocalAiTests : IAsyncDisposable
             {"models":[{"type":"{{type}}","key":"maker/small-3b","display_name":"Small 3B","size_bytes":{{size}},"format":"gguf","loaded_instances":[],
             "capabilities":{"trained_for_tool_use":{{(usesTools ? "true" : "false")}} } }]}
             """;
-        using var ai = new LocalAi(_places, null, Nobody, _server.Address);
+        using var ai = new LocalAi(_places, [], Nobody, _server.Address);
         var model = Assert.Single((await ai.FindAsync(null, Cancellation)).Models);
         Assert.Equal(problem, model.Problem);
         if (!isAlone)
@@ -450,7 +450,7 @@ public sealed class LocalAiTests : IAsyncDisposable
         _server.Answers["/v1/chat/completions"] = """
             {"choices":[{"message":{"role":"assistant","tool_calls":[{"id":"7","type":"function","function":{"name":"close_program","arguments":"{\"number\":101}"}}]}}]}
             """;
-        using var ai = new LocalAi(_places, null, Nobody, _server.Address);
+        using var ai = new LocalAi(_places, [], Nobody, _server.Address);
         var model = Assert.Single((await ai.FindAsync(null, Cancellation)).Models);
         Assert.Equal(Chrome, (await ai.AskAsync(model, Question("ferme chrome"), Cancellation))!.Subject);
         await ai.ReleaseAsync(model);
@@ -462,7 +462,7 @@ public sealed class LocalAiTests : IAsyncDisposable
     {
         _server.Status = 401;
         _server.Answers["/api/v1/models"] = "{}";
-        using var ai = new LocalAi(_places, null, Nobody, _server.Address);
+        using var ai = new LocalAi(_places, [], Nobody, _server.Address);
         Assert.Equal(SoftwareState.Locked, (await ai.FindAsync(null, Cancellation)).Software[1].State);
     }
 
@@ -484,7 +484,7 @@ public sealed class LocalAiTests : IAsyncDisposable
             new(@"C:\models\maker\Muse-30B-GGUF\Muse-Glimmer-30B-IQ4_XS-00002-of-00002.gguf", 1000),
             new(@"C:\models\maker\Nomic\nomic-embed-text-v2.f16.gguf", 10),
         ];
-        using var ai = new LocalAi(_places, null, Nobody, Nobody);
+        using var ai = new LocalAi(_places, [], Nobody, Nobody);
         var search = await ai.FindAsync(null, Cancellation);
         Assert.Equal(
             [(AiSoftware.LmStudio, hasStudio ? SoftwareState.Closed : SoftwareState.Missing), (AiSoftware.Bionic, SoftwareState.Closed)],
@@ -522,7 +522,7 @@ public sealed class LocalAiTests : IAsyncDisposable
         }
 
         AnswerLikeLmStudio();
-        using var ai = new LocalAi(_places, SuggestedAi.Tested, Nobody, _server.Address);
+        using var ai = new LocalAi(_places, SuggestedAi.All, Nobody, _server.Address);
         var search = await ai.FindAsync(null, Cancellation);
         Assert.Equal(
             [(AiSoftware.LmStudio, studio), (AiSoftware.Bionic, bionic)], search.Software.Skip(1).Select(found => (found.Software, found.State)));
@@ -539,7 +539,7 @@ public sealed class LocalAiTests : IAsyncDisposable
         _server.Answers["/v1/chat/completions"] = """
             {"choices":[{"message":{"role":"assistant","tool_calls":[{"id":"7","type":"function","function":{"name":"close_program","arguments":"{\"number\":101}"}}]}}]}
             """;
-        using var ai = new LocalAi(_places, null, Nobody, _server.Address);
+        using var ai = new LocalAi(_places, [], Nobody, _server.Address);
         var model = Assert.Single((await ai.FindAsync(null, Cancellation)).Models);
         Assert.Equal(Chrome, (await ai.AskAsync(model, Question("ferme chrome"), Cancellation))!.Subject);
 
@@ -556,7 +556,7 @@ public sealed class LocalAiTests : IAsyncDisposable
         AiSoftware[] others = [AiSoftware.Jan, AiSoftware.Gpt4All, AiSoftware.AnythingLlm, AiSoftware.Msty];
         _places.Installed.UnionWith(others);
         _places.Files[AiSoftware.Jan] = [new(@"C:\Jan\data\llamacpp\models\maker\Jan-v4-4B\model.gguf", 2000)];
-        using var ai = new LocalAi(_places, null, Nobody, Nobody);
+        using var ai = new LocalAi(_places, [], Nobody, Nobody);
         var search = await ai.FindAsync(null, Cancellation);
         Assert.Equal(others, search.Software.Where(found => found.State == SoftwareState.Unused).Select(found => found.Software));
         Assert.False(search.HasOnlyClosedSoftware);
@@ -574,7 +574,7 @@ public sealed class LocalAiTests : IAsyncDisposable
         _places.ModelFiles[@"D:\AI\small.gguf"] = 2000;
         _server.Answers["/v1/models"] = """{"data":[{"id":"small"}]}""";
         _server.Answers["/props"] = properties;
-        using var ai = new LocalAi(_places, null, Nobody, Nobody);
+        using var ai = new LocalAi(_places, [], Nobody, Nobody);
         var model = Assert.Single((await ai.FindAsync($"localhost:{_server.Address.Port}", Cancellation)).Models);
         Assert.Equal(problem, model.Problem);
     }
@@ -598,7 +598,7 @@ public sealed class LocalAiTests : IAsyncDisposable
 
     private static async Task<LocalModel> FindAsync(LocalAi ai) => Assert.Single((await ai.FindAsync(null, Cancellation)).Models);
 
-    private LocalAi Ollama() => new(_places, null, _server.Address, Nobody);
+    private LocalAi Ollama() => new(_places, [], _server.Address, Nobody);
 
     private sealed class Reached : IProgress<double>
     {
