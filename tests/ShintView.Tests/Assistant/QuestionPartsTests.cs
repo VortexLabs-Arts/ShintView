@@ -30,6 +30,21 @@ public sealed class QuestionPartsTests
     [InlineData(", ; ?")]
     public void ADoubtNeverCuts(string question) => Assert.Equal([question], QuestionParts.Of(question));
 
+    [Fact]
+    public void TheKnownDetailsAreCutAsExpected()
+    {
+        foreach (var known in JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Assistant", "questions-details.json"))).RootElement.EnumerateArray())
+        {
+            var question = known.GetProperty("question").GetString()!;
+            var parts = QuestionParts.Of(question);
+            Assert.Equal((question, known.GetProperty("expected").GetArrayLength()), (question, parts.Count));
+            foreach (var (part, expected) in parts.Zip(known.GetProperty("expected").EnumerateArray().Select(one => one.GetString()!.Split(':'))))
+            {
+                Assert.Equal((part, string.Join(':', expected[0] == "list_components" ? expected[1..] : [])), (part, string.Join(':', expected[0] == "list_components" ? AskedParts.In(part) : [])));
+            }
+        }
+    }
+
     [Theory]
     [InlineData("questions.json")]
     [InlineData("questions-nouvelles.json")]

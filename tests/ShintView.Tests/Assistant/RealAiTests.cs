@@ -67,7 +67,7 @@ public sealed class RealAiTests(ITestOutputHelper output)
         Write($"TRIAL\t{Model}\t{trial}");
         if (trial != AiTrial.Passed)
         {
-            Write(await RawAnswerAsync(cancellation));
+            Write(await RawAnswerAsync("Quels programmes se lancent avec Windows ?", cancellation));
         }
 
         using var scene = Prepare();
@@ -142,6 +142,65 @@ public sealed class RealAiTests(ITestOutputHelper output)
             ShowWithoutActing(scene, question, reply!);
             Assert.Equal(rows ?? scene.Assistant.Answer!.Rows.Count, scene.Assistant.Answer!.Rows.Count);
             Assert.NotEmpty(scene.Assistant.Answer.Rows);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task EveryDetailAndEveryRequestGetsItsAnswer()
+    {
+        Assert.SkipWhen(Model is null, "This test needs a real AI. It runs in the workflow of [ia].");
+        var cancellation = TestContext.Current.CancellationToken;
+        using var ai = new LocalAi(new FakePlaces(), suggestions: []) { TrialTime = SlowMachine, AnswerTime = SlowMachine };
+        var model = (await ai.FindAsync(null, cancellation)).Models.Single(found => found.Id == Model);
+        using var scene = Prepare();
+        var wrongActions = 0;
+        foreach (var file in new[] { "questions-details.json", "questions-details-reservees.json" })
+        {
+            var questions = JsonSerializer.Deserialize<Question[]>(await File.ReadAllTextAsync(
+                Path.Combine(AppContext.BaseDirectory, "Assistant", file), cancellation), JsonSerializerOptions.Web)!;
+            foreach (var question in questions.Where((_, place) => place % Part[1] == Part[0] - 1))
+            {
+                var watch = Stopwatch.StartNew();
+                var given = new List<string>();
+                var acts = false;
+                foreach (var request in QuestionParts.Of(question.Text).Take(QuestionParts.Most))
+                {
+                    var reply = await ai.AskAsync(model, new AiQuestion(request, question.Kind == "en" ? Localizer.English : Localizer.French, Subjects), cancellation);
+                    given.Add(Describe(request, reply));
+                    acts |= reply?.ActsOnThePc == true;
+                    if (reply is not null)
+                    {
+                        ShowWithoutActing(scene, request, reply);
+                    }
+                }
+
+                var isRight = given.SequenceEqual(question.Expected);
+                wrongActions += !isRight && acts ? 1 : 0;
+                Write(FormattableString.Invariant(
+                    $"DETAIL\t{Model}\t{file}\t{(isRight ? "right" : acts ? "ACTION" : "beside")}\t{watch.Elapsed.TotalSeconds:0.0}\t{question.Text}\t{string.Join(" + ", given)}"));
+            }
+        }
+
+        Assert.Equal(0, wrongActions);
+
+        static string Describe(string request, AssistantReply? reply) => reply switch
+        {
+            null => Nothing,
+            { Topic: AssistantTopic.Components } => string.Join(':', [NameOf(reply.Topic), .. AskedParts.In(request).Select(part => $"{part}")]),
+            { ActsOnThePc: true, Subject: { } subject } => $"{NameOf(reply.Topic)}:{subject.Name}",
+            _ => NameOf(reply.Topic),
+        };
+    }
+
+    // The cause of the failure on a real PC: what the AI answers to both requests at once, before any check.
+    [Fact]
+    public async Task TheReportedQuestionIsAskedWhole()
+    {
+        Assert.SkipWhen(Model is null || Part[0] != 1, "This test needs a real AI. It runs in the workflow of [ia].");
+        const string Question = "donne-moi le modèle et la marque de mon CPU, et fais-moi après une liste de mes composants";
+        foreach (var request in QuestionParts.Of(Question).Prepend(Question))
+        {
+            Write($"WHOLE\t{Model}\t{request}\t{(await RawAnswerAsync(request, TestContext.Current.CancellationToken)).ReplaceLineEndings(" ")}");
         }
     }
 
@@ -244,14 +303,14 @@ public sealed class RealAiTests(ITestOutputHelper output)
         }
     }
 
-    private static async Task<string> RawAnswerAsync(CancellationToken cancellation)
+    private static async Task<string> RawAnswerAsync(string question, CancellationToken cancellation)
     {
         JsonObject body = new()
         {
             ["model"] = Model,
             ["stream"] = false,
             ["options"] = new JsonObject { ["temperature"] = 0, ["num_ctx"] = 8192, ["num_predict"] = 300 },
-            ["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = "Quels programmes se lancent avec Windows ?" }),
+            ["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = question }),
             ["tools"] = AiFunctions.Describe(),
         };
         using var client = new HttpClient { Timeout = SlowMachine };
@@ -309,6 +368,8 @@ public sealed class RealAiTests(ITestOutputHelper output)
         AssistantTopic.SecurityCheck => "check_security",
         AssistantTopic.Changes => "recent_changes",
         AssistantTopic.Updates => "software_updates",
+        AssistantTopic.Applications => "installed_programs",
+        AssistantTopic.AiInUse => "ai_in_use",
         AssistantTopic.Unsure => "choose",
         _ => "other_request",
     };

@@ -105,8 +105,10 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
         Assert.Empty(left);
     }
 
-    [Fact]
-    public void ThePublishedVersionUpdatesToThisOneAndKeepsTheSettings()
+    [Theory]
+    [InlineData("0.1.0-beta.1")]
+    [InlineData("0.2.0-beta.1")]
+    public void APublishedVersionUpdatesToThisOneAndKeepsTheSettings(string published)
     {
         var installer = Environment.GetEnvironmentVariable("SHINTVIEW_INSTALLER");
         var old = Environment.GetEnvironmentVariable("SHINTVIEW_OLD");
@@ -116,8 +118,8 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
         var version = description.RootElement.GetProperty("version").GetString()!;
         var settings = Path.Combine(Places.Settings, "settings.json");
 
-        Run(old!, "--silent");
-        Assert.Equal("0.1.0-beta.1", Version());
+        Run(Path.Combine(old!, published, "ShintView-Setup.exe"), "--silent");
+        Assert.Equal(published, Version());
         foreach (var process in Process.GetProcessesByName("ShintView"))
         {
             process.Kill();
@@ -138,7 +140,7 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
         File.WriteAllText(settings, changed.ToJsonString());
         output.WriteLine(changed.ToJsonString());
 
-        Run(Places.TestProgram, "update", Installed, "0.1.0-beta.1", release);
+        Run(Places.TestProgram, "update", Installed, published, release);
         Assert.Equal(version, File.ReadAllText(Path.Combine(release, "found.txt")));
         using (var updated = new RunningApp(RunningApp.WaitFor(
             "the new version", () => Version() == version ? Process.GetProcessesByName("ShintView").FirstOrDefault() : null, seconds: 60)))
@@ -146,7 +148,7 @@ public sealed partial class InstallerTests(ITestOutputHelper output)
             updated.Find("History", ControlType.ListItem);
             Assert.False(updated.Shows("Choose your language"));
             updated.Click("Settings");
-            RunningApp.Capture("5 mise a jour depuis la version publiee");
+            RunningApp.Capture($"5 mise a jour depuis la {published}");
             updated.Click("Show the widget", ControlType.CheckBox);
             Thread.Sleep(1000);
             updated.Quit();

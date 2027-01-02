@@ -91,15 +91,17 @@ jobs:
           tools/pack.ps1
           "SHINTVIEW_INSTALLER=${{ github.workspace }}/artifacts/release/ShintView-Setup.exe" >> $env:GITHUB_ENV
           "SHINTVIEW_NEXT=${{ github.workspace }}/artifacts/next" >> $env:GITHUB_ENV
-      - name: Installateur déjà publié, pour tester la mise à jour
+      - name: Installateurs déjà publiés, pour tester la mise à jour
         if: matrix.part.id == 'installateur'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v0.1.0-beta.1 --pattern 'ShintView-Setup.exe*' --dir artifacts/old
-          $hash = (Get-FileHash artifacts/old/ShintView-Setup.exe).Hash
-          if (-not (Get-Content -Raw artifacts/old/ShintView-Setup.exe.sha256).StartsWith($hash, 'OrdinalIgnoreCase')) { throw 'The published installer changed.' }
-          "SHINTVIEW_OLD=${{ github.workspace }}/artifacts/old/ShintView-Setup.exe" >> $env:GITHUB_ENV
+          foreach ($version in '0.1.0-beta.1', '0.2.0-beta.1') {
+            gh release download "v$version" --pattern 'ShintView-Setup.exe*' --dir "artifacts/old/$version"
+            $hash = (Get-FileHash "artifacts/old/$version/ShintView-Setup.exe").Hash
+            if (-not (Get-Content -Raw "artifacts/old/$version/ShintView-Setup.exe.sha256").StartsWith($hash, 'OrdinalIgnoreCase')) { throw "The published installer of $version changed." }
+          }
+          "SHINTVIEW_OLD=${{ github.workspace }}/artifacts/old" >> $env:GITHUB_ENV
       - name: Écran de taille courante
         if: matrix.part.id != 'windows-11'
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force

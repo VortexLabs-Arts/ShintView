@@ -12,6 +12,7 @@ FILES = {"questions.json": "100 questions", "questions-nouvelles.json": "nouvell
 
 def read(folder):
     rows, memory, exact, trials = collections.defaultdict(list), {}, collections.Counter(), collections.Counter()
+    details, wholes = collections.defaultdict(list), []
     for report in pathlib.Path(folder).rglob("questions.txt"):
         for line in report.read_text(encoding="utf-8").splitlines():
             match line.split("\t"):
@@ -21,13 +22,17 @@ def read(folder):
                     memory[ai] = (int(size), int(needed))
                 case ["EXACT", ai, _, question, topic]:
                     exact[ai, question, topic] += 1
+                case ["DETAIL", ai, file, outcome, seconds, question, answer]:
+                    details[ai].append((file, outcome, float(seconds), question, answer))
+                case ["WHOLE", ai, question, answer]:
+                    wholes.append(f"{ai}, « {question} » : {answer}")
                 case ["TRIAL", ai, trial]:
                     trials[ai, trial] += 1
-    return rows, memory, exact, trials
+    return rows, memory, exact, trials, details, wholes
 
 
 def main(folder):
-    rows, memory, exact, trials = read(folder)
+    rows, memory, exact, trials, details, wholes = read(folder)
     print("| IA | Questions | Réussite | À côté | Demande de choisir | Sans réponse | Action par erreur | Choix (moitié / 90 %) | Mémoire |")
     print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     is_good = bool(rows)
@@ -50,6 +55,19 @@ def main(folder):
     print("\nQuestions exactes :\n")
     for (ai, question, topic), count in sorted(exact.items()):
         print(f"- {ai}, « {question} » : {topic}, {count} fois")
+    print("\nPlusieurs demandes et détails :\n")
+    for ai, asked in sorted(details.items()):
+        for file, name in (("questions-details.json", "connues"), ("questions-details-reservees.json", "réservées")):
+            part = [row for row in asked if row[0] == file]
+            right = sum(row[1] == "right" for row in part)
+            print(f"- {ai}, {name} : {right} sur {len(part)}, moitié en moins de {statistics.median(row[2] for row in part):.1f} s")
+        for file, outcome, _, question, answer in asked:
+            is_good &= outcome != "ACTION"
+            if outcome != "right":
+                print(f"  - {outcome} : {'(question réservée)' if file.endswith('reservees.json') else f'{question} → {answer}'}")
+    print("\nLa question signalée, posée telle quelle à l'IA :\n")
+    for line in wholes:
+        print(f"- {line}")
     print("\nErreurs :\n")
     for ai, asked in sorted(rows.items()):
         for file, _, outcome, _, _, question, answer in asked:

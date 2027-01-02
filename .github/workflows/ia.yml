@@ -58,7 +58,7 @@ jobs:
         run: |
           Get-Process ShintView* | Format-List Id, ProcessName, StartTime, Responding, MainWindowTitle, CPU
           Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2; StartTime = (Get-Date).AddMinutes(-10) } -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message
-      - name: Les 172 questions
+      - name: Les 172 questions, puis les détails et les demandes multiples
         if: success() || failure()
         run: |
           $ollama = "$env:LOCALAPPDATA/Programs/Ollama/ollama.exe"

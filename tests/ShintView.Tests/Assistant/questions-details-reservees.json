@@ -1,0 +1,14 @@
+[
+  {"kind": "fr", "question": "dis moi quel processeur jai et ce qui a changé cette semaine", "expected": ["list_components:Processor", "recent_changes"]},
+  {"kind": "fr", "question": "quelle est la référence de mes barrettes de RAM ?", "expected": ["list_components:Memory"]},
+  {"kind": "fr", "question": "quel modele de carte mere jai", "expected": ["list_components:Board"]},
+  {"kind": "fr", "question": "affiche mes ecrans et leur definition", "expected": ["list_components:Screens"]},
+  {"kind": "fr", "question": "montre moi ce qui prend de la place, puis ce qui se lance au démarrage", "expected": ["disk_usage", "list_startup"]},
+  {"kind": "fr", "question": "quel est le mode d'alimentation de mon pc", "expected": ["list_components:Power"]},
+  {"kind": "fr", "question": "désinstalle Spotify et dis-moi combien de place il me reste", "expected": ["uninstall_program:Spotify", "free_space"]},
+  {"kind": "fr", "question": "liste mes applications installées", "expected": ["installed_programs"]},
+  {"kind": "en", "question": "Which AI are you using?", "expected": ["ai_in_use"]},
+  {"kind": "en", "question": "show my GPU, then tell me if windows is up to date", "expected": ["list_components:Graphics", "check_security"]},
+  {"kind": "en", "question": "how many memory slots are free", "expected": ["list_components:Memory"]},
+  {"kind": "en", "question": "write me a song and show me which app uses the most memory", "expected": ["other_request", "top_memory"]}
+]
