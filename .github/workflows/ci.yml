@@ -2,7 +2,7 @@ name: Vérification
 
 on:
   push:
-    branches: [master]
+    branches: [master, "beta-*"]
   pull_request:
   workflow_call:
 

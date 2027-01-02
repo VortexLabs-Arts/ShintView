@@ -1,7 +1,8 @@
 name: Vraie IA
 
-# Lancée à la main, ou par un commit dont le message contient [ia], pour l'IA suggérée.
-# Avec [ia toutes], les autres candidates sont essayées aussi. Une seule IA par machine : son disque est petit.
+# Lancée à la main, ou par un commit dont le message contient [ia], pour l'IA légère.
+# Avec [ia toutes], toutes les candidates sont essayées. Les grosses sont lentes sans carte graphique :
+# leurs questions sont partagées entre plusieurs machines.
 on:
   workflow_dispatch:
   push:
@@ -9,19 +10,32 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   ia:
-    name: ${{ matrix.ai }}
+    name: ${{ matrix.ai }} (${{ matrix.part }})
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ia')
     strategy:
       fail-fast: false
       matrix:
-        ai: ${{ fromJSON(contains(github.event.head_commit.message, '[ia toutes]') && '["ministral-3:3b", "qwen3.5:0.8b", "qwen3.5:2b", "qwen3.5:4b", "granite4.2:3b"]' || '["ministral-3:3b"]') }}
+        ai: ["ministral-3:3b", "ministral-3:8b", "qwen3.5:9b", "gemma4:12b", "ministral-3:14b"]
+        part: ["1/4", "2/4", "3/4", "4/4"]
+        all: ["${{ contains(github.event.head_commit.message, '[ia toutes]') }}"]
+        exclude:
+          - all: "false"
+            ai: "ministral-3:8b"
+          - all: "false"
+            ai: "qwen3.5:9b"
+          - all: "false"
+            ai: "gemma4:12b"
+          - all: "false"
+            ai: "ministral-3:14b"
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     env:
       SHINTVIEW_AI: ${{ matrix.ai }}
+      SHINTVIEW_AI_PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
@@ -41,10 +55,11 @@ jobs:
           Get-Process ollama* | Stop-Process -Force
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - name: Installation et dialogue dans la vraie application
+        if: matrix.ai == 'ministral-3:3b' && matrix.part == '1/4'
         run: tools/test-windows.ps1 "FullyQualifiedName~RealAssistantTests" -LongestTest 45m
         env:
           SHINTVIEW_CAPTURES: ${{ runner.temp }}/captures
-      - name: Les 100 questions
+      - name: Les 172 questions
         if: success() || failure()
         run: |
           $ollama = "$env:LOCALAPPDATA/Programs/Ollama/ollama.exe"
@@ -66,3 +81,18 @@ jobs:
           path: ${{ runner.temp }}/captures
           if-no-files-found: ignore
           retention-days: 30
+
+  bilan:
+    name: Bilan
+    needs: ia
+    if: always() && needs.ia.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: gh run download ${{ github.run_id }} --dir reponses
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: |
+          set -o pipefail
+          python3 tools/ai-table.py reponses | tee -a "$GITHUB_STEP_SUMMARY"
