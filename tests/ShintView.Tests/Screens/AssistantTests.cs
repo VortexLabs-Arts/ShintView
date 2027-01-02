@@ -237,7 +237,7 @@ public sealed class AssistantTests
         Assert.Equal(scene.Shell.Components.Rows.Select(row => row.Sentence), assistant.Answer.Rows.Select(row => row.Text));
         Assert.Null(assistant.Answer.Source);
         string? copied = null;
-        Scene.WaitFor(assistant.Answer.Parts!.CopyAsync(text =>
+        Scene.WaitFor(assistant.Answer.Sheet!.CopyAsync(text =>
         {
             copied = text;
             return Task.CompletedTask;

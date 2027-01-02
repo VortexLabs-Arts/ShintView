@@ -24,143 +24,147 @@
       </Grid>
     </DataTemplate>
   </UserControl.Resources>
-  <Panel>
-    <c:Waiting Beat="{Binding State}" IsVisible="{Binding IsWorking}">
-      <Border Classes="card" Padding="20">
-        <Grid ColumnDefinitions="Auto,*,Auto">
-          <c:ThinkingWait />
-          <StackPanel Grid.Column="1" Margin="16,0" VerticalAlignment="Center" Spacing="4">
-            <TextBlock Classes="heading" AutomationProperties.LiveSetting="Polite" Text="{Binding StageText}" />
-            <TextBlock Classes="body soft" Text="{Binding StageDetail}" />
-          </StackPanel>
-          <Button Grid.Column="2"
-                  Command="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).StopThinkingCommand}"
-                  Content="{t:Tr assistant.stop}"
-                  IsVisible="{Binding IsThinking}" />
-        </Grid>
-      </Border>
-    </c:Waiting>
+  <StackPanel Spacing="8">
+    <TextBlock Classes="heading" Text="{Binding PartTitle}" TextWrapping="Wrap" IsVisible="{Binding IsAPart}" />
+    <Panel>
+      <c:Waiting Beat="{Binding State}" IsVisible="{Binding IsWorking}">
+        <Border Classes="card" Padding="20">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <c:ThinkingWait />
+            <StackPanel Grid.Column="1" Margin="16,0" VerticalAlignment="Center" Spacing="4">
+              <TextBlock Classes="heading" AutomationProperties.LiveSetting="Polite" Text="{Binding StageText}" />
+              <TextBlock Classes="body soft" Text="{Binding StageDetail}" />
+            </StackPanel>
+            <Button Grid.Column="2"
+                    Command="{Binding $parent[v:AssistantView].((vm:AssistantViewModel)DataContext).StopThinkingCommand}"
+                    Content="{t:Tr assistant.stop}"
+                    IsVisible="{Binding IsThinking}" />
+          </Grid>
+        </Border>
+      </c:Waiting>
 
-    <Border Classes="card" Padding="20" IsVisible="{Binding IsFailed}">
-      <DockPanel HorizontalSpacing="16">
-        <c:StateIcon Width="24" Height="24" VerticalAlignment="Top" Level="Watch" />
-        <StackPanel Spacing="4">
-          <TextBlock Classes="heading" AutomationProperties.LiveSetting="Polite" Text="{t:Tr assistant.failed.title}" />
-          <TextBlock Classes="body soft" Text="{t:Tr assistant.failed.text}" />
-          <Button Margin="0,12,0,0"
-                  Command="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).RetryCommand}"
-                  Content="{t:Tr suggest.again}"
-                  IsVisible="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).IsConnected}" />
-        </StackPanel>
-      </DockPanel>
-    </Border>
-
-    <Border Classes="card" Padding="20" IsVisible="{Binding NeedsScan}">
-      <StackPanel Spacing="4">
-        <TextBlock Classes="title" Text="{t:Tr answer.scan.title}" TextWrapping="Wrap" />
-        <TextBlock Classes="body soft" Text="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).ScanAdvice}" />
-        <Button Classes="primary"
-                Margin="0,12,0,0"
-                Command="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).ScanCommand}"
-                Content="{t:Tr disk.analyze}" />
-      </StackPanel>
-    </Border>
-
-    <Border Classes="card" Padding="20" IsVisible="{Binding IsScanning}">
-      <Grid ColumnDefinitions="*,Auto">
-        <c:LongWork AutomationProperties.Name="{t:Tr disk.scanning}"
-                    Beat="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).ScanText}"
-                    Percent="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).ScanPercent}">
-          <StackPanel Spacing="4">
-            <TextBlock Classes="heading" HorizontalAlignment="Center" Text="{t:Tr disk.scanning}" />
-            <TextBlock Classes="soft" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite" Text="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).ScanText}" />
-          </StackPanel>
-        </c:LongWork>
-        <Button Grid.Column="1" Margin="20,0,0,0" Command="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).StopScanCommand}" Content="{t:Tr disk.stop}" />
-      </Grid>
-    </Border>
-
-    <c:Waiting IsVisible="{Binding IsSearching}">
-      <Border Classes="card" Padding="20">
+      <Border Classes="card" Padding="20" IsVisible="{Binding IsFailed}">
         <DockPanel HorizontalSpacing="16">
-          <c:SmallWait />
-          <TextBlock Classes="heading" AutomationProperties.LiveSetting="Polite" Text="{Binding Searching}" />
+          <c:StateIcon Width="24" Height="24" VerticalAlignment="Top" Level="Watch" />
+          <StackPanel Spacing="4">
+            <TextBlock Classes="heading" AutomationProperties.LiveSetting="Polite" Text="{t:Tr assistant.failed.title}" />
+            <TextBlock Classes="body soft" Text="{t:Tr assistant.failed.text}" />
+            <Button Margin="0,12,0,0"
+                    Command="{Binding $parent[v:AssistantView].((vm:AssistantViewModel)DataContext).RetryCommand}"
+                    Content="{t:Tr suggest.again}"
+                    IsVisible="{Binding $parent[v:AssistantView].((vm:AssistantViewModel)DataContext).IsConnected}" />
+          </StackPanel>
         </DockPanel>
       </Border>
-    </c:Waiting>
 
-    <StackPanel IsVisible="{Binding IsReady}" Spacing="16">
-      <Border Classes="card" ClipToBounds="True">
-        <StackPanel>
-          <StackPanel Margin="20,16" AutomationProperties.LiveSetting="Polite" Spacing="4">
-            <TextBlock Classes="title" Text="{Binding Headline}" TextWrapping="Wrap" />
-            <TextBlock Classes="body soft" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
-            <TextBlock Classes="soft" Margin="0,8,0,0" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
-            <DockPanel Margin="0,8,0,0" HorizontalSpacing="8" IsVisible="{Binding HasSource}">
-              <c:LineIcon Width="16" Height="16" Margin="0,2,0,0" VerticalAlignment="Top" Data="{StaticResource Icon.Spark}" Foreground="{DynamicResource InkSoft}" />
-              <StackPanel Spacing="4">
-                <TextBlock Classes="soft" Text="{Binding Sentence.Text}" TextWrapping="Wrap" IsVisible="{Binding HasSentence}" />
-                <TextBlock Classes="small soft" Text="{Binding Source}" TextWrapping="Wrap" />
-              </StackPanel>
-            </DockPanel>
-          </StackPanel>
-          <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:AnswerRow">
-                <Panel>
-                  <Button Classes="row"
-                          MinHeight="52"
-                          AutomationProperties.Name="{Binding}"
-                          Command="{Binding Open}"
-                          CommandParameter="{Binding Target}"
-                          Content="{Binding}"
-                          ContentTemplate="{StaticResource RowContent}"
-                          IsVisible="{Binding CanOpen}" />
-                  <Border MinHeight="52"
-                          Padding="20,0"
-                          AutomationProperties.Name="{Binding}"
-                          BorderBrush="{DynamicResource Line}"
-                          BorderThickness="0,1,0,0"
-                          IsVisible="{Binding !CanOpen}">
-                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RowContent}" />
-                  </Border>
-                </Panel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+      <Border Classes="card" Padding="20" IsVisible="{Binding NeedsScan}">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="title" Text="{t:Tr answer.scan.title}" TextWrapping="Wrap" />
+          <TextBlock Classes="body soft" Text="{Binding $parent[v:AssistantView].((vm:AssistantViewModel)DataContext).ScanAdvice}" />
+          <Button Classes="primary"
+                  Margin="0,12,0,0"
+                  Command="{Binding $parent[v:AssistantView].((vm:AssistantViewModel)DataContext).ScanCommand}"
+                  CommandParameter="{Binding}"
+                  Content="{t:Tr disk.analyze}" />
         </StackPanel>
       </Border>
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Classes="primary" Command="{Binding MainAction.Command}" Content="{Binding MainAction.Text}" IsVisible="{Binding HasMainAction}" />
-        <Button Name="Copy" IsVisible="{Binding HasParts}">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Panel>
-              <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Copy}" IsVisible="{Binding !Parts.WasCopied}" />
-              <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Check}" IsVisible="{Binding Parts.WasCopied}" />
-            </Panel>
-            <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding Parts.CopyText}" />
-          </StackPanel>
-        </Button>
-        <Button Command="{Binding Action.Command}" Content="{Binding Action.Text}" IsVisible="{Binding HasAction}" />
-      </StackPanel>
-      <ItemsControl ItemsSource="{Binding Close}" IsVisible="{Binding HasClose}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:ReadyQuestion">
-            <Button Classes="choice"
-                    AutomationProperties.Name="{Binding Text.Value}"
-                    Command="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).AskQuestionCommand}"
-                    CommandParameter="{Binding}">
-              <DockPanel HorizontalSpacing="12">
-                <c:LineIcon Width="20" Height="20" Data="{Binding Icon, Converter={x:Static t:Converters.Icon}}" Foreground="{DynamicResource InkSoft}" />
-                <TextBlock Classes="body" Text="{Binding Text.Value}" />
+
+      <Border Classes="card" Padding="20" IsVisible="{Binding IsScanning}">
+        <Grid ColumnDefinitions="*,Auto">
+          <c:LongWork AutomationProperties.Name="{t:Tr disk.scanning}"
+                      Beat="{Binding $parent[v:AssistantView].((vm:AssistantViewModel)DataContext).ScanText}"
+                      Percent="{Binding $parent[v:AssistantView].((vm:AssistantViewModel)DataContext).ScanPercent}">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="heading" HorizontalAlignment="Center" Text="{t:Tr disk.scanning}" />
+              <TextBlock Classes="soft" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite" Text="{Binding $parent[v:AssistantView].((vm:AssistantViewModel)DataContext).ScanText}" />
+            </StackPanel>
+          </c:LongWork>
+          <Button Grid.Column="1" Margin="20,0,0,0" Command="{Binding $parent[v:AssistantView].((vm:AssistantViewModel)DataContext).StopScanCommand}" Content="{t:Tr disk.stop}" />
+        </Grid>
+      </Border>
+
+      <c:Waiting IsVisible="{Binding IsSearching}">
+        <Border Classes="card" Padding="20">
+          <DockPanel HorizontalSpacing="16">
+            <c:SmallWait />
+            <TextBlock Classes="heading" AutomationProperties.LiveSetting="Polite" Text="{Binding Searching}" />
+          </DockPanel>
+        </Border>
+      </c:Waiting>
+
+      <StackPanel IsVisible="{Binding IsReady}" Spacing="16">
+        <Border Classes="card" ClipToBounds="True">
+          <StackPanel>
+            <StackPanel Margin="20,16" AutomationProperties.LiveSetting="Polite" Spacing="4">
+              <TextBlock Classes="title" Text="{Binding Headline}" TextWrapping="Wrap" />
+              <TextBlock Classes="body soft" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+              <TextBlock Classes="soft" Margin="0,8,0,0" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
+              <DockPanel Margin="0,8,0,0" HorizontalSpacing="8" IsVisible="{Binding HasSource}">
+                <c:LineIcon Width="16" Height="16" Margin="0,2,0,0" VerticalAlignment="Top" Data="{StaticResource Icon.Spark}" Foreground="{DynamicResource InkSoft}" />
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="soft" Text="{Binding Sentence.Text}" TextWrapping="Wrap" IsVisible="{Binding HasSentence}" />
+                  <TextBlock Classes="small soft" Text="{Binding Source}" TextWrapping="Wrap" />
+                </StackPanel>
               </DockPanel>
-            </Button>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </StackPanel>
-  </Panel>
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AnswerRow">
+                  <Panel>
+                    <Button Classes="row"
+                            MinHeight="52"
+                            AutomationProperties.Name="{Binding}"
+                            Command="{Binding Open}"
+                            CommandParameter="{Binding Target}"
+                            Content="{Binding}"
+                            ContentTemplate="{StaticResource RowContent}"
+                            IsVisible="{Binding CanOpen}" />
+                    <Border MinHeight="52"
+                            Padding="20,0"
+                            AutomationProperties.Name="{Binding}"
+                            BorderBrush="{DynamicResource Line}"
+                            BorderThickness="0,1,0,0"
+                            IsVisible="{Binding !CanOpen}">
+                      <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RowContent}" />
+                    </Border>
+                  </Panel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Classes="primary" Command="{Binding MainAction.Command}" Content="{Binding MainAction.Text}" IsVisible="{Binding HasMainAction}" />
+          <Button Name="Copy" IsVisible="{Binding HasSheet}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Panel>
+                <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Copy}" IsVisible="{Binding !Sheet.WasCopied}" />
+                <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Check}" IsVisible="{Binding Sheet.WasCopied}" />
+              </Panel>
+              <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding Sheet.CopyText}" />
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding Action.Command}" Content="{Binding Action.Text}" IsVisible="{Binding HasAction}" />
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Close}" IsVisible="{Binding HasClose}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ReadyQuestion">
+              <Button Classes="choice"
+                      AutomationProperties.Name="{Binding Text.Value}"
+                      Command="{Binding $parent[v:AssistantView].((vm:AssistantViewModel)DataContext).AskQuestionCommand}"
+                      CommandParameter="{Binding}">
+                <DockPanel HorizontalSpacing="12">
+                  <c:LineIcon Width="20" Height="20" Data="{Binding Icon, Converter={x:Static t:Converters.Icon}}" Foreground="{DynamicResource InkSoft}" />
+                  <TextBlock Classes="body" Text="{Binding Text.Value}" />
+                </DockPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Panel>
+  </StackPanel>
 </UserControl>

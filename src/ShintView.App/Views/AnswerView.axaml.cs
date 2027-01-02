@@ -14,9 +14,9 @@ public sealed partial class AnswerView : UserControl
 
     private async Task CopyAsync()
     {
-        if (DataContext is AnswerViewModel { Parts: { } parts } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+        if (DataContext is AnswerViewModel { Sheet: { } sheet } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
         {
-            await parts.CopyAsync(clipboard.SetTextAsync);
+            await sheet.CopyAsync(clipboard.SetTextAsync);
         }
     }
 }

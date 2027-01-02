@@ -183,11 +183,18 @@ public sealed class LocalAi : ILocalAi, IDisposable
         {
             reply = new AssistantReply(AssistantTopic.Security);
         }
-        else if (reply is not null && !QuestionWords.Fits(reply, question))
+        else if (reply is not null && QuestionWords.ClearTopicOf(question.Text) is var clear
+            && (reply.Topic == AssistantTopic.OffTopic ? clear is not null : !QuestionWords.Fits(reply, question)))
         {
-            if (await AskOnceMoreAsync(model, turn, cancellation).ConfigureAwait(false) is { } second && ReadReply(second) is { } better && QuestionWords.Fits(better, question))
+            if (await AskOnceMoreAsync(model, turn, cancellation).ConfigureAwait(false) is { } second && ReadReply(second) is { } better
+                && QuestionWords.Fits(better, question) && (clear is null || better is { ActsOnThePc: false, Topic: not AssistantTopic.OffTopic }))
             {
                 (turn, reply) = (second, better);
+            }
+            else if (clear is { } topic && (reply.Topic == AssistantTopic.OffTopic || AskedParts.In(question.Text).Count > 0))
+            {
+                // No sentence of the AI follows: it did not choose this subject.
+                return new AssistantReply(topic);
             }
             else
             {

@@ -19,20 +19,6 @@ public sealed partial class AssistantViewModel
         return analysis;
     }
 
-    private async Task FillComponentsAsync(AnswerViewModel answer)
-    {
-        if (await FindComponentsAsync(answer) is null)
-        {
-            return;
-        }
-
-        var components = _doors.Components;
-        answer.Headline = Text["answer.components"];
-        answer.Detail = components.Date;
-        answer.Rows = [.. components.Rows.Select(row => new AnswerRow(row.Name, null, "") { Icon = row.Icon, Text = row.Sentence })];
-        answer.Parts = components;
-    }
-
     private async Task FillSecurityCheckAsync(AnswerViewModel answer)
     {
         if (await FindComponentsAsync(answer, OldestSecurityCheck) is not { } analysis)

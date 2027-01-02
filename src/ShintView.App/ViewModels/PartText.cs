@@ -42,6 +42,26 @@ public static class PartText
 
     public static string MemorySpeed(int speed) => $"{Number(speed)}\u00A0MT/s";
 
+    public static string BiosOf(BoardPart? board) => board switch
+    {
+        { BiosVersion: { } version, BiosDate: { } date } => $"{version}, {date.ToString("d MMMM yyyy", Culture)}",
+        { BiosVersion: { } version } => version,
+        _ => Text["measure.unavailable"],
+    };
+
+    /// <summary>The brand and the model of a part, or nothing when it has none to give.</summary>
+    public static string? IdentityOf(PcPart? part) => part switch
+    {
+        ProcessorPart processor => processor.Name,
+        BoardPart { Model: { } model } board => Join(board.Maker, model),
+        MemoryPart { Sticks: { Count: > 0 } sticks } => InOneSentence(sticks.Select(stick => stick.Maker ?? Text["part.maker.unknown"]).Distinct()),
+        GraphicsPart { Cards.Count: > 0 } graphics => string.Join(", ", graphics.Cards.Select(card => card.Name ?? Text["part.unnamed"])),
+        _ => null,
+    };
+
+    public static IReadOnlyList<PartFacts> DriversOf(GraphicsPart? graphics) =>
+        Groups(graphics?.Cards ?? [], card => card.Name, card => [Fact("part.graphics.driver", card.DriverVersion)]);
+
     private static string SentenceOf(PcPart? part) => part switch
     {
         ProcessorPart { Name: { } name, Cores: { } cores } => Text.Format("part.processor.sentence", ("name", name), ("cores", Number(cores))),

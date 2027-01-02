@@ -202,9 +202,12 @@ public sealed partial class AssistantViewModel : PageViewModel
 
         if (Answer is { State: AnswerState.Ready } shown)
         {
-            shown.Sentence = AiSentence.None;
-            shown.Translate();
-            _ = FillAsync(shown);
+            foreach (var part in shown.Parts.Where(part => part.State == AnswerState.Ready).ToArray())
+            {
+                part.Sentence = AiSentence.None;
+                part.Translate();
+                _ = FillAsync(part);
+            }
         }
 
         base.OnLanguageChanged();
@@ -278,42 +281,65 @@ public sealed partial class AssistantViewModel : PageViewModel
     private async Task ShowAsync(AnswerViewModel answer)
     {
         _thinking?.Cancel();
+        _thinking = null;
         Remember(answer);
         Answer = answer;
         Screen = AssistantScreen.Answer;
-        var isNew = answer.Reply is null;
-        if (isNew && !await ThinkAsync(answer))
+        var hasNew = false;
+        for (var place = 0; Answer == answer && answer.PartAt(place) is { } part; place++)
         {
-            return;
+            var isNew = part.Reply is null;
+            hasNew |= isNew;
+            if (isNew && !await ThinkAsync(part))
+            {
+                continue;
+            }
+
+            await FillAsync(part);
+            if (isNew)
+            {
+                await SayAsync(part);
+            }
         }
 
-        await FillAsync(answer);
-        if (isNew)
+        // The confirmation would hide the other answers: it comes last.
+        if (hasNew && Answer == answer && answer.Parts.FirstOrDefault(part => part.Reply?.ActsOnThePc == true) is { } acting)
         {
-            await FinishAsync(answer);
+            Propose(acting);
         }
     }
 
     private async Task FinishAsync(AnswerViewModel answer)
     {
-        if (Answer != answer || answer is not { State: AnswerState.Ready, Reply: { } reply })
+        if (_thinking is not null)
         {
             return;
         }
 
-        if (reply.ActsOnThePc)
+        if (answer.Reply?.ActsOnThePc == true)
         {
-            if (IsShown && ShowsAnswer && answer.MainAction is { LeavesShintView: false } action)
-            {
-                action.Command.Execute(null);
-            }
+            Propose(answer);
         }
-        else if (!answer.AsksToChoose && reply.Topic is not (AssistantTopic.OffTopic or AssistantTopic.Unsure or AssistantTopic.Security or AssistantTopic.Scan
-            or AssistantTopic.Components or AssistantTopic.FreeSpace or AssistantTopic.SecurityCheck or AssistantTopic.Changes or AssistantTopic.Updates))
+        else
         {
-            await SayAsync(answer, reply);
+            await SayAsync(answer);
         }
     }
+
+    private bool IsOnScreen(AnswerViewModel answer) => Answer?.Parts.Contains(answer) == true;
+
+    private void Propose(AnswerViewModel answer)
+    {
+        if (IsShown && ShowsAnswer && IsOnScreen(answer) && answer is { WasProposed: false, State: AnswerState.Ready, MainAction: { LeavesShintView: false } action })
+        {
+            answer.WasProposed = true;
+            action.Command.Execute(null);
+        }
+    }
+
+    // One question leads to one action at most, and the first one wins.
+    private bool ComesAfterAnAction(AnswerViewModel answer) => answer.Reply?.ActsOnThePc == true
+        && Answer?.Parts.TakeWhile(part => part != answer).Any(part => part.Reply?.ActsOnThePc == true) == true && IsOnScreen(answer);
 
     private async Task<bool> ThinkAsync(AnswerViewModel answer)
     {
@@ -347,6 +373,10 @@ public sealed partial class AssistantViewModel : PageViewModel
                 Screen = AssistantScreen.Questions;
                 Answer = null;
             }
+            else
+            {
+                Answer?.Next.Remove(answer);
+            }
 
             return false;
         }
@@ -370,7 +400,8 @@ public sealed partial class AssistantViewModel : PageViewModel
             return;
         }
 
-        if (_disk.Tree is null && reply.Topic is AssistantTopic.Space or AssistantTopic.Files or AssistantTopic.OldFiles or AssistantTopic.Duplicates
+        var isRefused = ComesAfterAnAction(answer);
+        if (!isRefused && _disk.Tree is null && reply.Topic is AssistantTopic.Space or AssistantTopic.Files or AssistantTopic.OldFiles or AssistantTopic.Duplicates
             or AssistantTopic.Growth or AssistantTopic.Recycle or AssistantTopic.Uninstall or AssistantTopic.Scan
             || (_disk.Tree is null && reply is { Topic: AssistantTopic.Explain, Subject: null }))
         {
@@ -385,7 +416,7 @@ public sealed partial class AssistantViewModel : PageViewModel
         answer.Note = null;
         answer.Rows = [];
         answer.Close = [];
-        answer.Parts = null;
+        answer.Sheet = null;
         answer.Searching = Text["answer.searching"];
         answer.State = answer.State == AnswerState.Thinking ? AnswerState.Searching : answer.State;
         answer.Leader = null;
@@ -398,7 +429,7 @@ public sealed partial class AssistantViewModel : PageViewModel
             answer.Reply = reply = reply with { Topic = AssistantTopic.Space };
         }
 
-        var candidates = CandidatesFor(answer, reply);
+        var candidates = isRefused ? [] : CandidatesFor(answer, reply);
         if (candidates is [var only] && only != reply.Subject)
         {
             answer.Reply = reply = reply with { Subject = only };
@@ -406,6 +437,10 @@ public sealed partial class AssistantViewModel : PageViewModel
 
         switch (reply.Topic)
         {
+            case var _ when isRefused:
+                answer.Headline = Text["answer.one.action"];
+                answer.Detail = Text["answer.one.action.detail"];
+                break;
             case var _ when reply is { NeedsSubject: true, Subject: null }:
                 answer.Headline = Text["answer.refused"];
                 break;
@@ -497,6 +532,12 @@ public sealed partial class AssistantViewModel : PageViewModel
                 answer.Close = ReadyQuestion.CloseTo(answer.Question);
                 break;
             default:
+                if (answer.IsAPart)
+                {
+                    answer.Headline = Text["answer.part.missing"];
+                    break;
+                }
+
                 answer.Headline = Text["answer.offtopic"];
                 answer.Detail = Text["answer.offtopic.detail"];
                 answer.Close = ReadyQuestion.CloseTo(answer.Question);
@@ -506,9 +547,11 @@ public sealed partial class AssistantViewModel : PageViewModel
         answer.State = AnswerState.Ready;
     }
 
-    private async Task SayAsync(AnswerViewModel answer, AssistantReply reply)
+    private async Task SayAsync(AnswerViewModel answer)
     {
-        if (Model is not { } model)
+        if (Model is not { } model || !IsOnScreen(answer) || answer is not { State: AnswerState.Ready, AsksToChoose: false, Reply: { ActsOnThePc: false } reply }
+            || reply.Topic is AssistantTopic.OffTopic or AssistantTopic.Unsure or AssistantTopic.Security or AssistantTopic.Scan
+                or AssistantTopic.Components or AssistantTopic.FreeSpace or AssistantTopic.SecurityCheck or AssistantTopic.Changes or AssistantTopic.Updates)
         {
             return;
         }
@@ -776,7 +819,20 @@ public sealed partial class AssistantViewModel : PageViewModel
     {
         var question = Typed.Trim();
         Typed = "";
-        return ShowAsync(new AnswerViewModel(question.Length > LongestQuestion ? question[..LongestQuestion] : question, null));
+        question = question.Length > LongestQuestion ? question[..LongestQuestion] : question;
+        var requests = QuestionParts.Of(question);
+        if (requests.Count == 1)
+        {
+            return ShowAsync(new AnswerViewModel(question, null));
+        }
+
+        return ShowAsync(new AnswerViewModel(requests[0], null)
+        {
+            Whole = question,
+            IsAPart = true,
+            Waiting = new(requests.Take(QuestionParts.Most).Skip(1).Select(request => new AnswerViewModel(request, null) { IsAPart = true })),
+            Left = [.. requests.Skip(QuestionParts.Most)],
+        });
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -789,26 +845,32 @@ public sealed partial class AssistantViewModel : PageViewModel
     private Task RetryAsync() => Answer is { } answer ? ShowAsync(answer) : Task.CompletedTask;
 
     [RelayCommand]
-    private void StopThinking() => _thinking?.Cancel();
+    private void StopThinking()
+    {
+        Answer?.Waiting.Clear();
+        _thinking?.Cancel();
+    }
 
     [RelayCommand]
-    private async Task ScanAsync()
+    private async Task ScanAsync(AnswerViewModel? asked)
     {
-        if (Answer is not { } answer)
+        if ((asked ?? Answer) is not { } answer || Answer is not { } shown)
         {
             return;
         }
 
         answer.State = AnswerState.Scanning;
-        if (await _disk.PrepareAsync())
-        {
-            await FindAgainAsync(answer);
-            await FillAsync(answer);
-            await FinishAsync(answer);
-        }
-        else
+        if (!await _disk.PrepareAsync())
         {
             answer.State = AnswerState.NeedsScan;
+            return;
+        }
+
+        foreach (var part in shown.Parts.Where(part => part == answer || part.State == AnswerState.NeedsScan).ToArray())
+        {
+            await FindAgainAsync(part);
+            await FillAsync(part);
+            await FinishAsync(part);
         }
     }
 

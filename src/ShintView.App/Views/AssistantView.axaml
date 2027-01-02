@@ -19,7 +19,7 @@
             <TextBlock Text="{t:Tr assistant.back}" />
           </StackPanel>
         </Button>
-        <TextBlock Classes="display" Text="{Binding Answer.Question}" />
+        <TextBlock Classes="display" Text="{Binding Answer.Title}" />
       </StackPanel>
       <StackPanel IsVisible="{Binding ShowsChoice}">
         <Button Classes="link" Margin="0,0,0,8" Command="{Binding ShowQuestionsCommand}">
@@ -115,12 +115,12 @@
                 <DataTemplate x:DataType="vm:AnswerViewModel">
                   <Button Classes="row"
                           MinHeight="44"
-                          AutomationProperties.Name="{Binding Question}"
+                          AutomationProperties.Name="{Binding Title}"
                           Command="{Binding $parent[UserControl].((vm:AssistantViewModel)DataContext).ShowEarlierCommand}"
                           CommandParameter="{Binding}">
                     <DockPanel HorizontalSpacing="12">
                       <c:LineIcon DockPanel.Dock="Right" Width="16" Height="16" Data="{StaticResource Icon.Right}" Foreground="{DynamicResource InkSoft}" />
-                      <TextBlock Classes="trim" Text="{Binding Question}" />
+                      <TextBlock Classes="trim" Text="{Binding Title}" />
                     </DockPanel>
                   </Button>
                 </DataTemplate>
@@ -138,6 +138,15 @@
     <ScrollViewer Grid.Row="1" IsVisible="{Binding ShowsAnswer}">
       <StackPanel Margin="0,0,0,8" Spacing="20">
         <v:AnswerView DataContext="{Binding Answer}" />
+        <ItemsControl ItemsSource="{Binding Answer.Next}" IsVisible="{Binding Answer.Next.Count}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Spacing="20" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:AnswerViewModel"><v:AnswerView /></DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="body soft" Text="{Binding Answer.LeftText}" TextWrapping="Wrap" IsVisible="{Binding Answer.HasLeft}" />
         <v:QuestionField IsVisible="{Binding IsConnected}" IsFollowUp="True" />
       </StackPanel>
     </ScrollViewer>

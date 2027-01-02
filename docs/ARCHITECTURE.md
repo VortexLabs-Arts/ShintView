@@ -26,10 +26,11 @@ Exemple du bilan de sécurité : `SecurityReader` lit, `SecuritySettings`, `Wind
 
 ## Comment l'assistant répond
 
-1. L'IA choisit une fonction dans la liste fermée de `AiFunctions`. Elle n'écrit aucun chiffre ni aucune liste.
-2. `RequestedCount` lit le nombre demandé dans la question, en chiffres ou en mots. Il passe avant celui de l'IA.
-3. `QuestionWords` vérifie que la fonction parle de la même chose que la question. Sinon, ou si l'IA ne répond rien, elle est interrogée une seconde fois, puis ShintView propose trois questions proches. Une action demande un vrai ordre : « quel programme fermer ? » n'en est pas un.
-4. ShintView remplit la réponse. `SentenceGuard` refuse une phrase de l'IA dont un chiffre ne vient pas de là.
+1. `QuestionParts` coupe la question en demandes, trois au plus. Dans le doute, elle reste entière. Chaque demande suit seule les étapes suivantes.
+2. L'IA choisit une fonction dans la liste fermée de `AiFunctions`. Elle n'écrit aucun chiffre ni aucune liste.
+3. `RequestedCount` lit le nombre demandé dans la question, en chiffres ou en mots. Il passe avant celui de l'IA.
+4. `QuestionWords` vérifie que la fonction parle de la même chose que la question. Sinon, ou si l'IA ne répond rien, elle est interrogée une seconde fois, puis ShintView propose trois questions proches. Une action demande un vrai ordre : « quel programme fermer ? » n'en est pas un. Si l'IA dit ne pas savoir alors qu'un seul sujet connu est nommé, elle est aussi interrogée une seconde fois, puis ce sujet est utilisé. Jamais pour une action.
+5. ShintView remplit la réponse. Pour les composants, `AskedParts` lit dans la question ceux qui sont demandés. `SentenceGuard` refuse une phrase de l'IA dont un chiffre ne vient pas de là.
 
 `AiAdvice` décide quelle IA convient à quel PC. Seule une IA notée `IsTested` peut être conseillée.
 

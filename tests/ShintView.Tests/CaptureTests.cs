@@ -726,6 +726,25 @@ public sealed class CaptureTests
 
     [AvaloniaTheory]
     [MemberData(nameof(Looks))]
+    public void AssistantWithSeveralRequests(string theme, string language)
+    {
+        var isFrench = language == "fr";
+        using var scene = Open(theme, language, SamplePc.WithAi);
+        scene.ScanDisk();
+        scene.Connect();
+        scene.Ai.Decide = asked => new AssistantReply(QuestionWords.ClearTopicOf(asked.Text) ?? AssistantTopic.OffTopic);
+        scene.Ask(isFrench
+            ? "donne-moi le modèle et la marque de mon CPU, et fais-moi après une liste de mes composants"
+            : "give me the brand and model of my CPU, and then make a list of my components");
+        Save(scene, "12-assistant-40-deux-demandes", theme, language, height: 1900);
+        scene.Ask(isFrench
+            ? "quelle est la marque de ma ram, raconte moi une blague, montre la corbeille, et montre mes doublons"
+            : "what brand is my ram, tell me a joke, show the recycle bin, and show my duplicates");
+        Save(scene, "12-assistant-41-une-partie-impossible", theme, language, height: 1900);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
     public void AssistantAboutOneProgram(string theme, string language)
     {
         var isFrench = language == "fr";

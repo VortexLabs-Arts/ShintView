@@ -332,6 +332,36 @@ public sealed class LocalAiTests : IAsyncDisposable
     }
 
     [Theory]
+    [InlineData("donne-moi le modèle et la marque de mon CPU, et fais-moi après une liste de mes composants", "other_request", AssistantTopic.Components)]
+    [InlineData("donne-moi le modèle et la marque de mon CPU", "other_request", AssistantTopic.Components)]
+    [InlineData("donne-moi le modèle et la marque de mon CPU", "list_components", AssistantTopic.Components)]
+    [InlineData("quelle est la marque de ma ram ?", "top_memory", AssistantTopic.Components)]
+    [InlineData("quel programme utilise le plus de ram ?", "close_program", AssistantTopic.Memory)]
+    public async Task AClearSubjectIsAskedOnceMoreThenUsed(string text, string second, AssistantTopic topic)
+    {
+        using var ai = Ollama();
+        _server.Chats.Enqueue(FakeAiServer.Call("other_request"));
+        _server.Chats.Enqueue(FakeAiServer.Call(second, """{"number":101}"""));
+        var reply = (await ai.AskAsync(await FindAsync(ai), Question(text), Cancellation))!;
+        Assert.Equal(topic, reply.Topic);
+        Assert.False(reply.ActsOnThePc);
+        Assert.Equal(2, _server.Asked.Count(request => request.Path == "/api/chat"));
+    }
+
+    [Theory]
+    [InlineData("ferme Discord")]
+    [InlineData("supprime mes fichiers en double")]
+    [InlineData("quel est le prix d'un processeur ?")]
+    [InlineData("raconte-moi une blague")]
+    public async Task AnActionOrAnUnknownSubjectIsNeverGuessed(string text)
+    {
+        using var ai = Ollama();
+        _server.Chats.Enqueue(FakeAiServer.Call("other_request"));
+        Assert.Equal(AssistantTopic.OffTopic, (await ai.AskAsync(await FindAsync(ai), Question(text), Cancellation))!.Topic);
+        Assert.Single(_server.Asked, request => request.Path == "/api/chat");
+    }
+
+    [Theory]
     [InlineData("liste mes composants", "top_memory", "top_memory")]
     [InlineData("liste mes composants", "top_memory", null)]
     [InlineData("ferme Discord", "uninstall_program", "uninstall_program")]

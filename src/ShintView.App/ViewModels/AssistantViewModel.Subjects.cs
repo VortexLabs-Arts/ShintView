@@ -154,7 +154,7 @@ public sealed partial class AssistantViewModel
     [RelayCommand]
     private async Task ChooseSubjectAsync(AiSubject subject)
     {
-        if (Answer is not { AsksToChoose: true, Reply: { } reply } answer)
+        if (Answer?.Parts.FirstOrDefault(part => part.AsksToChoose && part.Rows.Any(row => ReferenceEquals(row.Target, subject))) is not { Reply: { } reply } answer)
         {
             return;
         }

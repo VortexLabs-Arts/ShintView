@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Windows.Input;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -78,6 +79,13 @@ public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic
 
     public bool IsDone { get; set; }
 
+    /// <summary>The whole question, when this answer is only the first of several.</summary>
+    public string? Whole { get; init; }
+
+    public string Title => Whole ?? Question;
+
+    public bool IsAPart { get; init; }
+
     public string Question => Typed ?? (topic is { } known ? Texts.Current[ReadyQuestion.KeyOf(known)] : "");
 
     [ObservableProperty]
@@ -108,8 +116,8 @@ public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic
     public partial IReadOnlyList<ReadyQuestion> Close { get; set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasParts))]
-    public partial ComponentsViewModel? Parts { get; set; }
+    [NotifyPropertyChangedFor(nameof(HasSheet))]
+    public partial ComponentsViewModel? Sheet { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StageDetail))]
@@ -122,6 +130,25 @@ public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMainAction))]
     public partial AnswerAction? MainAction { get; set; }
+
+    /// <summary>The answers to the next requests of the same question.</summary>
+    public ObservableCollection<AnswerViewModel> Next { get; } = [];
+
+    public IEnumerable<AnswerViewModel> Parts => Next.Prepend(this);
+
+    /// <summary>The next requests, not read yet.</summary>
+    public Queue<AnswerViewModel> Waiting { get; init; } = [];
+
+    /// <summary>The requests over the limit, which the user has to ask again.</summary>
+    public IReadOnlyList<string> Left { get; init; } = [];
+
+    public bool HasLeft => Left.Count > 0;
+
+    public string LeftText => Texts.Current.Format("assistant.parts.left", ("left", string.Join(" ; ", Left)));
+
+    public bool WasProposed { get; set; }
+
+    public string PartTitle => Question.Length > 0 ? $"{char.ToUpper(Question[0], Texts.Current.Culture)}{Question[1..]}" : "";
 
     public bool IsThinking => State is AnswerState.Thinking or AnswerState.Writing;
 
@@ -160,21 +187,33 @@ public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic
 
     public bool HasClose => Close.Count > 0;
 
-    public bool HasParts => Parts is not null;
+    public bool HasSheet => Sheet is not null;
 
     public bool HasAction => Action is not null;
 
     public bool HasMainAction => MainAction is not null;
 
+    public AnswerViewModel? PartAt(int place)
+    {
+        if (place > Next.Count && Waiting.TryDequeue(out var part))
+        {
+            Next.Add(part);
+        }
+
+        return Parts.ElementAtOrDefault(place);
+    }
+
     public void Translate()
     {
+        OnPropertyChanged(nameof(LeftText));
         OnPropertyChanged(nameof(Question));
+        OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(StageText));
         OnPropertyChanged(nameof(StageDetail));
         OnPropertyChanged(nameof(Source));
     }
 
-    public override string ToString() => Question;
+    public override string ToString() => Title;
 }
 
 public sealed record ReadyQuestion(AssistantTopic Topic, string Icon, LiveText Text)
