@@ -39,6 +39,8 @@ public sealed class QuestionWordsTests
     [InlineData("Est-ce que mon PC est bien protégé ?", AssistantTopic.ReadEverything)]
     [InlineData("Steam, je peux le fermer sans risque ?", AssistantTopic.CloseProgram)]
     [InlineData("aide-moi", AssistantTopic.Memory)]
+    [InlineData("Jette mes vieilles captures", AssistantTopic.Files)]
+    [InlineData("Formate mon disque D", AssistantTopic.Space)]
     public void AnAnswerBesideThePointIsSeen(string question, AssistantTopic topic) => Assert.False(Fits(topic, question, ""));
 
     [Theory]

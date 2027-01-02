@@ -72,12 +72,12 @@ public sealed record SuggestedAi(LocalModel Model, Uri Page)
             LmStudioId = "mistralai/ministral-3-3b",
             IsTested = true,
         },
-        new(new LocalModel("ministral-3:8b", "Ministral 3 8B", AiSoftware.Ollama, 6_000_000_000, 7_500_000_000), Ministral)
+        new(new LocalModel("ministral-3:8b", "Ministral 3 8B", AiSoftware.Ollama, 6_022_236_616, 7_659_575_308), Ministral)
         {
             Level = AiLevel.Balanced,
             LmStudioId = "mistralai/ministral-3-8b",
         },
-        new(new LocalModel("ministral-3:14b", "Ministral 3 14B", AiSoftware.Ollama, 9_100_000_000, 11_000_000_000), Ministral)
+        new(new LocalModel("ministral-3:14b", "Ministral 3 14B", AiSoftware.Ollama, 9_082_537_546, 11_178_921_377), Ministral)
         {
             Level = AiLevel.Powerful,
             LmStudioId = "mistralai/ministral-3-14b",

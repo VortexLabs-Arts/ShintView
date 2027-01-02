@@ -1,16 +1,15 @@
-**Deuxième bêta de ShintView, non signée.** Elle peut avoir des défauts. [English below](#english)
+**Troisième bêta de ShintView, non signée.** Elle peut avoir des défauts. [English below](#english)
 
 ## Nouveau
 
-- **Historique** : ce qui a changé sur le PC, jour par jour, et les lenteurs avec le programme le plus gourmand.
-- **Mises à jour de vos logiciels** avec winget, l'outil officiel de Microsoft. Seulement si vous cliquez, et rien ne s'installe sans votre accord.
-- **Restes après une désinstallation** : ShintView propose les dossiers clairement liés. Rien n'est coché d'avance, et tout va à la Corbeille.
-- **Disque** : place utilisée et libre dès l'ouverture, carte plus colorée, carte et dossiers à agrandir.
-- **Widget** : le masquer une heure ou jusqu'à nouvel ordre, et le placer à la souris.
+- **L'assistant répond à plus de questions** : la liste de vos composants, à copier en un clic, la place libre, vos protections, ce qui a changé, les mises à jour de vos logiciels.
+- **Trois niveaux d'IA** : légère, équilibrée et puissante. ShintView conseille celle qui va avec votre PC. Rien ne se télécharge sans votre accord.
 
 ## Corrigé
 
-- La fenêtre pouvait disparaître derrière une autre pendant « Analyse rapide ».
+- L'assistant montre le nombre de résultats demandé : « les 2 programmes les plus gourmands » en montre 2, et non 3.
+- Quand il n'est pas sûr d'avoir compris, il le dit et propose des questions proches, au lieu de répondre à côté.
+- L'analyse du disque s'arrête plus vite.
 
 ## Installer
 
@@ -22,19 +21,18 @@ Windows 10 (1809 ou plus récent) ou Windows 11, 64 bits.
 
 <a id="english"></a>
 
-**Second beta of ShintView, not signed.** It may have bugs.
+**Third beta of ShintView, not signed.** It may have bugs.
 
 ## New
 
-- **History**: what changed on the PC, day by day, and the slowdowns with the greediest program.
-- **Updates of your software** with winget, the official tool of Microsoft. Only if you click, and nothing is installed without your agreement.
-- **What an uninstalled app left**: ShintView offers the folders that are clearly linked. Nothing is checked in advance, and everything goes to the Recycle Bin.
-- **Disk**: used and free space right away, a more colorful map, a map and folders you can enlarge.
-- **Widget**: hide it for an hour or until you say so, and place it with the mouse.
+- **The assistant answers more questions**: the list of your components, copied in one click, the free space, your protections, what changed, the updates of your software.
+- **Three levels of AI**: light, balanced and powerful. ShintView recommends the one that suits your PC. Nothing is downloaded without your agreement.
 
 ## Fixed
 
-- The window could disappear behind another one during "Fast analysis".
+- The assistant shows the number of results you ask for: "the 2 greediest programs" shows 2, not 3.
+- When it is not sure it understood, it says so and offers close questions, instead of answering something else.
+- The disk analysis stops faster.
 
 ## Install
 

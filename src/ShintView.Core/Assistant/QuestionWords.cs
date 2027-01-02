@@ -54,6 +54,9 @@ public static class QuestionWords
 
     private static readonly Words Deleting = new("supprim* effac* jete* jette* debarrass* vire* enlev* retir* delete* remove* throw erase* nettoy* clean* liber*", "get rid", "free up");
 
+    // Showing the files is not what was asked: the button to recycle them would be missing.
+    private static readonly Words Discarding = new("jete* jette* supprim* efface* debarrass* delete throw", "get rid");
+
     private static readonly Words Moving = new("mets mettre met envoie* deplace* move* put send*");
 
     private static readonly Words Closing = new("ferm* close* quit* arret* stop* kill* tue tuer eteins eteindre coupe* exit termine*");
@@ -81,6 +84,9 @@ public static class QuestionWords
     private static readonly Words Changing = new("chang* nouveau* nouvel* new recent* lately derni* install* different* depuis since hier yesterday modifi* ajout* added histor* happened");
 
     private static readonly Words Updating = new("update* upgrade* outdated version* obsolete* perime* maj", "a jour", "mise a jour", "mises a jour", "up to date");
+
+    // ShintView does none of this.
+    private static readonly Words Foreign = new("imprim* print printing formate* formatte* format formatting reformat* traduis traduire translate envoie* telephon*");
 
     private static readonly string[] Asking =
         ["quel", "quels", "quelle", "quelles", "qui", "qu", "pourquoi", "comment", "combien", "ou", "which", "what", "why", "how", "who", "where"];
@@ -116,6 +122,11 @@ public static class QuestionWords
             return false;
         }
 
+        if (Foreign.AreIn(text) && !reply.ActsOnThePc && reply.Topic is not (AssistantTopic.OffTopic or AssistantTopic.Explain))
+        {
+            return false;
+        }
+
         return reply.Topic switch
         {
             AssistantTopic.Slowness => Slow.AreIn(text) || (Memory.AreIn(text) && Filling.AreIn(text)),
@@ -125,7 +136,7 @@ public static class QuestionWords
             AssistantTopic.Explain => IsNamed(reply.Subject, question) || (reply.Subject is null && Explaining.AreIn(text)),
             AssistantTopic.Space => (Place.AreIn(text) || Filling.AreIn(text)) && !AsksWhatIsLeft(text),
             AssistantTopic.FreeSpace => AsksWhatIsLeft(text),
-            AssistantTopic.Files => FileKinds.AreIn(text),
+            AssistantTopic.Files => FileKinds.AreIn(text) && !Discarding.AreIn(text),
             AssistantTopic.Duplicates => Twins.AreIn(text),
             AssistantTopic.Growth => Growing.AreIn(text),
             AssistantTopic.Startup => Starting.AreIn(text),

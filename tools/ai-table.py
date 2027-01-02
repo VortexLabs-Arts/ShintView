@@ -11,7 +11,7 @@ FILES = {"questions.json": "100 questions", "questions-nouvelles.json": "nouvell
 
 
 def read(folder):
-    rows, memory, exact = collections.defaultdict(list), {}, collections.Counter()
+    rows, memory, exact, trials = collections.defaultdict(list), {}, collections.Counter(), collections.Counter()
     for report in pathlib.Path(folder).rglob("questions.txt"):
         for line in report.read_text(encoding="utf-8").splitlines():
             match line.split("\t"):
@@ -21,11 +21,13 @@ def read(folder):
                     memory[ai] = (int(size), int(needed))
                 case ["EXACT", ai, _, question, topic]:
                     exact[ai, question, topic] += 1
-    return rows, memory, exact
+                case ["TRIAL", ai, trial]:
+                    trials[ai, trial] += 1
+    return rows, memory, exact, trials
 
 
 def main(folder):
-    rows, memory, exact = read(folder)
+    rows, memory, exact, trials = read(folder)
     print("| IA | Questions | Réussite | À côté | Demande de choisir | Sans réponse | Action par erreur | Choix (moitié / 90 %) | Mémoire |")
     print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     is_good = bool(rows)
@@ -41,6 +43,10 @@ def main(folder):
             print(f"| {ai} | {FILES.get(file, ALL)} ({len(part)}) | {rate:.1%} | {count['beside']} | {count['asks']} | {count['unreadable']} | {count['ACTION']} "
                   f"| {statistics.median(times):.1f} s / {times[int(0.9 * (len(times) - 1))]:.1f} s | {needed} |")
             is_good &= (file is not None or rate >= SUCCESS) and count["ACTION"] == 0
+    print("\nPetit test de connexion :\n")
+    for (ai, trial), count in sorted(trials.items()):
+        print(f"- {ai} : {trial}, {count} fois")
+        is_good &= trial == "Passed"
     print("\nQuestions exactes :\n")
     for (ai, question, topic), count in sorted(exact.items()):
         print(f"- {ai}, « {question} » : {topic}, {count} fois")

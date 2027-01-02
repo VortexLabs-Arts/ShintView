@@ -24,6 +24,15 @@
 
 Exemple du bilan de sécurité : `SecurityReader` lit, `SecuritySettings`, `WindowsSupport` et `PcChecks` décident, `CheckText` écrit.
 
+## Comment l'assistant répond
+
+1. L'IA choisit une fonction dans la liste fermée de `AiFunctions`. Elle n'écrit aucun chiffre ni aucune liste.
+2. `RequestedCount` lit le nombre demandé dans la question, en chiffres ou en mots. Il passe avant celui de l'IA.
+3. `QuestionWords` vérifie que la fonction parle de la même chose que la question. Sinon, l'IA est interrogée une seconde fois, puis ShintView propose trois questions proches. Une action demande un vrai ordre : « quel programme fermer ? » n'en est pas un.
+4. ShintView remplit la réponse. `SentenceGuard` refuse une phrase de l'IA dont un chiffre ne vient pas de là.
+
+`AiAdvice` décide quelle IA convient à quel PC. Seule une IA notée `IsTested` peut être conseillée.
+
 ## Ce qui est gardé sur le PC
 
 Dans `%APPDATA%\ShintView` : les réglages, `changes.json` (ce qui a changé) et `slowdowns.json` (les lenteurs). Les deux historiques gardent 90 jours et s'effacent d'un bouton.
@@ -39,9 +48,9 @@ Quand Windows ferme sa demande d'accord, il met parfois une autre fenêtre devan
 
 | Fichier | Quand | Rôle |
 |---|---|---|
-| `ci.yml` | Chaque Pull Request, `master` et avant une publication | Tous les tests, sous Linux et sous Windows |
+| `ci.yml` | Chaque Pull Request, `master`, les branches `beta-*` et avant une publication | Tous les tests, sous Linux et sous Windows |
 | `mesures.yml` | À la main, ou `[mesures]` dans le message du commit sur une branche `beta-*` | Mesures de 30 minutes |
-| `ia.yml` | À la main, ou `[ia]` ; toutes les candidates avec `[ia toutes]` | Vraie IA et 100 questions |
+| `ia.yml` | À la main, ou `[ia]` ; toutes les candidates avec `[ia toutes]` | Vraie IA et 172 questions, avec un tableau |
 | `publication.yml` | À la main, avec l'accord du propriétaire | Tests, installateur et pré-version |
 | `signature.yml` | Éteint | Attend l'accord de SignPath |
 

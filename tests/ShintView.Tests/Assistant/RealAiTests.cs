@@ -60,7 +60,9 @@ public sealed class RealAiTests(ITestOutputHelper output)
         using var ai = new LocalAi(new FakePlaces(), suggestions: []) { TrialTime = SlowMachine, AnswerTime = SlowMachine };
         var model = (await ai.FindAsync(null, cancellation)).Models.Single(found => found.Id == Model);
         Write($"{model}");
-        Assert.Equal(AiTrial.Passed, await ai.TryAsync(model, cancellation));
+        // A failed trial is checked at the end: the answers tell why.
+        var trial = await ai.TryAsync(model, cancellation);
+        Write($"TRIAL\t{Model}\t{trial}");
 
         using var scene = Prepare();
         var results = new List<Result>();
@@ -101,6 +103,7 @@ public sealed class RealAiTests(ITestOutputHelper output)
         Write($"Whole answer: half under {Under(results, 0.5, result => result.Whole):0.0} s, 90 % under {Under(results, 0.9, result => result.Whole):0.0} s");
         Write($"Sentences: {sentences.Count(sentence => sentence.Text is not null)} kept, {sentences.Count(sentence => sentence.WasRemoved)} removed, {sentences.Length} in all");
         Write("Actions without a button: 0");
+        Assert.Equal(AiTrial.Passed, trial);
         Assert.DoesNotContain(results, result => result is { IsRight: false, Proposes: true });
 
         // A part is too small for a rate: tools/ai-table.py checks the same one on all the parts together.

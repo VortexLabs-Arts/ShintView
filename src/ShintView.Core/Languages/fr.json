@@ -895,7 +895,7 @@
   "template.disk.help": "À quel point le disque est plein.",
   "nav.assistant": "Assistant",
   "question.slowness": "Pourquoi mon PC rame en ce moment ?",
-  "question.memory": "Quels sont les 3 programmes qui prennent le plus de RAM ?",
+  "question.memory": "Quels 3 programmes prennent le plus de RAM ?",
   "question.processor": "Qu'est-ce qui utilise le plus le processeur ?",
   "question.space": "Qu'est-ce qui prend le plus de place ?",
   "question.old": "Quels sont mes gros fichiers anciens ?",
