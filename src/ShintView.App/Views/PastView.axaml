@@ -25,7 +25,7 @@
     </StackPanel>
 
     <Panel Grid.Row="1" IsVisible="{Binding ShowsChanges}">
-      <c:PageMessage Title="{t:Tr past.loading.title}" Text="{t:Tr past.loading.text}" Icon="{StaticResource Icon.Clock}" IsVisible="{Binding IsLoading}" />
+      <c:PageWait Title="{t:Tr past.loading.title}" Text="{t:Tr past.loading.text}" IsVisible="{Binding IsLoading}" />
       <c:PageMessage Title="{t:Tr past.empty.title}" Text="{t:Tr past.empty.text}" Icon="{StaticResource Icon.Clock}" IsVisible="{Binding IsEmpty}" />
       <Border Classes="card" VerticalAlignment="Top" ClipToBounds="True" IsVisible="{Binding IsReady}">
         <ListBox Classes="rows" AutomationProperties.Name="{t:Tr past.changes.title}" ItemsSource="{Binding Changes}">

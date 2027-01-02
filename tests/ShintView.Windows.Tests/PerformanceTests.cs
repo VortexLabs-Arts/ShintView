@@ -239,6 +239,54 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         }
     }
 
+    [Fact]
+    public void TheAnimationsDoNotSlowTheReadingOfADisk()
+    {
+        const int Folders = 400;
+        const int FilesInEach = 1000;
+        const int Turns = 5;
+        using var drive = new TestDrive();
+        Parallel.For(0, Folders, index =>
+        {
+            var folder = Directory.CreateDirectory($@"{drive.Root}{index / 100}\{index}").FullName;
+            for (var file = 0; file < FilesInEach; file++)
+            {
+                using var _ = File.Create($@"{folder}\{file}.txt");
+            }
+        });
+
+        using var animations = new WindowsAnimations();
+        var times = new Dictionary<bool, List<long>> { [false] = [], [true] = [] };
+        var work = new Dictionary<bool, List<double>> { [false] = [], [true] = [] };
+        for (var turn = 0; turn < Turns; turn++)
+        {
+            foreach (var moves in new[] { false, true })
+            {
+                WindowsAnimations.Turn(moves);
+                using var app = new RunningApp(settings: Ready);
+                app.ChooseDrive(drive.Root);
+                app.Process.Refresh();
+                var before = app.Process.TotalProcessorTime;
+                var watch = Stopwatch.StartNew();
+                app.Click("Analyze", ControlType.Button);
+                app.Find("Analyze again", ControlType.Button);
+                times[moves].Add(watch.ElapsedMilliseconds);
+                app.Process.Refresh();
+                work[moves].Add((app.Process.TotalProcessorTime - before).TotalMilliseconds);
+                app.Quit();
+            }
+        }
+
+        foreach (var moves in new[] { false, true })
+        {
+            output.WriteLine($"Animations {(moves ? "on" : "off")}: {string.Join(", ", times[moves])} ms, processor time {string.Join(", ", work[moves].Select(one => $"{one:0}"))} ms.");
+        }
+
+        var (still, moving) = (Middle(times[false]), Middle(times[true]));
+        output.WriteLine($"Middle values: {still} ms without, {moving} ms with");
+        Assert.InRange(moving, 0, still * 1.15);
+    }
+
     private static long Middle(List<long> times) => times.Order().ElementAt(times.Count / 2);
 
     private static double Share(TimeSpan used, TimeSpan elapsed) => 100 * used / elapsed / Environment.ProcessorCount;

@@ -120,6 +120,9 @@ public sealed partial class DiskViewModel : PageViewModel
     ];
 
     [ObservableProperty]
+    public partial bool IsSearchingLeftovers { get; private set; }
+
+    [ObservableProperty]
     public partial IReadOnlyList<DriveChoice> Drives { get; private set; } = [];
 
     [ObservableProperty]
@@ -271,8 +274,7 @@ public sealed partial class DiskViewModel : PageViewModel
 
     public double ProgressPercent => _progress.Percent;
 
-    public string ProgressText => Text.Format(
-        "disk.progress", ("count", Format.Count(_progress.Files)), ("percent", Format.Percent(_progress.Percent)));
+    public string ProgressText => Text.Format("disk.progress", ("count", Format.Count(_progress.Files)));
 
     public string ElapsedText
     {
@@ -1094,7 +1096,7 @@ public sealed partial class DiskViewModel : PageViewModel
         if (result == UninstallResult.Opened)
         {
             _ = ForgetUninstalledAsync(looks: 20);
-            _ = new LeftoverSearch(_actions, _ask, RecycleLeftoverAsync, _clock).FollowAsync(application);
+            _ = new LeftoverSearch(_actions, _ask, RecycleLeftoverAsync, isSearching => IsSearchingLeftovers = isSearching, _clock).FollowAsync(application);
         }
 
         DialogViewModel? problem = result switch

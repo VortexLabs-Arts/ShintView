@@ -48,9 +48,8 @@
     <v:SoftwareUpdatesView Grid.Row="1" DataContext="{Binding Software}" IsVisible="{Binding $parent[UserControl].((vm:ProgramsViewModel)DataContext).ShowsSoftware}" />
 
     <Panel Grid.Row="1" IsVisible="{Binding ShowsPrograms}">
-      <c:PageMessage Title="{t:Tr programs.loading.title}"
+      <c:PageWait Title="{t:Tr programs.loading.title}"
                      Text="{t:Tr programs.loading.text}"
-                     Icon="{StaticResource Icon.Programs}"
                      IsVisible="{Binding IsLoading}" />
       <c:PageMessage Title="{Binding NothingFound}"
                      Text="{t:Tr programs.empty.text}"

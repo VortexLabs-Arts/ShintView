@@ -13,7 +13,7 @@
         <TextBlock Text="{t:Tr installed.store.open}" />
       </Button>
     </StackPanel>
-    <c:PageMessage Grid.Row="1" Title="{t:Tr installed.loading.title}" Text="{t:Tr installed.loading.text}" Icon="{StaticResource Icon.Programs}" IsVisible="{Binding IsLoading}" />
+    <c:PageWait Grid.Row="1" Title="{t:Tr installed.loading.title}" Text="{t:Tr installed.loading.text}" IsVisible="{Binding IsLoading}" />
     <c:PageMessage Grid.Row="1" Title="{Binding NothingFound}" Text="{t:Tr programs.empty.text}" Icon="{StaticResource Icon.Search}" IsVisible="{Binding IsEmpty}" />
     <c:PageMessage Grid.Row="1" Title="{t:Tr installed.failed.title}" Text="{t:Tr installed.failed.text}" Icon="{StaticResource Icon.Watch}" IsVisible="{Binding IsFailed}" />
     <Border Grid.Row="1" Classes="card" VerticalAlignment="Top" ClipToBounds="True" IsVisible="{Binding IsReady}">

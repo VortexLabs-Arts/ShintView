@@ -172,7 +172,7 @@ public sealed class HardwareTests(ITestOutputHelper output)
     {
         var hardware = new WindowsHardware();
         var watch = Stopwatch.StartNew();
-        var parts = await Task.WhenAll(Enum.GetValues<PartKind>().Select(hardware.ReadAsync));
+        var parts = await Task.WhenAll(Enum.GetValues<PartKind>().Select(kind => hardware.ReadAsync(kind)));
         output.WriteLine($"{watch.ElapsedMilliseconds} ms");
         Assert.InRange(watch.Elapsed.TotalSeconds, 0, 10);
         var analysis = new ComponentsAnalysis(DateTimeOffset.Now, [.. parts.OfType<PcPart>()]);

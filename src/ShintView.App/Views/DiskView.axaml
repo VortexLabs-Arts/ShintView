@@ -125,13 +125,22 @@
                    Text="{t:Tr disk.failed.text}"
                    Icon="{StaticResource Icon.Watch}"
                    IsVisible="{Binding IsFailed}" />
-    <StackPanel Grid.Row="2" Width="400" VerticalAlignment="Center" IsVisible="{Binding IsLoading}" Spacing="16">
-      <TextBlock Classes="title" HorizontalAlignment="Center" Text="{t:Tr disk.scanning}" />
-      <c:MeterBar Percent="{Binding ProgressPercent}" />
-      <TextBlock Classes="soft" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite" Text="{Binding ProgressText}" />
-      <TextBlock Classes="soft" HorizontalAlignment="Center" Text="{Binding ElapsedText}" />
-      <TextBlock Classes="body" HorizontalAlignment="Center" Text="{t:Tr disk.scanning.meanwhile}" />
-    </StackPanel>
+    <c:LongWork Grid.Row="2"
+                Width="400"
+                VerticalAlignment="Center"
+                AutomationProperties.Name="{t:Tr disk.scanning}"
+                Beat="{Binding ProgressText}"
+                Percent="{Binding ProgressPercent}"
+                IsVisible="{Binding IsLoading}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="title" HorizontalAlignment="Center" Text="{t:Tr disk.scanning}" />
+        <StackPanel Spacing="4">
+          <TextBlock Classes="soft" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite" Text="{Binding ProgressText}" />
+          <TextBlock Classes="soft" HorizontalAlignment="Center" Text="{Binding ElapsedText}" />
+        </StackPanel>
+        <TextBlock Classes="body" HorizontalAlignment="Center" Text="{t:Tr disk.scanning.meanwhile}" TextAlignment="Center" />
+      </StackPanel>
+    </c:LongWork>
 
     <Grid Grid.Row="2" Margin="0,8,0,0" RowDefinitions="Auto,*" IsVisible="{Binding IsReady}">
       <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" IsVisible="{Binding IsWholePage}">
@@ -303,9 +312,17 @@
 
       <Grid Grid.Row="1" RowDefinitions="Auto,*" IsVisible="{Binding ShowsList}">
         <TextBlock Classes="body soft" Margin="0,16" Text="{Binding FoundNote}" IsVisible="{Binding !IsMoving}" />
-        <TextBlock Classes="body soft" Margin="0,16" AutomationProperties.LiveSetting="Polite" Text="{t:Tr recycle.moving}" IsVisible="{Binding IsMoving}" />
+        <StackPanel Margin="0,16" Orientation="Horizontal" IsVisible="{Binding IsMoving}" Spacing="8">
+          <c:SmallWait />
+          <TextBlock Classes="body soft" AutomationProperties.LiveSetting="Polite" Text="{t:Tr recycle.moving}" />
+        </StackPanel>
         <TextBlock Grid.Row="1" Classes="soft" HorizontalAlignment="Center" Text="{t:Tr disk.found.empty}" IsVisible="{Binding FindsNothing}" />
-        <TextBlock Grid.Row="1" Classes="soft" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite" Text="{Binding SearchText}" IsVisible="{Binding IsSearching}" />
+        <c:Waiting Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Top" Beat="{Binding SearchText}" IsVisible="{Binding IsSearching}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:SmallWait />
+            <TextBlock Classes="soft" AutomationProperties.LiveSetting="Polite" Text="{Binding SearchText}" />
+          </StackPanel>
+        </c:Waiting>
         <Border Grid.Row="1" Classes="card" ClipToBounds="True" VerticalAlignment="Top" IsVisible="{Binding HasFound}">
           <Grid RowDefinitions="Auto,*">
             <Grid Margin="20,0" Height="36" ColumnDefinitions="*,96,120,200">

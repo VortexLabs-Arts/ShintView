@@ -8,7 +8,12 @@
              x:DataType="vm:AiChoiceViewModel">
   <DockPanel>
     <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" IsVisible="{Binding CanChoose}" Spacing="12">
-      <TextBlock Classes="body" AutomationProperties.LiveSetting="Polite" Text="{Binding TrialText}" IsVisible="{Binding IsTrying}" />
+      <c:Waiting IsVisible="{Binding IsTrying}">
+        <DockPanel HorizontalSpacing="8">
+          <c:SmallWait />
+          <TextBlock Classes="body" AutomationProperties.LiveSetting="Polite" Text="{Binding TrialText}" />
+        </DockPanel>
+      </c:Waiting>
       <DockPanel HorizontalSpacing="8" IsVisible="{Binding HasTrialFailed}">
         <c:StateIcon Width="16" Height="16" Margin="0,2,0,0" VerticalAlignment="Top" Level="Watch" />
         <TextBlock Classes="body" AutomationProperties.LiveSetting="Polite" Text="{Binding TrialText}" />
@@ -31,12 +36,17 @@
             <TextBlock Classes="heading" Text="{t:Tr ai.found}" />
           </DockPanel>
 
-          <Border Classes="card" Padding="20" IsVisible="{Binding IsSearching}">
-            <StackPanel Spacing="4">
-              <TextBlock Classes="strong" AutomationProperties.LiveSetting="Polite" Text="{t:Tr ai.searching}" />
-              <TextBlock Classes="body soft" Text="{t:Tr ai.searching.text}" />
-            </StackPanel>
-          </Border>
+          <c:Waiting IsVisible="{Binding IsSearching}">
+            <Border Classes="card" Padding="20">
+              <DockPanel HorizontalSpacing="16">
+                <c:SmallWait />
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="strong" AutomationProperties.LiveSetting="Polite" Text="{t:Tr ai.searching}" />
+                  <TextBlock Classes="body soft" Text="{t:Tr ai.searching.text}" />
+                </StackPanel>
+              </DockPanel>
+            </Border>
+          </c:Waiting>
 
           <Border Classes="card" Padding="20" IsVisible="{Binding FindsNothing}">
             <StackPanel Spacing="4">

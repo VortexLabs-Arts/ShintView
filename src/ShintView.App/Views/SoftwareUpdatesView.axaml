@@ -11,7 +11,7 @@
       <Button Classes="primary" HorizontalAlignment="Center" Command="{Binding SearchCommand}" Content="{Binding SearchText}" />
       <TextBlock Classes="body soft" HorizontalAlignment="Center" Text="{Binding UnreadableText}" IsVisible="{Binding HasUnreadable}" />
     </StackPanel>
-    <c:PageMessage Title="{t:Tr software.loading.title}" Text="{t:Tr software.loading.text}" Icon="{StaticResource Icon.Refresh}" IsVisible="{Binding IsLoading}" />
+    <c:PageWait Title="{t:Tr software.loading.title}" Text="{t:Tr software.loading.text}" IsVisible="{Binding IsLoading}" />
 
     <Grid RowDefinitions="Auto,*" IsVisible="{Binding IsReady}">
       <Panel Margin="0,0,0,12" MinHeight="36">
@@ -39,6 +39,7 @@
                   <TextBlock Classes="small soft trim" Text="{Binding Versions}" ToolTip.Tip="{Binding Versions}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Margin="0,0,16,0" IsVisible="{Binding HasStatus}" Orientation="Horizontal" Spacing="8">
+                  <c:SmallWait IsVisible="{Binding IsRunning}" />
                   <c:StateIcon Width="16" Height="16" IsVisible="{Binding HasEnded}" Level="{Binding Level}" />
                   <TextBlock Classes="body" MaxWidth="320" AutomationProperties.LiveSetting="Polite" Text="{Binding Status}" />
                 </StackPanel>

@@ -29,7 +29,7 @@ public sealed partial class SoftwareUpdateRow(SoftwareUpdate update) : Observabl
     public string UpdateLabel => Texts.Current.Format("software.update.named", ("name", Name));
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Status), nameof(HasStatus), nameof(HasEnded), nameof(Level), nameof(CanUpdate))]
+    [NotifyPropertyChangedFor(nameof(Status), nameof(HasStatus), nameof(IsRunning), nameof(HasEnded), nameof(Level), nameof(CanUpdate))]
     public partial UpdateStage Stage { get; set; }
 
     public SoftwareOutcome Outcome { get; private set; }
@@ -37,6 +37,8 @@ public sealed partial class SoftwareUpdateRow(SoftwareUpdate update) : Observabl
     public bool IsUpdated => HasEnded && Outcome is SoftwareOutcome.Updated or SoftwareOutcome.AfterRestart;
 
     public bool HasEnded => Stage == UpdateStage.Ended;
+
+    public bool IsRunning => Stage == UpdateStage.Running;
 
     public bool HasStatus => Stage != UpdateStage.Offered;
 

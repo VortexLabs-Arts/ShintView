@@ -7,9 +7,8 @@
              x:Class="ShintView.App.Views.HomeView"
              x:DataType="vm:HomeViewModel">
   <Panel>
-    <c:PageMessage Title="{t:Tr home.loading.title}"
+    <c:PageWait Title="{t:Tr home.loading.title}"
                    Text="{t:Tr home.loading.text}"
-                   Icon="{StaticResource Icon.Chart}"
                    IsVisible="{Binding IsLoading}" />
     <c:PageMessage Title="{t:Tr home.failed.title}"
                    Text="{t:Tr home.failed.text}"

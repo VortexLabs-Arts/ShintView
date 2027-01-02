@@ -205,14 +205,16 @@ public sealed partial class ComponentsViewModel : PageViewModel
         foreach (var step in Steps)
         {
             step.HasAnswered = null;
+            step.HasStarted = false;
         }
 
         OnPropertyChanged(nameof(DonePercent));
         State = PageState.Loading;
         var isFinished = false;
+        var started = new Progress<PartKind>(kind => Steps.First(step => step.Kind == kind).HasStarted = true);
         try
         {
-            var parts = (await Task.WhenAll(Steps.Select(step => ReadAsync(step, stop)))).OfType<PcPart>().ToArray();
+            var parts = (await Task.WhenAll(Steps.Select(step => ReadAsync(step, started, stop)))).OfType<PcPart>().ToArray();
             var analysis = new ComponentsAnalysis(_services.Clock.GetLocalNow(), parts);
             isFinished = PcChecks.SaysSomething(analysis);
             if (isFinished)
@@ -265,14 +267,18 @@ public sealed partial class ComponentsViewModel : PageViewModel
         MessageKey = null;
     }
 
-    private async Task<PcPart?> ReadAsync(CheckStep step, CancellationToken stop)
+    private async Task<PcPart?> ReadAsync(CheckStep step, IProgress<PartKind> started, CancellationToken stop)
     {
         PcPart? part = null;
         try
         {
             if (!_readings.TryGetValue(step.Kind, out var reading) || reading.IsCompleted)
             {
-                reading = _readings[step.Kind] = _hardware.ReadAsync(step.Kind);
+                reading = _readings[step.Kind] = _hardware.ReadAsync(step.Kind, started);
+            }
+            else
+            {
+                step.HasStarted = true;
             }
 
             part = await reading.WaitAsync(LongestCheck, _services.Clock, stop);

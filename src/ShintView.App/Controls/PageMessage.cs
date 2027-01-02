@@ -5,7 +5,7 @@ using Avalonia.Media;
 
 namespace ShintView.App.Controls;
 
-public sealed class PageMessage : TemplatedControl
+public class PageMessage : TemplatedControl
 {
     public static readonly StyledProperty<Geometry?> IconProperty =
         AvaloniaProperty.Register<PageMessage, Geometry?>(nameof(Icon));

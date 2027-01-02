@@ -49,10 +49,11 @@ Les captures se font toujours hors du dépôt. `docs/images` garde seulement les
 ## Design
 
 - Couleurs seulement dans `src/ShintView.App/Theme/Palette.axaml`. Un test échoue si une couleur est écrite ailleurs.
-- Bleu : sélection, focus clavier et liens uniquement.
+- Bleu : sélection, focus clavier, liens et animations d'attente uniquement.
 - Couleurs d'état : icônes, barres, points et courbes, toujours avec une icône et un texte. Jamais sur du texte, sauf les chiffres de « Chiffres seuls » et des widgets sans fond. Sans alerte, gris neutre.
 - Tailles 12, 14, 16, 20, 28. Graisses normale et semi-grasse. Espacements multiples de 4. Arrondi 8 (cartes), 6 (boutons).
-- Un seul bouton principal par écran. Pas de carte dans une carte. Ni dégradé, ni lueur, ni emoji.
+- Un seul bouton principal par écran. Pas de carte dans une carte. Ni dégradé, ni lueur, ni emoji, sauf les trois animations d'attente.
+- Attente : `SmallWait` (courte), `ThinkingWait` (l'IA réfléchit), `LongWork` (avancement connu), dans un `Waiting`. Leur mouvement a été validé par le propriétaire : ne pas le changer. Jamais de faux pourcentage, de fausse étape ni d'attente ajoutée.
 - Icônes Lucide au trait, générées dans `Theme/Icons.axaml`.
 - Contraste d'au moins 4,5. Fenêtre de 1024 x 640 au minimum, au clavier et au lecteur d'écran.
 

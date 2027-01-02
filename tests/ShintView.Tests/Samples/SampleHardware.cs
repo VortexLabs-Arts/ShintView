@@ -86,11 +86,18 @@ public sealed class SampleHardware : IHardware
 
     public HashSet<PartKind> Slow { get; } = [];
 
+    public HashSet<PartKind> Queued { get; } = [];
+
     public List<PartKind> Asked { get; } = [];
 
-    public async Task<PcPart?> ReadAsync(PartKind kind)
+    public async Task<PcPart?> ReadAsync(PartKind kind, IProgress<PartKind>? started = null)
     {
         Asked.Add(kind);
+        if (!Queued.Contains(kind))
+        {
+            started?.Report(kind);
+        }
+
         if (Slow.Contains(kind))
         {
             await new TaskCompletionSource().Task;

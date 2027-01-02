@@ -387,6 +387,7 @@ public sealed partial class AssistantViewModel : PageViewModel
         answer.Close = [];
         answer.Parts = null;
         answer.Searching = Text["answer.searching"];
+        answer.State = answer.State == AnswerState.Thinking ? AnswerState.Searching : answer.State;
         answer.Leader = null;
         answer.Culprit = null;
         answer.ExplainsCause = false;
@@ -514,7 +515,7 @@ public sealed partial class AssistantViewModel : PageViewModel
 
         using var thinking = new CancellationTokenSource();
         _thinking = thinking;
-        answer.State = AnswerState.Thinking;
+        answer.State = AnswerState.Writing;
         try
         {
             var facts = new AiFacts(answer.Headline, answer.Detail, [.. answer.Rows.Select(row => PlainName.Of(row.ForAi ?? $"{row}", LongestRowForAi))])

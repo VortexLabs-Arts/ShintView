@@ -21,13 +21,22 @@ public sealed partial class CheckStep(PartKind kind) : ObservableObject
     public string Name => PartText.NameOf(Kind);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDone), nameof(Status))]
+    [NotifyPropertyChangedFor(nameof(IsDone), nameof(IsReading), nameof(IsWaiting), nameof(Status))]
     public partial bool? HasAnswered { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsReading), nameof(IsWaiting), nameof(Status))]
+    public partial bool HasStarted { get; set; }
 
     public bool IsDone => HasAnswered is not null;
 
+    public bool IsReading => HasStarted && !IsDone;
+
+    public bool IsWaiting => !HasStarted && !IsDone;
+
     public string Status => Texts.Current[HasAnswered switch
     {
+        null when HasStarted => "components.step.reading",
         null => "components.step.waiting",
         true => "components.step.done",
         false => "check.group.unknown",

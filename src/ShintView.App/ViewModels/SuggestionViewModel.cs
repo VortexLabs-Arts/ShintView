@@ -128,7 +128,6 @@ public sealed partial class SuggestionViewModel(
 
     public string ProgressText => Text.Format(
         "suggest.progress",
-        ("percent", Texts.Format.Percent(Percent)),
         ("done", Texts.Format.Size((long)(Model.Size * Percent / 100))),
         ("size", Download));
 

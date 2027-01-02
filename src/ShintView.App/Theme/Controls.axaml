@@ -744,6 +744,72 @@
     </Setter>
   </ControlTheme>
 
+  <ControlTheme x:Key="SilenceText" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Foreground" Value="{DynamicResource InkSoft}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,12,0,0" />
+    <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type c:Waiting}" TargetType="c:Waiting">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel>
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+          <TextBlock Theme="{StaticResource SilenceText}"
+                     Text="{TemplateBinding SilenceText}"
+                     IsVisible="{TemplateBinding SilenceText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type c:LongWork}" TargetType="c:LongWork">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Spacing="8">
+          <Panel HorizontalAlignment="Center">
+            <c:ProgressRing Percent="{TemplateBinding Percent}" AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}" />
+            <TextBlock HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       AutomationProperties.AccessibilityView="Raw"
+                       FontSize="16"
+                       FontWeight="SemiBold"
+                       Text="{TemplateBinding Percent, Converter={x:Static t:Converters.Percent}}" />
+          </Panel>
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+          <TextBlock Theme="{StaticResource SilenceText}"
+                     Text="{TemplateBinding SilenceText}"
+                     TextAlignment="Center"
+                     IsVisible="{TemplateBinding SilenceText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type c:PageWait}" TargetType="c:PageWait">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <c:Waiting MaxWidth="440" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <StackPanel Spacing="8">
+            <c:SmallWait Margin="0,0,0,8" />
+            <TextBlock Classes="title"
+                       AutomationProperties.AccessibilityView="Content"
+                       AutomationProperties.LiveSetting="Polite"
+                       Text="{TemplateBinding Title}"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Classes="body soft" AutomationProperties.AccessibilityView="Content" Text="{TemplateBinding Text}" TextAlignment="Center" />
+          </StackPanel>
+        </c:Waiting>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
   <ControlTheme x:Key="{x:Type c:ProgramPicture}" TargetType="c:ProgramPicture">
     <Setter Property="Width" Value="24" />
     <Setter Property="Height" Value="24" />

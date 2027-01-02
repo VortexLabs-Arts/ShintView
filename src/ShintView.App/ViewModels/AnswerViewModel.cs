@@ -9,9 +9,11 @@ namespace ShintView.App.ViewModels;
 public enum AnswerState
 {
     Thinking,
+    Writing,
     NeedsScan,
     Scanning,
     Searching,
+    Moving,
     Ready,
     Failed,
 }
@@ -79,7 +81,7 @@ public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic
     public string Question => Typed ?? (topic is { } known ? Texts.Current[ReadyQuestion.KeyOf(known)] : "");
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsThinking), nameof(NeedsScan), nameof(IsScanning), nameof(IsSearching), nameof(IsReady), nameof(IsFailed))]
+    [NotifyPropertyChangedFor(nameof(IsThinking), nameof(IsWorking), nameof(StageText), nameof(StageDetail), nameof(NeedsScan), nameof(IsScanning), nameof(IsSearching), nameof(IsReady), nameof(IsFailed))]
     public partial AnswerState State { get; set; } = AnswerState.Thinking;
 
     [ObservableProperty]
@@ -110,6 +112,7 @@ public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic
     public partial ComponentsViewModel? Parts { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StageDetail))]
     public partial string Searching { get; set; } = "";
 
     [ObservableProperty]
@@ -120,13 +123,24 @@ public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic
     [NotifyPropertyChangedFor(nameof(HasMainAction))]
     public partial AnswerAction? MainAction { get; set; }
 
-    public bool IsThinking => State == AnswerState.Thinking;
+    public bool IsThinking => State is AnswerState.Thinking or AnswerState.Writing;
+
+    public bool IsWorking => Typed is not null && (IsThinking || State == AnswerState.Searching);
+
+    public string StageText => Texts.Current[State switch
+    {
+        AnswerState.Searching => "assistant.stage.pc",
+        AnswerState.Writing => "assistant.stage.writing",
+        _ => "assistant.stage.question",
+    }];
+
+    public string StageDetail => State == AnswerState.Searching ? Searching : Texts.Current["assistant.thinking.text"];
 
     public bool NeedsScan => State == AnswerState.NeedsScan;
 
     public bool IsScanning => State == AnswerState.Scanning;
 
-    public bool IsSearching => State == AnswerState.Searching;
+    public bool IsSearching => State == AnswerState.Moving || (Typed is null && State == AnswerState.Searching);
 
     public bool IsReady => State == AnswerState.Ready;
 
@@ -155,6 +169,8 @@ public sealed partial class AnswerViewModel(string? typed, AssistantTopic? topic
     public void Translate()
     {
         OnPropertyChanged(nameof(Question));
+        OnPropertyChanged(nameof(StageText));
+        OnPropertyChanged(nameof(StageDetail));
         OnPropertyChanged(nameof(Source));
     }
 

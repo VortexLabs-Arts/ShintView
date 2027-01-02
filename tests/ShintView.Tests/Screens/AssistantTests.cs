@@ -177,7 +177,7 @@ public sealed class AssistantTests
         var assistant = scene.Connect();
         scene.Ai.PendingSentence = new TaskCompletionSource();
         scene.Ask("how much ram");
-        Assert.Equal(AnswerState.Thinking, assistant.Answer!.State);
+        Assert.Equal(AnswerState.Writing, assistant.Answer!.State);
         assistant.StopThinkingCommand.Execute(null);
         Scene.Settle();
         Assert.Equal(AnswerState.Ready, assistant.Answer.State);

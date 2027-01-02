@@ -140,7 +140,8 @@ public interface IUpdates
 
 public interface IHardware
 {
-    Task<PcPart?> ReadAsync(PartKind kind);
+    /// <summary>Says through <paramref name="started"/> when the reading really starts: it may wait for its turn.</summary>
+    Task<PcPart?> ReadAsync(PartKind kind, IProgress<PartKind>? started = null);
 }
 
 public enum WindowsPage

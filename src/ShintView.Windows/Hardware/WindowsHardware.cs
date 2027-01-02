@@ -18,7 +18,13 @@ public sealed class WindowsHardware : IHardware
     private const string WindowsKey = @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion";
     private const int FirstWindows11 = 22000;
 
-    public Task<PcPart?> ReadAsync(PartKind kind) => Task.Run<PcPart?>(() => kind switch
+    public Task<PcPart?> ReadAsync(PartKind kind, IProgress<PartKind>? started = null) => Task.Run(() =>
+    {
+        started?.Report(kind);
+        return Read(kind);
+    });
+
+    private static PcPart? Read(PartKind kind) => kind switch
     {
         PartKind.Processor => ReadProcessor(),
         PartKind.Board => ReadBoard(),
@@ -38,7 +44,7 @@ public sealed class WindowsHardware : IHardware
         PartKind.Power => PowerUse.Read(),
         PartKind.Protection => Protection.Read(),
         _ => ReadWindows(),
-    });
+    };
 
     private static ProcessorPart ReadProcessor()
     {

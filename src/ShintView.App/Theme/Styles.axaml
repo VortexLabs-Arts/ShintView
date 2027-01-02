@@ -216,6 +216,14 @@
     <Setter Property="Data" Value="{StaticResource Icon.Down}" />
   </Style>
 
+  <Style Selector=":is(c|WorkMark)">
+    <Setter Property="Fill" Value="{DynamicResource Accent}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Window.motion :is(c|WorkMark)">
+    <Setter Property="Moves" Value="True" />
+  </Style>
   <Style Selector="Window.motion Button">
     <Setter Property="Transitions">
       <Transitions>

@@ -92,7 +92,10 @@
 
         <Border Classes="card" Padding="20,16" IsVisible="{Binding ShowsInvitation}">
           <Grid ColumnDefinitions="Auto,*,Auto">
-            <c:LineIcon Width="24" Height="24" Data="{StaticResource Icon.Spark}" Foreground="{DynamicResource InkSoft}" />
+            <Panel Width="24">
+              <c:LineIcon Width="24" Height="24" Data="{StaticResource Icon.Spark}" Foreground="{DynamicResource InkSoft}" IsVisible="{Binding !Choice.IsSearching}" />
+              <c:SmallWait IsVisible="{Binding Choice.IsSearching}" />
+            </Panel>
             <StackPanel Grid.Column="1" Margin="16,0" Spacing="4">
               <TextBlock Classes="strong" Text="{t:Tr assistant.invite.title}" />
               <TextBlock Classes="body soft" AutomationProperties.LiveSetting="Polite" Text="{Binding Invitation}" />

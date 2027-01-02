@@ -24,27 +24,22 @@
       </Grid>
     </DataTemplate>
   </UserControl.Resources>
-  <UserControl.Styles>
-    <Style Selector="c|LineIcon.thinking">
-      <Style.Animations>
-        <Animation Duration="0:0:1.2" IterationCount="INFINITE" PlaybackDirection="Alternate">
-          <KeyFrame Cue="0%"><Setter Property="Opacity" Value="1" /></KeyFrame>
-          <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0.3" /></KeyFrame>
-        </Animation>
-      </Style.Animations>
-    </Style>
-  </UserControl.Styles>
   <Panel>
-    <Border Classes="card" Padding="20" IsVisible="{Binding IsThinking}">
-      <Grid ColumnDefinitions="Auto,*,Auto">
-        <c:LineIcon Classes="thinking" Width="24" Height="24" Data="{StaticResource Icon.Spark}" Foreground="{DynamicResource InkSoft}" />
-        <StackPanel Grid.Column="1" Margin="16,0" Spacing="4">
-          <TextBlock Classes="heading" AutomationProperties.LiveSetting="Polite" Text="{t:Tr assistant.thinking}" />
-          <TextBlock Classes="body soft" Text="{t:Tr assistant.thinking.text}" />
-        </StackPanel>
-        <Button Grid.Column="2" Command="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).StopThinkingCommand}" Content="{t:Tr assistant.stop}" />
-      </Grid>
-    </Border>
+    <c:Waiting Beat="{Binding State}" IsVisible="{Binding IsWorking}">
+      <Border Classes="card" Padding="20">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <c:ThinkingWait />
+          <StackPanel Grid.Column="1" Margin="16,0" VerticalAlignment="Center" Spacing="4">
+            <TextBlock Classes="heading" AutomationProperties.LiveSetting="Polite" Text="{Binding StageText}" />
+            <TextBlock Classes="body soft" Text="{Binding StageDetail}" />
+          </StackPanel>
+          <Button Grid.Column="2"
+                  Command="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).StopThinkingCommand}"
+                  Content="{t:Tr assistant.stop}"
+                  IsVisible="{Binding IsThinking}" />
+        </Grid>
+      </Border>
+    </c:Waiting>
 
     <Border Classes="card" Padding="20" IsVisible="{Binding IsFailed}">
       <DockPanel HorizontalSpacing="16">
@@ -73,18 +68,26 @@
 
     <Border Classes="card" Padding="20" IsVisible="{Binding IsScanning}">
       <Grid ColumnDefinitions="*,Auto">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="heading" Text="{t:Tr disk.scanning}" />
-          <c:MeterBar Percent="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).ScanPercent}" />
-          <TextBlock Classes="soft" AutomationProperties.LiveSetting="Polite" Text="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).ScanText}" />
-        </StackPanel>
+        <c:LongWork AutomationProperties.Name="{t:Tr disk.scanning}"
+                    Beat="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).ScanText}"
+                    Percent="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).ScanPercent}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="heading" HorizontalAlignment="Center" Text="{t:Tr disk.scanning}" />
+            <TextBlock Classes="soft" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite" Text="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).ScanText}" />
+          </StackPanel>
+        </c:LongWork>
         <Button Grid.Column="1" Margin="20,0,0,0" Command="{Binding $parent[UserControl;1].((vm:AssistantViewModel)DataContext).StopScanCommand}" Content="{t:Tr disk.stop}" />
       </Grid>
     </Border>
 
-    <Border Classes="card" Padding="20" IsVisible="{Binding IsSearching}">
-      <TextBlock Classes="heading" AutomationProperties.LiveSetting="Polite" Text="{Binding Searching}" />
-    </Border>
+    <c:Waiting IsVisible="{Binding IsSearching}">
+      <Border Classes="card" Padding="20">
+        <DockPanel HorizontalSpacing="16">
+          <c:SmallWait />
+          <TextBlock Classes="heading" AutomationProperties.LiveSetting="Polite" Text="{Binding Searching}" />
+        </DockPanel>
+      </Border>
+    </c:Waiting>
 
     <StackPanel IsVisible="{Binding IsReady}" Spacing="16">
       <Border Classes="card" ClipToBounds="True">

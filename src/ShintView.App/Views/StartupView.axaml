@@ -22,7 +22,7 @@
         </StackPanel>
       </Button>
     </Grid>
-    <c:PageMessage Grid.Row="1" Title="{t:Tr startup.loading.title}" Text="{t:Tr startup.loading.text}" Icon="{StaticResource Icon.Start}" IsVisible="{Binding IsLoading}" />
+    <c:PageWait Grid.Row="1" Title="{t:Tr startup.loading.title}" Text="{t:Tr startup.loading.text}" IsVisible="{Binding IsLoading}" />
     <c:PageMessage Grid.Row="1" Title="{t:Tr startup.empty.title}" Text="{t:Tr startup.empty.text}" Icon="{StaticResource Icon.Start}" IsVisible="{Binding IsEmpty}" />
     <c:PageMessage Grid.Row="1" Title="{t:Tr startup.failed.title}" Text="{t:Tr startup.failed.text}" Icon="{StaticResource Icon.Watch}" IsVisible="{Binding IsFailed}" />
     <Border Grid.Row="1" Classes="card" VerticalAlignment="Top" ClipToBounds="True" IsVisible="{Binding IsReady}">

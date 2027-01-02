@@ -9,6 +9,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using ShintView.App.Controls;
 using ShintView.App.ViewModels;
 using ShintView.App.Views;
 using ShintView.Core.Alerts;
@@ -1041,6 +1042,12 @@ public sealed class CaptureTests
     private static void Save(Window window, string name, string theme, string language)
     {
         Scene.Settle();
+        while (window.GetVisualDescendants().OfType<Waiting>().Any(waiting => waiting is { IsEffectivelyVisible: true, Opacity: 0 }))
+        {
+            Thread.Sleep(10);
+            Scene.Settle();
+        }
+
         ScreenAudit.Check(window, name);
         if (Folder is null)
         {

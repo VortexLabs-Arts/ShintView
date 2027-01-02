@@ -9,7 +9,7 @@ namespace ShintView.App.ViewModels;
 
 /// <summary>Waits for the end of an uninstallation, then offers to look for what it left.</summary>
 public sealed class LeftoverSearch(
-    IDiskActions actions, Func<DialogViewModel, Task<bool>> ask, Func<Leftover, Task<RecycleResult>> recycle, TimeProvider clock)
+    IDiskActions actions, Func<DialogViewModel, Task<bool>> ask, Func<Leftover, Task<RecycleResult>> recycle, Action<bool> tellSearching, TimeProvider clock)
 {
     private const int Looks = 200;
     private static readonly TimeSpan Pace = TimeSpan.FromSeconds(3);
@@ -48,9 +48,22 @@ public sealed class LeftoverSearch(
         return false;
     }
 
+    private async Task<IReadOnlyList<Leftover>> FindAsync(FoundItem application)
+    {
+        tellSearching(true);
+        try
+        {
+            return await actions.FindLeftoversAsync(application);
+        }
+        finally
+        {
+            tellSearching(false);
+        }
+    }
+
     private async Task OfferAsync(FoundItem application)
     {
-        var found = await actions.FindLeftoversAsync(application);
+        var found = await FindAsync(application);
         if (found.Count == 0)
         {
             await TellAsync(Text["leftovers.none.title"], Text["leftovers.none.text"]);
@@ -81,7 +94,7 @@ public sealed class LeftoverSearch(
         }
 
         // The application may have come back while the question was open.
-        var still = (await actions.FindLeftoversAsync(application)).Select(leftover => leftover.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var still = (await FindAsync(application)).Select(leftover => leftover.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var moved = 0;
         var kept = new List<string>();
         foreach (var leftover in found.Where((_, index) => choices[index].IsChecked))

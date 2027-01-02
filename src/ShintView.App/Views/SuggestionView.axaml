@@ -58,8 +58,9 @@
       </StackPanel>
 
       <StackPanel IsVisible="{Binding IsInstalling}" Spacing="8">
-        <c:MeterBar Percent="{Binding Percent}" />
-        <TextBlock Classes="soft" AutomationProperties.LiveSetting="Polite" Text="{Binding ProgressText}" />
+        <c:LongWork AutomationProperties.Name="{t:Tr suggest.downloading}" Beat="{Binding Percent}" Percent="{Binding Percent}">
+          <TextBlock Classes="soft" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite" Text="{Binding ProgressText}" />
+        </c:LongWork>
         <WrapPanel ItemSpacing="8" LineSpacing="8">
           <Button Command="{Binding KeepWaitingCommand}" Content="{t:Tr suggest.wait}" IsVisible="{Binding IsStalled}" />
           <Button Command="{Binding CancelCommand}" Content="{Binding StopText}" />

@@ -17,12 +17,19 @@
             <c:Logo Width="24" Height="24" />
             <TextBlock Classes="heading" Text="ShintView" />
           </StackPanel>
+          <DockPanel DockPanel.Dock="Bottom" Margin="12,12,0,0" HorizontalSpacing="8" IsVisible="{Binding Disk.IsSearchingLeftovers}">
+            <c:SmallWait />
+            <TextBlock Classes="small soft" AutomationProperties.LiveSetting="Polite" Text="{t:Tr leftovers.searching}" TextWrapping="Wrap" />
+          </DockPanel>
           <StackPanel DockPanel.Dock="Bottom"
                       Margin="12,0,0,0"
                       DataContext="{Binding Update}"
                       IsVisible="{Binding IsVisible}"
                       Spacing="4">
-            <TextBlock Classes="small soft" Text="{Binding Message}" TextWrapping="Wrap" />
+            <DockPanel HorizontalSpacing="8">
+              <c:SmallWait IsVisible="{Binding IsInstalling}" />
+              <TextBlock Classes="small soft" Text="{Binding Message}" TextWrapping="Wrap" />
+            </DockPanel>
             <Button Classes="link" Command="{Binding InstallCommand}" IsVisible="{Binding !IsInstalling}">
               <TextBlock Text="{t:Tr update.install}" />
             </Button>

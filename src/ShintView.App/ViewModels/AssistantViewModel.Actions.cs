@@ -333,7 +333,8 @@ public sealed partial class AssistantViewModel
             return;
         }
 
-        answer.State = AnswerState.Searching;
+        answer.Searching = Text["recycle.moving"];
+        answer.State = AnswerState.Moving;
         var moved = await _disk.RecycleAsync(chosen);
         foreach (var item in moved)
         {

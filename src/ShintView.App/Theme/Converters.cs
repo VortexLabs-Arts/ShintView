@@ -13,6 +13,8 @@ public static class Converters
 
     public static FuncValueConverter<bool, double> QuarterTurn { get; } = new(isOpen => isOpen ? 90 : 0);
 
+    public static FuncValueConverter<double, string> Percent { get; } = new(percent => Texts.Format.Percent(percent));
+
     public static FuncValueConverter<int, string, bool> Is { get; } =
         new((index, wanted) => index.ToString(CultureInfo.InvariantCulture) == wanted);
 }

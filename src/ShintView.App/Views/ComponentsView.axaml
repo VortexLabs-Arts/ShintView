@@ -33,36 +33,41 @@
     </StackPanel>
 
     <ScrollViewer Grid.Row="1" IsVisible="{Binding IsLoading}">
-      <Border Classes="card" MaxWidth="720" Padding="20" VerticalAlignment="Center">
-        <StackPanel Spacing="16">
-          <Grid ColumnDefinitions="*,Auto">
-            <StackPanel Spacing="4">
-              <TextBlock Classes="title" AutomationProperties.LiveSetting="Polite" Text="{t:Tr components.running}" />
-              <TextBlock Classes="body soft" Text="{t:Tr components.running.text}" />
-            </StackPanel>
-            <Button Grid.Column="1"
-                    Margin="20,0,0,0"
-                    VerticalAlignment="Top"
-                    Command="{Binding AnalyzeCancelCommand}"
-                    Content="{t:Tr disk.stop}" />
-          </Grid>
-          <c:MeterBar Percent="{Binding DonePercent}" />
-          <ItemsControl ItemsSource="{Binding Steps}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><UniformGrid ColumnSpacing="24" Columns="2" /></ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:CheckStep">
-                <Grid MinHeight="32" ColumnDefinitions="*,Auto,Auto">
-                  <TextBlock VerticalAlignment="Center" Text="{Binding Name}" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="1" Classes="small soft" Text="{Binding Status}" />
-                  <c:LineIcon Grid.Column="2" Width="16" Height="16" Margin="8,0,0,0" Data="{StaticResource Icon.Check}" IsVisible="{Binding HasAnswered, TargetNullValue=False}" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-      </Border>
+      <c:Waiting MaxWidth="720" VerticalAlignment="Center" Beat="{Binding DonePercent}">
+        <Border Classes="card" Padding="20">
+          <StackPanel Spacing="16">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="title" AutomationProperties.LiveSetting="Polite" Text="{t:Tr components.running}" />
+                <TextBlock Classes="body soft" Text="{t:Tr components.running.text}" />
+              </StackPanel>
+              <Button Grid.Column="1"
+                      Margin="20,0,0,0"
+                      VerticalAlignment="Top"
+                      Command="{Binding AnalyzeCancelCommand}"
+                      Content="{t:Tr disk.stop}" />
+            </Grid>
+            <c:MeterBar Percent="{Binding DonePercent}" />
+            <ItemsControl ItemsSource="{Binding Steps}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid ColumnSpacing="24" Columns="2" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CheckStep">
+                  <Grid MinHeight="32" ColumnDefinitions="*,Auto,Auto">
+                    <TextBlock Classes.soft="{Binding IsWaiting}" VerticalAlignment="Center" Text="{Binding Name}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="1" Classes="small soft" Text="{Binding Status}" />
+                    <Panel Grid.Column="2" Width="18" Margin="8,0,0,0">
+                      <c:SmallWait IsVisible="{Binding IsReading}" />
+                      <c:LineIcon Width="16" Height="16" Data="{StaticResource Icon.Check}" IsVisible="{Binding HasAnswered, TargetNullValue=False}" />
+                    </Panel>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </c:Waiting>
     </ScrollViewer>
 
     <ScrollViewer Grid.Row="1" IsVisible="{Binding IsReady}">
